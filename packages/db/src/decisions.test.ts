@@ -171,7 +171,10 @@ describe('ensureOperator', () => {
 });
 
 describe('editApproveProposal', () => {
-  const edit = (key: string, value: string): DecisionInput => ({
+  const edit = (
+    key: string,
+    value: string,
+  ): Extract<DecisionInput, { action: 'edit_approve' }> => ({
     action: 'edit_approve',
     key,
     expectedVersion: 1,

@@ -7,6 +7,8 @@ import {
   DomainError,
   type DecisionInput,
   type DecisionResult,
+  type EditOp,
+  type Proposal,
   type RecordedDecision,
   type Status,
 } from '@beacon/core';
@@ -95,4 +97,54 @@ export async function decideProposal(
       values (${orgId}, ${proposalId}, ${e.from_status}, ${e.to_status}, ${e.actor_type},
         ${e.actor_id}, ${e.reason})`;
   return result;
+}
+
+/**
+ * Edit then approve (FR-24, addendum 1.1, D-061). The caller has already run the edited revision
+ * through the guard, the verifier and the risk classifier; this stores the outcome in one
+ * transaction: the proposal is superseded (decideProposal: version, idempotency, audit), and the
+ * revision becomes the next attempt for the same finding, approved. A replay returns the stored
+ * revision.
+ */
+export async function editApproveProposal(
+  tx: TransactionSql,
+  input: {
+    orgId: string;
+    proposalId: string;
+    userId: string;
+    input: DecisionInput & { action: 'edit_approve' };
+    at: string;
+    revision: { proposal: Proposal; ops: EditOp[] };
+  },
+): Promise<{ revisionId: string; replayed: boolean }> {
+  const { orgId, proposalId, userId, at } = input;
+  const decided = await decideProposal(tx, { orgId, proposalId, userId, input: input.input, at });
+  if (decided.replayed) {
+    const [stored] = await tx<{ id: string }[]>`
+      select id from proposals where supersedes_id = ${proposalId}`;
+    if (!stored) throw new Error(`edit of ${proposalId} replayed without its revision`);
+    return { revisionId: stored.id, replayed: true };
+  }
+
+  const [old] = await tx<{ run_id: string; finding_id: string; attempt: number }[]>`
+    select run_id, finding_id, attempt from proposals where id = ${proposalId}`;
+  if (!old) throw new DomainError('NOT_FOUND', `no proposal ${proposalId}`);
+  const p = input.revision.proposal;
+  // (new) -> pending -> approved: the revision passed its checks and the reviewer approved it.
+  await tx`
+    insert into proposals (id, org_id, run_id, finding_id, attempt, supersedes_id, version, kind,
+      status, schema_version, payload, risk_level, confidence, base_commit_sha, base_content_hash,
+      target_file_hash, expires_at, edit_ops)
+    values (${p.proposal_id}, ${orgId}, ${old.run_id}, ${old.finding_id}, ${old.attempt + 1},
+      ${proposalId}, 2, ${p.kind}, 'approved', ${p.schema_version}, ${tx.json(p)},
+      ${p.risk?.level ?? null}, ${p.confidence}, ${p.base.commit_sha}, ${p.base.content_hash},
+      ${p.base.content_hash}, ${p.expires_at}, ${tx.json(input.revision.ops)})`;
+  for (const [from, to] of [
+    [null, 'pending'],
+    ['pending', 'approved'],
+  ] as const)
+    await tx`
+      insert into proposal_events (org_id, proposal_id, from_status, to_status, actor_type, actor_id)
+      values (${orgId}, ${p.proposal_id}, ${from}, ${to}, 'user', ${userId})`;
+  return { revisionId: p.proposal_id, replayed: false };
 }
