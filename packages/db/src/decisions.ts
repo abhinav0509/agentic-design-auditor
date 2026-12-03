@@ -66,6 +66,7 @@ export async function decideProposal(
         expected_version: d.expected_version,
         reason: d.reason,
         answer: null,
+        edits: null,
         decided_at: d.decided_at.toISOString(),
       })),
     },

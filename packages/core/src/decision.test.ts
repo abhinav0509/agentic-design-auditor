@@ -198,3 +198,12 @@ describe('decide: edit_approve', () => {
     );
   });
 });
+
+describe('decide: request hash', () => {
+  it('FR-13: an approve hashes as it did before edit_approve, so stored keys still replay', () => {
+    const { decision } = decide(proposal('pending'), approve('k1'), ctx);
+    expect(decision.request_hash).toBe(
+      '4b3bf14ce6f5e9b2a14f547b87fe40ddb61c09d3c228c0229e4ed0bf0643f392',
+    );
+  });
+});
