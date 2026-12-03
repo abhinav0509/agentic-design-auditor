@@ -93,6 +93,8 @@ it('FR-08: a scanned run ends with a pending proposal saved, its job done and th
   expect(proposals[0]?.['diff']).toContain('alt="Potter shaping a bowl on a wheel"');
   const jobs = await db.sql`select status, attempts from fix_jobs where run_id = ${runId}`;
   expect(jobs).toEqual([{ status: 'done', attempts: 1 }]);
+  const [ops] = await db.sql`select edit_ops from proposals where run_id = ${runId}`;
+  expect(ops?.['edit_ops']).toMatchObject([{ op: 'set_attr', name: 'alt' }]); // FR-24
   const [status] = await db.sql`select status from scan_runs where id = ${runId}`;
   expect(status).toEqual({ status: 'ready' });
 }, 60_000);

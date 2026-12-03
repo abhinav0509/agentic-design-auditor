@@ -1,6 +1,6 @@
 // Proposal storage for the worker (v1.0 §9.1 step 6, NFR-03, D-035). Callers pass a transaction
 // that already runs as the app role with app.org_id set (asApp in tests).
-import type { Proposal, Status } from '@beacon/core';
+import type { EditOp, Proposal, Status } from '@beacon/core';
 import type { TransactionSql } from 'postgres';
 
 export type SaveProposalInput = {
@@ -10,6 +10,8 @@ export type SaveProposalInput = {
   status: Status;
   /** What assistive technology announces for the element before and after the fix (FR-10). */
   announced?: { before: string; after: string };
+  /** A patch's edit ops, so a reviewer can edit a value and re-run the checks (FR-24, D-061). */
+  ops?: EditOp[];
 };
 
 /**
@@ -18,16 +20,17 @@ export type SaveProposalInput = {
  */
 export async function saveProposal(
   tx: TransactionSql,
-  { orgId, findingId, proposal: p, status, announced }: SaveProposalInput,
+  { orgId, findingId, proposal: p, status, announced, ops }: SaveProposalInput,
 ): Promise<{ id: string; created: boolean }> {
   const inserted = await tx<{ id: string }[]>`
     insert into proposals (id, org_id, run_id, finding_id, kind, status, schema_version, payload,
       risk_level, confidence, base_commit_sha, base_content_hash, target_file_hash, expires_at,
-      announced_before, announced_after)
+      announced_before, announced_after, edit_ops)
     values (${p.proposal_id}, ${orgId}, ${p.run_id}, ${findingId}, ${p.kind}, ${status},
       ${p.schema_version}, ${tx.json(p)}, ${p.risk?.level ?? null}, ${p.confidence},
       ${p.base.commit_sha}, ${p.base.content_hash}, ${p.base.content_hash}, ${p.expires_at},
-      ${announced?.before ?? null}, ${announced?.after ?? null})
+      ${announced?.before ?? null}, ${announced?.after ?? null},
+      ${ops ? tx.json(ops) : null})
     on conflict (run_id, finding_id, attempt) do nothing
     returning id`;
   const id = inserted[0]?.id;
