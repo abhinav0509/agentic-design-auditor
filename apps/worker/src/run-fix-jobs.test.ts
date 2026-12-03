@@ -196,6 +196,15 @@ describe('editAndApprove (FR-24)', () => {
     expect(await statusOf(fix.id)).toBe('pending');
   }, 60_000);
 
+  it('FR-24: an edit the guard refuses returns its reasons, and the fix stays pending', async () => {
+    const fix = await pendingFix();
+
+    const result = await edit(fix, 'see https://evil.example'); // a URL is not alt text
+
+    expect(result).toEqual({ status: 'blocked', reasons: ['VALUE_UNSAFE'] });
+    expect(await statusOf(fix.id)).toBe('pending');
+  }, 60_000);
+
   it('FR-24: an edit against a file that changed since the fix was made is STALE_PROPOSAL', async () => {
     const fix = await pendingFix();
     const changed = { ...SITE.files, 'about.html': PAGE.replace('<main>', '<main class="new">') };

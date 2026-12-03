@@ -6,3 +6,4 @@ export * from './fs-blob-store.ts';
 export * from './export-run.ts';
 export * from './preview-fixes.ts';
 export * from './undo-fix.ts';
+export * from './edit-approve.ts';
