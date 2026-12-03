@@ -84,8 +84,8 @@ afterAll(async () => {
 
 const get = (path: string) =>
   handleReviewRequest(deps, { method: 'GET', path, origin: null, host: HOST });
-const post = (path: string, origin: string | null = ORIGIN) =>
-  handleReviewRequest(deps, { method: 'POST', path, origin, host: HOST });
+const post = (path: string, origin: string | null = ORIGIN, body = '') =>
+  handleReviewRequest(deps, { method: 'POST', path, origin, host: HOST, body });
 const statusOf = async (id: string) =>
   (await db.sql`select status from proposals where id = ${id}`)[0]?.['status'] as string;
 
@@ -219,5 +219,56 @@ describe('handleReviewRequest', () => {
     expect((await post(`/review/${REVIEW}/delete/x`)).status).toBe(404);
     expect((await get(`/review/${REVIEW}/../r/${SHARE}`)).status).toBe(404);
     expect(String((await get(`/review/${REVIEW}?done=<script>`)).body)).not.toContain('<script>');
+  });
+});
+
+describe('handleReviewRequest: edit then approve', () => {
+  const id = '00000000-0000-4000-8000-000000000b02';
+  const withEdit = (status: string, seen: unknown[] = []) => {
+    deps = {
+      ...deps,
+      editFix: (link, edit) => {
+        seen.push({ runId: link.runId, ...edit });
+        return Promise.resolve({ status });
+      },
+    };
+    return seen;
+  };
+
+  it('FR-24: Save and approve sends the edited value through the injected edit and says what happened', async () => {
+    const seen = withEdit('approved');
+
+    const res = await post(`/review/${REVIEW}/edit/${id}`, ORIGIN, 'value=A+potter+%26+wheel');
+
+    expect(res).toMatchObject({
+      status: 303,
+      headers: { location: `/review/${REVIEW}?done=edited` },
+    });
+    expect(seen).toMatchObject([{ proposalId: id, value: 'A potter & wheel', expectedVersion: 1 }]);
+    expect(String((await get(`/review/${REVIEW}?done=edited`)).body)).toContain(
+      'Your edit passed the checks again and is approved.',
+    );
+  });
+
+  it.each([
+    ['blocked', 'edit_blocked'],
+    ['failed_verification', 'edit_failed'],
+    ['stale', 'stale'],
+  ])('FR-24: an edit that comes back %s is reported, not approved', async (status, done) => {
+    withEdit(status);
+
+    const res = await post(`/review/${REVIEW}/edit/${id}`, ORIGIN, 'value=x');
+
+    expect(res).toMatchObject({ headers: { location: `/review/${REVIEW}?done=${done}` } });
+  });
+
+  it('FR-24: an edit with no value, or a value over 1000 characters, is refused', async () => {
+    const seen = withEdit('approved');
+
+    expect((await post(`/review/${REVIEW}/edit/${id}`, ORIGIN, '')).status).toBe(400);
+    expect(
+      (await post(`/review/${REVIEW}/edit/${id}`, ORIGIN, `value=${'a'.repeat(1001)}`)).status,
+    ).toBe(400);
+    expect(seen).toEqual([]);
   });
 });

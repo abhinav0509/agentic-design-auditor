@@ -514,3 +514,52 @@ describe('renderReport: fix previews (URL only)', () => {
     },
   );
 });
+
+describe('renderReport: edit then approve', () => {
+  const editable = (value: string) =>
+    sample({
+      fixes: [
+        {
+          id: 'p1',
+          status: 'pending',
+          title: 'Add alt text',
+          rationale: 'Why.',
+          ruleId: 'image-alt',
+          pageUrl: 'https://acme.test/about.html',
+          file: 'about.html',
+          diff: '-a\n+b\n',
+          risk: 'medium',
+          announcedBefore: null,
+          announcedAfter: null,
+          crop: null,
+          edit: { name: 'alt', value },
+        },
+      ],
+      pullRequests: [],
+    });
+  const asReviewer = (input: ReturnType<typeof sample>) =>
+    renderReport(buildReport(input), {
+      siteUrl: SITE,
+      scannedAt: input.scannedAt,
+      expiresAt: '2026-11-29T10:00:00.000Z',
+      cropUrl: (ref) => ref,
+      review: { actionBase: '/review/tok' },
+    });
+
+  it('FR-24: a waiting fix has a labelled field with its value, to change it and approve; the share page has none', () => {
+    const html = asReviewer(editable('A potter'));
+
+    expect(html).toContain('action="/review/tok/edit/p1"');
+    expect(html).toMatch(/<label for="edit-p1">[^<]*<code>alt<\/code>/);
+    expect(html).toContain('<input id="edit-p1" name="value" value="A potter"');
+    expect(html).toContain('Save and approve');
+    expect(render(editable('A potter'))).not.toContain('/edit/');
+  });
+
+  it('NFR-02: the value in the field is escaped', () => {
+    const html = asReviewer(editable('"><script>x</script>'));
+
+    expect(html).not.toContain('<script>x');
+    expect(html).toContain('value="&quot;&gt;&lt;script&gt;x&lt;/script&gt;"');
+  });
+});

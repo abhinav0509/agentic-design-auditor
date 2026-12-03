@@ -95,3 +95,28 @@ it('FR-27: a proposal’s crop belongs to its run, so the report link may serve 
   const crop = blobRef(new Uint8Array([3]), 'image/png');
   expect(await asApp(db.sql, ORG, (tx) => runHasCrop(tx, seed['run'] ?? '', crop))).toBe(true);
 });
+
+it('FR-24: a fix made of one set_attr op offers its attribute and value for editing', async () => {
+  const runId = seed['run'] ?? '';
+  const [finding] = await db.sql<{ id: string }[]>`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet)
+    values (${ORG}, ${runId}, ${seed['page'] ?? ''}, 'fp-edit', 'image-alt', 'critical', 'img', '<img>')
+    returning id`;
+  const id = '00000000-0000-4000-8000-000000000a02';
+  await asApp(db.sql, ORG, (tx) =>
+    saveProposal(tx, {
+      orgId: ORG,
+      findingId: finding?.id ?? '',
+      proposal: makeProposal({ proposal_id: id, run_id: runId }),
+      status: 'pending',
+      ops: [{ op: 'set_attr', at: 10, name: 'alt', value: 'Founder holding the product' }],
+    }),
+  );
+
+  const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+
+  expect(input.fixes.find((f) => f.id === id)?.edit).toEqual({
+    name: 'alt',
+    value: 'Founder holding the product',
+  });
+});
