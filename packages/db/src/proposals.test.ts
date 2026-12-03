@@ -78,3 +78,22 @@ it('FR-10: a proposal keeps what assistive technology announces for the element 
     announced_after: '- img "Potter shaping a bowl"',
   });
 });
+
+it('FR-24: a patch keeps its edit ops, so a reviewer can change a value and re-run the checks', async () => {
+  const findingId = await newFinding('fp-ops');
+  const proposalId = '00000000-0000-4000-8000-000000000104';
+  const ops = [{ op: 'set_attr' as const, at: 120, name: 'alt', value: 'Potter shaping a bowl' }];
+
+  await asApp(db.sql, ORG, (tx) =>
+    saveProposal(tx, {
+      orgId: ORG,
+      findingId,
+      proposal: makeProposal({ proposal_id: proposalId, run_id: seed['run'] }),
+      status: 'pending',
+      ops,
+    }),
+  );
+
+  const [row] = await db.sql`select edit_ops from proposals where id = ${proposalId}`;
+  expect(row).toEqual({ edit_ops: ops });
+});
