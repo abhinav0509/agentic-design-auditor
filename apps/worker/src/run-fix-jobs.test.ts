@@ -3,12 +3,14 @@
 // One run end to end, scan to stored proposal. No real model: FakeLlm scripts every turn.
 import { FakeLlm, toolUse } from '@beacon/agent/testing';
 import { InMemoryBlobStore } from '@beacon/core/testing';
+import { ensureOperator } from '@beacon/db';
 import { createTestDb, seedOrg, type TestDb } from '@beacon/db/testing';
 import { IMAGES_DIR } from '@beacon/evals';
 import { guardContext } from '@beacon/scanner';
 import { readFileSync } from 'node:fs';
 import { chromium, type Browser, type BrowserContext } from 'playwright';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { editAndApprove } from './edit-approve.ts';
 import { runFixJobs } from './run-fix-jobs.ts';
 import { scanRun } from './scan-run.ts';
 
@@ -140,3 +142,67 @@ it('FR-10: with a blob store, a proposal keeps the crop of the fixed element and
   });
   expect(await blobs.get(row?.shot ?? '')).not.toBeNull();
 }, 60_000);
+
+describe('editAndApprove (FR-24)', () => {
+  /** A run fixed to one pending proposal; returns its id and the operator who reviews it. */
+  async function pendingFix(): Promise<{ id: string; reviewer: string }> {
+    const runId = await scannedRun();
+    await fixRun(runId, new FakeLlm([toolUse(['get_image', {}]), patchTurn]));
+    const [p] = await db.sql<{ id: string }[]>`
+      select id from proposals where run_id = ${runId} and status = 'pending'`;
+    const reviewer = await ensureOperator(db.sql, { orgId: ORG, email: 'operator@beacon.test' });
+    return { id: p?.id ?? '', reviewer };
+  }
+  const edit = (
+    { id, reviewer }: { id: string; reviewer: string },
+    value: string,
+    files: Record<string, string | Uint8Array> = SITE.files,
+  ) =>
+    editAndApprove(
+      { sql: db.sql, browser, checkout: () => Promise.resolve(files), clock, ids },
+      {
+        orgId: ORG,
+        proposalId: id,
+        userId: reviewer,
+        key: `edit-${id}-${value}`,
+        expectedVersion: 1,
+        edits: [{ index: 0, value }],
+      },
+    );
+  const statusOf = async (id: string) =>
+    (await db.sql<{ status: string }[]>`select status from proposals where id = ${id}`)[0]?.status;
+
+  it('FR-24: an edited value passes the guard, verifier and risk again and is approved as a revision', async () => {
+    const fix = await pendingFix();
+
+    const result = await edit(fix, 'A potter at the wheel');
+
+    if (result.status !== 'approved') throw new Error(`expected approved, got ${result.status}`);
+    const [revision] = await db.sql`
+      select status, supersedes_id, payload->'change'->>'diff' as diff,
+        payload->'verification'->>'violation_resolved' as resolved
+      from proposals where id = ${result.revisionId}`;
+    expect(revision).toMatchObject({ status: 'approved', supersedes_id: fix.id, resolved: 'true' });
+    expect(revision?.['diff']).toContain('alt="A potter at the wheel"');
+    expect(await statusOf(fix.id)).toBe('superseded');
+  }, 60_000);
+
+  it('FR-24: an edit the verifier rejects is not approved, and the fix stays pending', async () => {
+    const fix = await pendingFix();
+
+    const result = await edit(fix, ' '); // a space-only alt: axe still reports image-alt
+
+    expect(result).toEqual({ status: 'failed_verification' });
+    expect(await statusOf(fix.id)).toBe('pending');
+  }, 60_000);
+
+  it('FR-24: an edit against a file that changed since the fix was made is STALE_PROPOSAL', async () => {
+    const fix = await pendingFix();
+    const changed = { ...SITE.files, 'about.html': PAGE.replace('<main>', '<main class="new">') };
+
+    await expect(edit(fix, 'A potter at the wheel', changed)).rejects.toMatchObject({
+      code: 'STALE_PROPOSAL',
+    });
+    expect(await statusOf(fix.id)).toBe('pending');
+  }, 60_000);
+});
