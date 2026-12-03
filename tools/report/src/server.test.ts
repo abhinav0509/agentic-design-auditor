@@ -20,6 +20,7 @@ let server: Server;
 let browser: Browser;
 let base: string;
 const exported: string[] = [];
+const edited: { proposalId: string; value: string }[] = [];
 
 beforeAll(async () => {
   db = await createTestDb('report_server');
@@ -51,6 +52,10 @@ beforeAll(async () => {
     review: {
       operatorEmail: 'operator@beacon.test',
       undoFix: () => Promise.resolve({ status: 'not_applied' }),
+      editFix: (_link, edit) => {
+        edited.push({ proposalId: edit.proposalId, value: edit.value });
+        return Promise.resolve({ status: 'approved' });
+      },
       exportRun: (link) => {
         exported.push(link.runId);
         return Promise.resolve({
@@ -103,6 +108,43 @@ it(
     await page.waitForURL(/done=exported/);
 
     expect(exported).toHaveLength(1);
+    await page.close();
+  },
+);
+
+it(
+  'FR-24: typing a new value and pressing Save and approve sends it to the edit, and the page says so',
+  { timeout: 60_000 },
+  async () => {
+    const id = '00000000-0000-4000-8000-000000000e24';
+    const [row] = await db.sql<{ run_id: string; page_id: string }[]>`
+      select run_id, page_id from findings where fingerprint = 'fp-browser'`;
+    await asApp(db.sql, ORG, async (tx) => {
+      const [f] = await tx<{ id: string }[]>`
+        insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet)
+        values (${ORG}, ${row?.run_id ?? ''}, ${row?.page_id ?? ''}, 'fp-edit', 'image-alt', 'critical', 'img.e', '<img>')
+        returning id`;
+      await saveProposal(tx, {
+        orgId: ORG,
+        findingId: f?.id ?? '',
+        proposal: makeProposal({
+          proposal_id: id,
+          run_id: row?.run_id,
+          title: 'Describe the photo',
+        }),
+        status: 'pending',
+        ops: [{ op: 'set_attr', at: 0, name: 'alt', value: 'A photo' }],
+      });
+    });
+    const page = await browser.newPage();
+    await page.goto(`${base}/review/${REVIEW}`);
+
+    await page.getByLabel(/New alt value/).fill('A potter shaping a bowl & cup');
+    await page.getByRole('button', { name: /Save and approve.*Describe the photo/ }).click();
+    await page.waitForURL(/done=edited/);
+
+    expect(edited).toEqual([{ proposalId: id, value: 'A potter shaping a bowl & cup' }]);
+    expect(await page.getByRole('status').textContent()).toContain('Your edit passed the checks');
     await page.close();
   },
 );

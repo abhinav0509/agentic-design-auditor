@@ -29,6 +29,8 @@ export type ReportInput = {
     announcedBefore: string | null;
     announcedAfter: string | null;
     crop: string | null;
+    /** FR-24: the one set_attr value a reviewer may edit (D-061). */
+    edit?: { name: string; value: string };
   }[];
   pullRequests?: { number: number; url: string; branch: string; proposalIds: string[] }[];
   /** Fixes Beacon would make, checked on a copy of the live page (URL-only report, D-056). */
@@ -100,6 +102,7 @@ export type Report = {
     diff: string | null;
     announced: { before: string; after: string } | null;
     crop: string | null;
+    edit?: { name: string; value: string };
   }[];
   review: {
     reviewedPages: number;
@@ -205,6 +208,7 @@ function fixesOf(input: ReportInput): Report['fixes'] {
           ? { before: f.announcedBefore, after: f.announcedAfter }
           : null,
       crop: f.crop,
+      ...(f.edit ? { edit: f.edit } : {}),
     };
   });
 }

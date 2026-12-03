@@ -90,6 +90,8 @@ export type ReportRows = {
     announcedBefore: string | null;
     announcedAfter: string | null;
     crop: string | null;
+    /** FR-24 (D-061): present when the fix is one set_attr op a reviewer may edit. */
+    edit?: { name: string; value: string };
   }[];
   pullRequests: { number: number; url: string; branch: string; proposalIds: string[] }[];
   /** Fixes Beacon would make, verified on a copy of the live page (URL-only report, D-056). */
@@ -123,9 +125,10 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
       payload: unknown;
       announced_before: string | null;
       announced_after: string | null;
+      edit_ops: { op: string; name?: string; value?: string }[] | null;
     }[]
   >`
-    select id, status, payload, announced_before, announced_after from proposals
+    select id, status, payload, announced_before, announced_after, edit_ops from proposals
     where run_id = ${runId} and kind = 'patch' order by id`;
   // The payload is checked against the contract, so the report never renders a malformed one.
   const valid = proposals.flatMap((p) => {
@@ -165,6 +168,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
       announcedBefore: p.announced_before,
       announcedAfter: p.announced_after,
       crop: p.payload.evidence.after_screenshot,
+      ...editableOf(p.edit_ops),
     })),
     pullRequests: prs.map((e) => ({
       number: e.pr_number,
@@ -200,4 +204,17 @@ export async function resolveReviewLink(
       where can_review and revoked_at is null and expires_at > ${at}`;
   });
   return row ? { orgId: row.org_id, runId: row.run_id } : null;
+}
+
+/** FR-24 (D-061): a fix made of exactly one set_attr op can have its value edited by a reviewer. */
+function editableOf(
+  ops: { op: string; name?: string; value?: string }[] | null,
+): { edit: { name: string; value: string } } | Record<string, never> {
+  const [op] = ops ?? [];
+  return ops?.length === 1 &&
+    op?.op === 'set_attr' &&
+    op.name !== undefined &&
+    op.value !== undefined
+    ? { edit: { name: op.name, value: op.value } }
+    : {};
 }

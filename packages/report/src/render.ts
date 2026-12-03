@@ -177,6 +177,13 @@ function fixesSection(
   // Reviewer controls (D-055): plain forms, no script. Only the reviewer page passes `review`.
   const act = (path: string, label: string, title: string, kind: 'primary' | 'secondary') =>
     `<form method="post" action="${esc(`${review?.actionBase ?? ''}/${path}`)}"><button type="submit" class="button ${kind}">${label}<span class="visually-hidden">: ${esc(title)}</span></button></form>`;
+  // FR-24 (D-061): change the value and approve; the server re-runs the guard, verifier and risk.
+  const editForm = (id: string, e: { name: string; value: string }, title: string) =>
+    `<form method="post" action="${esc(`${review?.actionBase ?? ''}/edit/${id}`)}" class="edit">
+<label for="edit-${esc(id)}">New <code>${esc(e.name)}</code> value</label>
+<input id="edit-${esc(id)}" name="value" value="${esc(e.value)}" maxlength="1000" required>
+<button type="submit" class="button secondary">Save and approve<span class="visually-hidden">: ${esc(title)}</span></button>
+</form>`;
   const items = fixes
     .map((f, i) => {
       const announced = f.announced
@@ -196,7 +203,7 @@ ${announced}
 <p>${esc(f.rationale)}</p>
 ${
   review && f.status === 'pending'
-    ? `<div class="actions">${act(`approve/${f.id}`, 'Approve', f.title, 'primary')}${act(`reject/${f.id}`, 'Reject', f.title, 'secondary')}</div>`
+    ? `<div class="actions">${act(`approve/${f.id}`, 'Approve', f.title, 'primary')}${act(`reject/${f.id}`, 'Reject', f.title, 'secondary')}</div>${f.edit ? editForm(f.id, f.edit, f.title) : ''}`
     : review && f.pr && (f.status === 'applied' || f.status === 'merged')
       ? `<div class="actions">${act(`undo/${f.id}`, 'Undo this fix', f.title, 'secondary')}</div>`
       : ''

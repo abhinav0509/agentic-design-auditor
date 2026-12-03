@@ -61,6 +61,7 @@ beforeAll(async () => {
     });
   });
   deps = {
+    editFix: () => Promise.resolve({ status: 'approved' }),
     undoFix: (link, proposalId) => {
       undone.push(proposalId);
       return Promise.resolve({ status: 'reverted_on_branch' });
@@ -223,7 +224,23 @@ describe('handleReviewRequest', () => {
 });
 
 describe('handleReviewRequest: edit then approve', () => {
-  const id = '00000000-0000-4000-8000-000000000b02';
+  // A pending fix of its own: the fixes above are approved, rejected or undone by earlier tests.
+  const id = '00000000-0000-4000-8000-000000000b10';
+  beforeAll(async () => {
+    const [page] = await db.sql<{ id: string }[]>`select page_id as id from findings limit 1`;
+    await asApp(db.sql, ORG, async (tx) => {
+      const [f] = await tx<{ id: string }[]>`
+        insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet)
+        values (${ORG}, ${runId}, ${page?.id ?? ''}, 'fp-review-edit', 'image-alt', 'critical', 'img.e', '<img>')
+        returning id`;
+      await saveProposal(tx, {
+        orgId: ORG,
+        findingId: f?.id ?? '',
+        proposal: makeProposal({ proposal_id: id, run_id: runId, title: 'Fix to edit' }),
+        status: 'pending',
+      });
+    });
+  });
   const withEdit = (status: string, seen: unknown[] = []) => {
     deps = {
       ...deps,
