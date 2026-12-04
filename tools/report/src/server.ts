@@ -15,18 +15,23 @@ export type ReportServerOptions = {
     operatorEmail: string;
     exportRun: ReviewDeps['exportRun'];
     undoFix: ReviewDeps['undoFix'];
+    editFix: ReviewDeps['editFix'];
   };
 };
 
-function drain(req: http.IncomingMessage): Promise<void> {
-  // Forms carry nothing the routes read (the action is in the path); drain and cap the body.
+/** The request body as text, capped: only the edit form carries a field (FR-24, D-061). */
+function readBody(req: http.IncomingMessage): Promise<string> {
   return new Promise((done, fail) => {
+    const chunks: Buffer[] = [];
     let size = 0;
     req.on('data', (chunk: Buffer) => {
       size += chunk.length;
       if (size > 16 * 1024) req.destroy(new Error('request body too large'));
+      else chunks.push(chunk);
     });
-    req.on('end', done);
+    req.on('end', () => {
+      done(Buffer.concat(chunks).toString('utf8'));
+    });
     req.on('error', fail);
   });
 }
@@ -59,8 +64,8 @@ export function createReportServer(o: ReportServerOptions): http.Server {
         res.writeHead(405, { allow: 'GET, POST' }).end();
         return;
       }
-      drain(req)
-        .then(() =>
+      readBody(req)
+        .then((body) =>
           handleReviewRequest(
             { sql: o.sql, blobs: o.blobs, clock: o.clock, ...review },
             {
@@ -68,6 +73,7 @@ export function createReportServer(o: ReportServerOptions): http.Server {
               path: `${url.pathname}${url.search}`,
               origin: req.headers.origin ?? null,
               host: req.headers.host ?? '',
+              body,
             },
           ),
         )

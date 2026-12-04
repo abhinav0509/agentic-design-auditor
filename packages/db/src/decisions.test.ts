@@ -4,7 +4,7 @@
 import { DomainError, type DecisionInput } from '@beacon/core';
 import { makeProposal } from '@beacon/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { decideProposal, ensureOperator } from './decisions.ts';
+import { decideProposal, editApproveProposal, ensureOperator } from './decisions.ts';
 import { saveProposal } from './proposals.ts';
 import { asApp, createTestDb, seedOrg, type TestDb } from './test-db.ts';
 
@@ -167,5 +167,74 @@ describe('ensureOperator', () => {
     const [m] =
       await db.sql`select role from memberships where org_id = ${ORG} and user_id = ${operator}`;
     expect(m).toEqual({ role: 'reviewer' });
+  });
+});
+
+describe('editApproveProposal', () => {
+  const edit = (
+    key: string,
+    value: string,
+  ): Extract<DecisionInput, { action: 'edit_approve' }> => ({
+    action: 'edit_approve',
+    key,
+    expectedVersion: 1,
+    edits: [{ index: 0, value }],
+  });
+  const revise = (proposalId: string, revisionId: string, key: string) =>
+    asApp(db.sql, ORG, (tx) =>
+      editApproveProposal(tx, {
+        orgId: ORG,
+        proposalId,
+        userId: operator,
+        input: edit(key, 'A potter at the wheel'),
+        at: AT,
+        revision: {
+          proposal: makeProposal({ proposal_id: revisionId, run_id: seed['run'] }),
+          ops: [{ op: 'set_attr', at: 0, name: 'alt', value: 'A potter at the wheel' }],
+        },
+      }),
+    );
+
+  it('FR-24: the edit supersedes the proposal and its checked revision is stored as approved', async () => {
+    const id = await pending();
+    const revisionId = '00000000-0000-4000-8000-000000000a01';
+
+    const result = await revise(id, revisionId, 'edit-1');
+
+    expect(result).toEqual({ revisionId, replayed: false });
+    const rows = await db.sql`
+      select id, status, attempt, supersedes_id, edit_ops->0->>'value' as value
+      from proposals where id in (${id}, ${revisionId}) order by attempt`;
+    expect(rows).toEqual([
+      { id, status: 'superseded', attempt: 1, supersedes_id: null, value: null },
+      {
+        id: revisionId,
+        status: 'approved',
+        attempt: 2,
+        supersedes_id: id,
+        value: 'A potter at the wheel',
+      },
+    ]);
+    const events = await db.sql`
+      select from_status, to_status, actor_type from proposal_events where proposal_id = ${revisionId}
+      order by id`;
+    expect(events).toEqual([
+      { from_status: null, to_status: 'pending', actor_type: 'user' },
+      { from_status: 'pending', to_status: 'approved', actor_type: 'user' },
+    ]);
+  });
+
+  it('FR-24: a retried edit returns the same revision and stores nothing more', async () => {
+    const id = await pending();
+    const revisionId = '00000000-0000-4000-8000-000000000a02';
+    await revise(id, revisionId, 'edit-2');
+
+    // The retry rebuilt its revision, so it carries a new id; the stored one wins.
+    const retry = await revise(id, '00000000-0000-4000-8000-000000000a03', 'edit-2');
+
+    expect(retry).toEqual({ revisionId, replayed: true });
+    const [count] = await db.sql<{ n: number }[]>`
+      select count(*)::int as n from proposals where supersedes_id = ${id}`;
+    expect(count?.n).toBe(1);
   });
 });

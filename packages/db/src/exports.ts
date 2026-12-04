@@ -4,6 +4,7 @@
 import {
   parseProposal,
   transition,
+  type EditOp,
   type Proposal,
   type PullRequest,
   type Status,
@@ -142,4 +143,23 @@ export async function recordUndo(
         ${input.revertPr.pr.number}, ${input.revertPr.pr.url}, ${[input.proposalId]}::uuid[], 'pr_open')
       on conflict (site_id, branch) do nothing`;
   }
+}
+
+/** A proposal a reviewer can edit (FR-24, D-061): its payload, edit ops and the engine rule. */
+export async function loadEditable(
+  tx: TransactionSql,
+  proposalId: string,
+): Promise<{ proposal: Proposal; ops: EditOp[] | null; engineRule: string } | null> {
+  const [r] = await tx<
+    { payload: unknown; edit_ops: EditOp[] | null; engine_rule: string | null; rule_id: string }[]
+  >`
+    select p.payload, p.edit_ops, f.engine_rule, f.rule_id
+    from proposals p join findings f on f.id = p.finding_id
+    where p.id = ${proposalId}`;
+  if (!r) return null;
+  return {
+    proposal: parseProposal(r.payload),
+    ops: r.edit_ops,
+    engineRule: r.engine_rule ?? r.rule_id,
+  };
 }

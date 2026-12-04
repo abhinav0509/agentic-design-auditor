@@ -170,3 +170,40 @@ describe('decide: input is not mutated', () => {
     expect(p).toEqual(copy);
   });
 });
+
+describe('decide: edit_approve', () => {
+  const edit = (key: string, value: string): DecisionInput => ({
+    action: 'edit_approve',
+    key,
+    expectedVersion: 3,
+    edits: [{ index: 0, value }],
+  });
+
+  it('FR-24: supersedes the pending proposal and records the edited values', () => {
+    const result = decide(proposal('pending'), edit('k1', 'A potter at the wheel'), ctx);
+    expect(result.state).toEqual({ id: 'p1', status: 'superseded', version: 4 });
+    expect(result.events[0]).toMatchObject({ from_status: 'pending', to_status: 'superseded' });
+    expect(result.decision).toMatchObject({
+      action: 'edit_approve',
+      edits: [{ index: 0, value: 'A potter at the wheel' }],
+    });
+  });
+
+  it('FR-24: other edited values under the same key are IDEMPOTENCY_KEY_REUSED', () => {
+    const first = decide(proposal('pending'), edit('k1', 'A potter'), ctx);
+    expectCode(
+      () =>
+        decide(proposal('superseded', { decisions: [first.decision] }), edit('k1', 'A bowl'), ctx),
+      'IDEMPOTENCY_KEY_REUSED',
+    );
+  });
+});
+
+describe('decide: request hash', () => {
+  it('FR-13: an approve hashes as it did before edit_approve, so stored keys still replay', () => {
+    const { decision } = decide(proposal('pending'), approve('k1'), ctx);
+    expect(decision.request_hash).toBe(
+      '4b3bf14ce6f5e9b2a14f547b87fe40ddb61c09d3c228c0229e4ed0bf0643f392',
+    );
+  });
+});

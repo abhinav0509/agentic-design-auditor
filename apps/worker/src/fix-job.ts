@@ -52,7 +52,7 @@ function imageType(b: Uint8Array): string | undefined {
   return undefined;
 }
 
-const sha = (s: string) => `sha256:${createHash('sha256').update(s).digest('hex')}`;
+export const sha = (s: string) => `sha256:${createHash('sha256').update(s).digest('hex')}`;
 
 /** Read-only fixer tools over the checkout in memory; nothing of the repo is ever run (D-008). */
 export function siteTools(
@@ -110,7 +110,7 @@ export function siteTools(
 }
 
 /** Whether the element whose start tag begins at `at` sits inside a <form> (raises risk, §6.3). */
-function insideForm(source: string, at: number) {
+export function insideForm(source: string, at: number) {
   const el = parseNodes(source).nodes.find(
     (n) => n.kind === 'element' && n.element.sourceCodeLocation?.startTag?.startOffset === at,
   );

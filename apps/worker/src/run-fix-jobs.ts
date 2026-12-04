@@ -67,6 +67,7 @@ export async function runFixJobs(
             proposal: result.proposal,
             status: result.status,
             ...(result.announced ? { announced: result.announced } : {}),
+            ...(result.fixer.kind === 'patch' ? { ops: result.fixer.ops } : {}),
           });
         // false: the lease ran out and another worker holds the job; the save above is idempotent.
         await finishFixJob(tx, {

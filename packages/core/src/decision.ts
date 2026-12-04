@@ -12,7 +12,12 @@ import {
 export type DecisionInput =
   | { action: 'approve'; key: string; expectedVersion: number }
   | { action: 'reject'; key: string; expectedVersion: number; reason?: string }
-  | { action: 'answer'; key: string; expectedVersion: number; answer: string };
+  | { action: 'answer'; key: string; expectedVersion: number; answer: string }
+  /** FR-24: edited values for set_attr ops; the revision is a new proposal, this one is superseded. */
+  | { action: 'edit_approve'; key: string; expectedVersion: number; edits: ValueEdit[] };
+
+/** A reviewer's new value for the set_attr op at `index` (addendum 1.1: values, not raw diffs). */
+export type ValueEdit = { index: number; value: string };
 
 /** One row of the decisions table. */
 export type RecordedDecision = {
@@ -24,6 +29,7 @@ export type RecordedDecision = {
   expected_version: number;
   reason: string | null;
   answer: string | null;
+  edits: ValueEdit[] | null;
   decided_at: string;
 };
 
@@ -44,6 +50,7 @@ const TARGET: Record<DecisionInput['action'], Status> = {
   approve: 'approved',
   reject: 'rejected',
   answer: 'answered',
+  edit_approve: 'superseded',
 };
 
 export function decide(
@@ -53,8 +60,18 @@ export function decide(
 ): DecisionResult {
   const reason = input.action === 'reject' ? (input.reason ?? null) : null;
   const answer = input.action === 'answer' ? input.answer : null;
+  const edits = input.action === 'edit_approve' ? input.edits : null;
   const request_hash = createHash('sha256')
-    .update(JSON.stringify([input.action, input.expectedVersion, reason, answer]))
+    // Edits join the hash only when present, so stored hashes of other actions stay valid.
+    .update(
+      JSON.stringify([
+        input.action,
+        input.expectedVersion,
+        reason,
+        answer,
+        ...(edits === null ? [] : [edits]),
+      ]),
+    )
     .digest('hex');
 
   // Idempotency first, so a retry after success replays instead of reporting a conflict.
@@ -94,6 +111,7 @@ export function decide(
       expected_version: input.expectedVersion,
       reason,
       answer,
+      edits,
       decided_at: ctx.at,
     },
     replayed: false,
