@@ -3,14 +3,18 @@
 //   POST /sites                url=<address>: register a site (FR-03)
 //   GET  /sites/<id>           how to prove control of it (FR-04a), and its state
 //   POST /sites/<id>/verify    check the proof now (FR-04)
+//   POST /sites/<id>/scan      start a scan, once control is proven and none is running (FR-05)
+//   POST /runs/<id>/open       a finished scan as a reviewer page, through a one-day link (FR-10)
 //   POST /sites/<id>/connect   repo=<installation>:<owner/name>: the repository for fixes (FR-02)
 // Every query runs as the session's organisation, so RLS decides what a user can see or touch.
 import type { Clock } from '@beacon/core';
 import {
   asApp,
   connectSite,
+  createReportLink,
   issueOwnershipToken,
   listInstallations,
+  ownershipFresh,
   recordOwnershipProof,
   registerSite,
   siteConnection,
@@ -32,6 +36,14 @@ export type AppDeps = {
   /** Looks for the token on the site, in the scan sandbox (packages/scanner verifyOwnership). */
   verifySite: (site: { siteUrl: string; token: string }) => Promise<{ ok: boolean }>;
   newToken?: () => string;
+  /** Starts a scan in the background and returns at once; the run row shows its progress. */
+  startScan?: (job: {
+    orgId: string;
+    siteId: string;
+    siteUrl: string;
+    requestedBy: string;
+    connection: SiteConnection | null;
+  }) => void;
   /** The repositories a GitHub App installation covers (packages/exporter installationRepos). */
   listRepos?: (installationId: string) => Promise<{ fullName: string; defaultBranch: string }[]>;
 };
@@ -45,13 +57,18 @@ type Request = {
   body?: string;
 };
 
-const SITE = /^\/sites\/([0-9a-f-]{36})(?:\/(verify|connect))?$/;
+const SITE = /^\/sites\/([0-9a-f-]{36})(?:\/(verify|connect|scan))?$/;
+const RUN = /^\/runs\/([0-9a-f-]{36})\/open$/;
+const LINK_MS = 24 * 60 * 60 * 1000;
 const FRESH_MS = 30 * 24 * 60 * 60 * 1000;
 const CSP = PRIVATE['content-security-policy'].replace("form-action 'none'", "form-action 'self'");
 
 const NOTICES: Record<string, string> = {
   proven: 'Proof found. Scans may run on this site for the next 30 days.',
   connected: 'Repository connected. Fixes you approve can now go into a pull request there.',
+  prove_first: 'Prove you control this site before scanning it.',
+  scan_started: 'Scan started. Reload this page in a minute or two to see the result.',
+  scan_running: 'A scan of this site is already running.',
   not_proven:
     'We could not find the token on the site yet. DNS changes can take a while; a page or file change shows as soon as it is live.',
 };
@@ -85,6 +102,8 @@ input[type=url]{display:block;font:inherit;width:100%;max-width:32rem;padding:8p
 .button.primary{background:var(--accent);color:var(--on-accent)}
 .button.secondary{background:transparent;color:var(--accent)}
 .notice{padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--accent);font-weight:600}
+li.card form{margin:8px 0 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
 `;
 
@@ -141,6 +160,7 @@ function siteUrlFrom(raw: string): string | null {
   }
 }
 
+type RunRow = { id: string; status: string; started_at: Date };
 type SiteRow = { id: string; base_url: string; ownership_verified_at: Date | null };
 
 function proofState(site: SiteRow, now: Date): string {
@@ -206,7 +226,26 @@ function sitePage(
     choices: { installationId: string; fullName: string }[];
     error?: string;
   },
+  runs: RunRow[],
 ): WebResponse {
+  const scans = `<h2>Scans</h2>
+<form method="post" action="/sites/${site.id}/scan"><button type="submit" class="button primary">Scan now</button></form>
+<p class="small">Up to 10 pages, found from the site's sitemap.</p>
+${
+  runs.length
+    ? `<ul class="plain">${runs
+        .map((r) => {
+          const label =
+            r.status === 'ready' ? 'Ready' : r.status === 'failed' ? 'Failed' : 'Scanning';
+          const open =
+            r.status === 'ready'
+              ? `<form method="post" action="/runs/${r.id}/open"><button type="submit" class="button secondary">Open results<span class="sr"> of the scan from ${esc(day(r.started_at))}</span></button></form>`
+              : '';
+          return `<li class="card"><strong>${label}</strong> <span class="small">started ${esc(day(r.started_at))}</span>${open}</li>`;
+        })
+        .join('')}</ul>`
+    : '<p>No scans yet.</p>'
+}`;
   const host = new URL(site.base_url).hostname;
   const action = repo.connection ? 'Change repository' : 'Connect repository';
   const picker = repo.choices.length
@@ -248,6 +287,7 @@ ${notice}
 <li><strong>File:</strong> <code>${esc(`${site.base_url}.well-known/beacon-verification.txt`)}</code> containing <code>${esc(token)}</code></li>
 </ul>
 <form method="post" action="/sites/${site.id}/verify"><button type="submit" class="button primary">Check now</button></form>
+${scans}
 ${repository}`,
   );
 }
@@ -256,12 +296,13 @@ ${repository}`,
 export async function handleAppRequest(deps: AppDeps, req: Request): Promise<WebResponse | null> {
   const [pathname = '', query = ''] = req.path.split('?');
   const site = SITE.exec(pathname);
+  const run = req.method === 'POST' ? RUN.exec(pathname)?.[1] : undefined;
   const known =
     pathname === '/'
       ? req.method === 'GET'
       : pathname === '/sites'
         ? req.method === 'POST'
-        : !!site;
+        : !!site || !!run;
   if (!known) return null;
 
   const now = deps.clock.now();
@@ -285,6 +326,24 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
 
   if (pathname === '/') return home(deps, session, now);
 
+  if (run) {
+    // A fresh reviewer link for this visit; RLS makes another organisation's run a 404.
+    const token = randomBytes(32).toString('base64url');
+    const mine = await asApp(deps.sql, session.orgId, async (tx) => {
+      const [row] = await tx`select 1 from scan_runs where id = ${run} and status = 'ready'`;
+      if (!row) return false;
+      await createReportLink(tx, {
+        orgId: session.orgId,
+        runId: run,
+        token,
+        expiresAt: new Date(now.getTime() + LINK_MS),
+        canReview: true,
+      });
+      return true;
+    });
+    return mine ? to(`/review/${token}`) : missing(session);
+  }
+
   if (pathname === '/sites') {
     const baseUrl = siteUrlFrom(new URLSearchParams(req.body ?? '').get('url') ?? '');
     if (!baseUrl)
@@ -306,6 +365,11 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
           token: await issueOwnershipToken(tx, { siteId: id, token: fresh() }),
           connection: await siteConnection(tx, id),
           installations: await listInstallations(tx),
+          fresh: await ownershipFresh(tx, { siteId: id, now }),
+          runs: await tx<RunRow[]>`
+            select id, status, started_at from scan_runs
+            where site_id = ${id} and started_at is not null
+            order by started_at desc, id limit 10`,
         }
       : null;
   });
@@ -320,6 +384,23 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
         recordOwnershipProof(tx, { siteId: id, at: now }),
       );
     return to(`/sites/${id}?done=${result.ok ? 'proven' : 'not_proven'}`);
+  }
+
+  if (action === 'scan') {
+    if (!found.fresh) return to(`/sites/${id}?done=prove_first`);
+    // shortcut: one scan per site at a time, judged by the run rows; a queue comes with a second worker
+    const busy = found.runs.some(
+      (r) => r.status !== 'ready' && r.status !== 'failed' && r.status !== 'canceled',
+    );
+    if (busy || !deps.startScan) return to(`/sites/${id}?done=scan_running`);
+    deps.startScan({
+      orgId: session.orgId,
+      siteId: id,
+      siteUrl: found.row.base_url,
+      requestedBy: session.email,
+      connection: found.connection,
+    });
+    return to(`/sites/${id}?done=scan_started`);
   }
 
   const reposOf = async (installations: Installation[]) =>
@@ -343,11 +424,19 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
     const mine = found.installations.filter((i) => i.installationId === installationId);
     const chosen = (await reposOf(mine)).find((r) => r.fullName === fullName);
     if (!chosen)
-      return sitePage(session, found.row, found.token, now, '', {
-        connection: found.connection,
-        choices: await reposOf(found.installations),
-        error: 'Choose a repository from the list.',
-      });
+      return sitePage(
+        session,
+        found.row,
+        found.token,
+        now,
+        '',
+        {
+          connection: found.connection,
+          choices: await reposOf(found.installations),
+          error: 'Choose a repository from the list.',
+        },
+        found.runs,
+      );
     await asApp(deps.sql, session.orgId, (tx) =>
       connectSite(tx, {
         orgId: session.orgId,
@@ -366,9 +455,7 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
     found.token,
     now,
     new URLSearchParams(query).get('done') ?? '',
-    {
-      connection: found.connection,
-      choices: await reposOf(found.installations),
-    },
+    { connection: found.connection, choices: await reposOf(found.installations) },
+    found.runs,
   );
 }

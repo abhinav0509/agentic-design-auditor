@@ -4,15 +4,15 @@
 import type { BlobStore } from '@beacon/core';
 import http from 'node:http';
 import { handleAppRequest, type AppDeps } from './app-route.ts';
-import { handleAuthRequest, type AuthDeps } from './auth-route.ts';
+import { handleAuthRequest, sessionFrom, type AuthDeps } from './auth-route.ts';
 import { handleReportRequest, type WebResponse } from './report-route.ts';
 import { handleReviewRequest, type ReviewDeps } from './review-route.ts';
 
 export type AppServerOptions = AuthDeps &
   AppDeps & {
     blobs: BlobStore;
-    /** Reviewer pages; off until the worker is wired in. */
-    review?: Omit<ReviewDeps, 'sql' | 'blobs' | 'clock'>;
+    /** What the reviewer page's buttons do. The page is for signed-in members only (D-070). */
+    review?: Pick<ReviewDeps, 'exportRun' | 'undoFix' | 'editFix' | 'answerQuestion'>;
     log?: (error: unknown) => void;
   };
 
@@ -96,8 +96,8 @@ export function createAppServer(o: AppServerOptions): http.Server {
       return handleReportRequest({ sql: o.sql, blobs: o.blobs, clock: o.clock }, url.pathname);
     if (url.pathname.startsWith('/review/') && o.review)
       return handleReviewRequest(
-        { sql: o.sql, blobs: o.blobs, clock: o.clock, ...o.review },
-        request,
+        { sql: o.sql, blobs: o.blobs, clock: o.clock, ...o.review, signedInOnly: true },
+        { ...request, actor: await sessionFrom(o, request.cookie) },
       );
     return (await handleAppRequest(o, request)) ?? plain(404, 'Not found.');
   }
