@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "test:ci": "vitest run --reporter=default --reporter=json --outputFile.json=reports/vitest.json",
     "trace": "node tools/trace/src/cli.ts reports/vitest.json requirements.yaml",
+    "sbom": "node tools/trace/src/sbom-cli.ts",
     "smokescreen:install": "node tools/smokescreen/src/install.ts",
     "demo": "node tools/demo/src/server.ts",
     "eval": "node --env-file-if-exists=.env.local tools/eval/src/cli.ts",
@@ -38,6 +39,9 @@
     "yaml": "2.9.1"
   },
   "pnpm": {
-    "onlyBuiltDependencies": []
+    "onlyBuiltDependencies": [],
+    "overrides": {
+      "cross-spawn": "7.1.2"
+    }
   }
 }
