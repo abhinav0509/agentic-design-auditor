@@ -1,3 +1,5 @@
 # Reviewed false positives, one exact finding each (commit:file:rule:line).
 # A made-up site-verification token in a test (FR-04, D-060), not a credential.
 d2a91c8874d00a30f2b5447c1d86e6084b438940:packages/scanner/src/ownership.test.ts:generic-api-key:9
+# A made-up site-verification token in a test of the app's ownership page (FR-04, D-068).
+6656407ca667606d3df3604691c4b369a33ca114:apps/web/src/app-route.test.ts:generic-api-key:115
