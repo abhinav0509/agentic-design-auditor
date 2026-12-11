@@ -37,7 +37,13 @@ function deps(): AuthDeps {
 }
 
 const get = (path: string, cookie: string | null = null) =>
-  handleAuthRequest(deps(), { method: 'GET', path, origin: null, host: 'app.example.test', cookie });
+  handleAuthRequest(deps(), {
+    method: 'GET',
+    path,
+    origin: null,
+    host: 'app.example.test',
+    cookie,
+  });
 
 beforeAll(async () => {
   db = await createTestDb('auth_route');
@@ -74,7 +80,10 @@ it('FR-01: starting sign-in sends the browser to GitHub with a state bound to a 
 it('FR-01: the callback signs the user in, with an organisation and a session cookie', async () => {
   reset();
   tokens = ['session-1'];
-  const res = await get('/auth/github/callback?code=good-code&state=state-1', 'beacon_state=state-1');
+  const res = await get(
+    '/auth/github/callback?code=good-code&state=state-1',
+    'beacon_state=state-1',
+  );
 
   expect(res?.status).toBe(303);
   expect(res?.headers['location']).toBe('/');
