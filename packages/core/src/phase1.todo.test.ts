@@ -6,10 +6,6 @@ describe('decisions', () => {
   it.todo('answering a needs_input proposal spawns a superseding attempt');
 });
 
-describe('exporter', () => {
-  it.todo('FR-15: revert creates a revert change');
-});
-
 describe('review kit', () => {
   it.todo('keyboard shortcuts act on the focused proposal');
   it.todo('single-key shortcuts can be turned off (WCAG 2.1.4)');
