@@ -30,3 +30,4 @@ verified fix previews, the gated agent review, real-model evals, the reviewer pa
 - 2026-12-11 NFR-17 supply chain: pin checks, SBOM, nightly audit, Renovate config (D-063). NFR-10 named on its tests.
 - 2026-12-11 M1 is code complete. Of the 39 Phase 1 requirements, 37 have a passing test; FR-01 and FR-02 belong to M2 and wait on the owner's accounts, so `current_phase` stays 0 until they land.
 - 2026-12-11 Answering an agent question: the answer re-runs the fixer and the new fix supersedes the question (D-064).
+- 2026-12-11 M4 sitemap discovery: `pnpm report --sitemap` finds up to 10 pages from one URL (D-065).
