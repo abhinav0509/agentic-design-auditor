@@ -206,7 +206,7 @@ describe('fails closed', () => {
 
 describe('append-only history (v1.0 §10.2, addendum D.1)', () => {
   for (const t of ['proposal_events', 'decisions', 'usage_ledger']) {
-    it(`FR-16: ${t} rejects update, delete and truncate, even for the owner`, async () => {
+    it(`FR-16, NFR-10: ${t} rejects update, delete and truncate, even for the owner`, async () => {
       const tbl = db.sql(t);
       const attempts = [
         db.sql`update ${tbl} set org_id = org_id`,

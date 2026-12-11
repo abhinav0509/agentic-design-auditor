@@ -43,7 +43,7 @@ afterAll(async () => {
   await db.drop();
 });
 
-it('FR-26: the export holds only this org’s events, in chain order, and verifies', async () => {
+it('FR-26, NFR-10: the export holds only this org’s events, in chain order, and verifies', async () => {
   const log = await asApp(db.sql, ORG, (tx) => exportAuditLog(tx));
 
   expect(log.orgId).toBe(ORG);
