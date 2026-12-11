@@ -1,0 +1,286 @@
+// The signed-in app (M2, D-068), framework-free and script-free like the report pages:
+//   GET  /                     signed out: the sign-in page. Signed in: your sites and GitHub.
+//   POST /sites                url=<address>: register a site (FR-03)
+//   GET  /sites/<id>           how to prove control of it (FR-04a), and its state
+//   POST /sites/<id>/verify    check the proof now (FR-04)
+// Every query runs as the session's organisation, so RLS decides what a user can see or touch.
+import type { Clock } from '@beacon/core';
+import {
+  asApp,
+  issueOwnershipToken,
+  listInstallations,
+  recordOwnershipProof,
+  registerSite,
+  type Session,
+  type Sql,
+} from '@beacon/db';
+import { randomBytes } from 'node:crypto';
+import { sessionFrom } from './auth-route.ts';
+import { PRIVATE, type WebResponse } from './report-route.ts';
+
+export type AppDeps = {
+  sql: Sql;
+  clock: Clock;
+  baseUrl: string;
+  /** The GitHub App's slug; without it the page offers no GitHub connection. */
+  appSlug?: string;
+  /** Looks for the token on the site, in the scan sandbox (packages/scanner verifyOwnership). */
+  verifySite: (site: { siteUrl: string; token: string }) => Promise<{ ok: boolean }>;
+  newToken?: () => string;
+};
+
+type Request = {
+  method: string;
+  path: string;
+  origin: string | null;
+  host: string;
+  cookie: string | null;
+  body?: string;
+};
+
+const SITE = /^\/sites\/([0-9a-f-]{36})(\/verify)?$/;
+const FRESH_MS = 30 * 24 * 60 * 60 * 1000;
+const CSP = PRIVATE['content-security-policy'].replace("form-action 'none'", "form-action 'self'");
+
+const NOTICES: Record<string, string> = {
+  proven: 'Proof found. Scans may run on this site for the next 30 days.',
+  not_proven:
+    'We could not find the token on the site yet. DNS changes can take a while; a page or file change shows as soon as it is live.',
+};
+
+const esc = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const day = (d: Date) =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(d);
+
+const CSS = `
+:root{color-scheme:light dark;--bg:#f5f6f8;--surface:#fff;--ink:#16181d;--ink-2:#454a54;--line:#dfe2e7;--accent:#3b2fd0;--on-accent:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--surface:#171a20;--ink:#eceef2;--ink-2:#b8bdc7;--line:#2c313a;--accent:#a99fff;--on-accent:#120c33}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible,.button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:4px}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+header.top{border-bottom:1px solid var(--line);background:var(--surface)}
+header.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px}
+header.top form{margin:0}
+.brand{font-weight:700}
+h1{font-size:1.6rem;margin:28px 0 8px}h2{font-size:1.15rem;margin:28px 0 8px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:12px 0}
+.small{color:var(--ink-2);font-size:.875rem}
+ul.plain{list-style:none;padding:0;margin:0}
+label{display:block;font-weight:600}
+input[type=url]{display:block;font:inherit;width:100%;max-width:32rem;padding:8px 10px;margin:4px 0 12px;border:1px solid var(--ink-2);border-radius:8px;background:var(--surface);color:var(--ink)}
+.button{display:inline-block;font:inherit;font-weight:600;border-radius:10px;padding:8px 16px;cursor:pointer;border:2px solid var(--accent);text-decoration:none}
+.button.primary{background:var(--accent);color:var(--on-accent)}
+.button.secondary{background:transparent;color:var(--accent)}
+.notice{padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--accent);font-weight:600}
+code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+`;
+
+function page(status: number, title: string, session: Session | null, main: string): WebResponse {
+  const account = session
+    ? `<form method="post" action="/auth/sign-out"><span class="small">${esc(session.email)}</span> <button type="submit" class="button secondary">Sign out</button></form>`
+    : '';
+  return {
+    status,
+    headers: {
+      ...PRIVATE,
+      'content-security-policy': CSP,
+      'content-type': 'text/html; charset=utf-8',
+    },
+    body: `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} · Beacon</title><style>${CSS}</style></head>
+<body><header class="top"><div class="wrap"><a class="brand" href="/">Beacon</a>${account}</div></header>
+<main class="wrap">${main}</main></body></html>
+`,
+  };
+}
+
+const missing = (session: Session | null): WebResponse =>
+  page(
+    404,
+    'Not found',
+    session,
+    '<h1>Not found</h1><p>That page does not exist, or it is not yours. <a href="/">Back to your sites</a></p>',
+  );
+
+const signInPage = (): WebResponse =>
+  page(
+    200,
+    'Sign in',
+    null,
+    `<h1>Find and fix accessibility problems on your site</h1>
+<p>Beacon scans your pages, proposes small code fixes, and opens a pull request only after you approve each fix.</p>
+<p><a class="button primary" href="/auth/github">Sign in with GitHub</a></p>
+<p class="small">We read your GitHub name and primary email address. Nothing is changed in any repository until you connect one and approve a fix.</p>`,
+  );
+
+/** The site's address as its origin: a site is a whole host, not one page. */
+function siteUrlFrom(raw: string): string | null {
+  if (raw.length > 2000) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? `${url.origin}/` : null;
+  } catch {
+    return null;
+  }
+}
+
+type SiteRow = { id: string; base_url: string; ownership_verified_at: Date | null };
+
+function proofState(site: SiteRow, now: Date): string {
+  const until = site.ownership_verified_at
+    ? new Date(site.ownership_verified_at.getTime() + FRESH_MS)
+    : null;
+  return until && until > now ? `Proven until ${day(until)}` : 'Not proven yet';
+}
+
+async function home(
+  deps: AppDeps,
+  session: Session,
+  now: Date,
+  error?: string,
+): Promise<WebResponse> {
+  const { sites, installations } = await asApp(deps.sql, session.orgId, async (tx) => ({
+    sites: await tx<SiteRow[]>`
+      select id, base_url, ownership_verified_at from sites
+      where deleted_at is null order by created_at, id`,
+    installations: await listInstallations(tx),
+  }));
+  const list = sites.length
+    ? `<ul class="plain">${sites
+        .map(
+          (s) =>
+            `<li class="card"><a href="/sites/${s.id}">${esc(s.base_url)}</a><br><span class="small">${esc(proofState(s, now))}</span></li>`,
+        )
+        .join('')}</ul>`
+    : '<p>No sites yet. Add the first one below.</p>';
+  const github = installations.length
+    ? `<p>Connected to ${installations.map((i) => `<strong>${esc(i.account)}</strong>`).join(', ')}. <a href="/auth/github/install">Add or change repositories</a></p>`
+    : deps.appSlug
+      ? `<p>Not connected. Beacon can scan a site without GitHub; it needs a repository only to open a pull request with the fixes you approve.</p>
+<p><a class="button secondary" href="/auth/github/install">Connect GitHub</a></p>`
+      : '<p>GitHub connection is not set up on this server.</p>';
+  return page(
+    error ? 400 : 200,
+    'Your sites',
+    session,
+    `<h1>Your sites</h1>
+${error ? `<p class="notice" role="alert">${esc(error)}</p>` : ''}
+${list}
+<h2>Add a site</h2>
+<form method="post" action="/sites" class="card">
+<label for="url">Site address</label>
+<input type="url" id="url" name="url" required maxlength="2000" autocomplete="url" aria-describedby="url-help">
+<p class="small" id="url-help">For example https://www.example.com. You will be asked to prove you control it before any scan.</p>
+<button type="submit" class="button primary">Add site</button>
+</form>
+<h2>GitHub</h2>
+${github}`,
+  );
+}
+
+function sitePage(
+  session: Session,
+  site: SiteRow,
+  token: string,
+  now: Date,
+  done: string,
+): WebResponse {
+  const host = new URL(site.base_url).hostname;
+  const notice = Object.hasOwn(NOTICES, done)
+    ? `<p class="notice" role="status">${esc(NOTICES[done] ?? '')}</p>`
+    : '';
+  return page(
+    200,
+    site.base_url,
+    session,
+    `<p><a href="/">Your sites</a></p>
+<h1>${esc(site.base_url)}</h1>
+${notice}
+<p>${esc(proofState(site, now))}</p>
+<h2>Prove you control this site</h2>
+<p>Do any one of these, then check. We ask so that nobody can scan a site that is not theirs.</p>
+<ul>
+<li><strong>DNS:</strong> a TXT record on ${esc(host)} with the value <code>beacon-verify=${esc(token)}</code></li>
+<li><strong>Page:</strong> <code>${esc(`<meta name="beacon-verification" content="${token}">`)}</code> in the head of ${esc(site.base_url)}</li>
+<li><strong>File:</strong> <code>${esc(`${site.base_url}.well-known/beacon-verification.txt`)}</code> containing <code>${esc(token)}</code></li>
+</ul>
+<form method="post" action="/sites/${site.id}/verify"><button type="submit" class="button primary">Check now</button></form>`,
+  );
+}
+
+/** Answers an app route, or null when the path is not one. */
+export async function handleAppRequest(deps: AppDeps, req: Request): Promise<WebResponse | null> {
+  const [pathname = '', query = ''] = req.path.split('?');
+  const site = SITE.exec(pathname);
+  const known =
+    pathname === '/'
+      ? req.method === 'GET'
+      : pathname === '/sites'
+        ? req.method === 'POST'
+        : !!site;
+  if (!known) return null;
+
+  const now = deps.clock.now();
+  const session = await sessionFrom(deps, req.cookie);
+  if (!session)
+    return req.method === 'GET' && pathname === '/'
+      ? signInPage()
+      : { status: 303, headers: { ...PRIVATE, location: '/' }, body: '' };
+  const to = (location: string): WebResponse => ({
+    status: 303,
+    headers: { ...PRIVATE, location },
+    body: '',
+  });
+  // CSRF: a form must have been posted by our own pages.
+  if (req.method === 'POST' && req.origin !== deps.baseUrl)
+    return {
+      status: 403,
+      headers: { ...PRIVATE, 'content-type': 'text/plain; charset=utf-8' },
+      body: 'This action must come from the app.',
+    };
+
+  if (pathname === '/') return home(deps, session, now);
+
+  if (pathname === '/sites') {
+    const baseUrl = siteUrlFrom(new URLSearchParams(req.body ?? '').get('url') ?? '');
+    if (!baseUrl)
+      return home(deps, session, now, 'Enter a full web address, such as https://www.example.com.');
+    const id = await asApp(deps.sql, session.orgId, (tx) =>
+      registerSite(tx, { orgId: session.orgId, baseUrl }),
+    );
+    return to(`/sites/${id}`);
+  }
+
+  const id = site?.[1] ?? '';
+  const fresh = deps.newToken ?? (() => `bv_${randomBytes(12).toString('hex')}`);
+  const found = await asApp(deps.sql, session.orgId, async (tx) => {
+    const [row] = await tx<SiteRow[]>`
+      select id, base_url, ownership_verified_at from sites where id = ${id} and deleted_at is null`;
+    return row
+      ? { row, token: await issueOwnershipToken(tx, { siteId: id, token: fresh() }) }
+      : null;
+  });
+  if (!found) return missing(session);
+
+  if (site?.[2] && req.method === 'POST') {
+    const result = await deps.verifySite({ siteUrl: found.row.base_url, token: found.token });
+    if (result.ok)
+      await asApp(deps.sql, session.orgId, (tx) =>
+        recordOwnershipProof(tx, { siteId: id, at: now }),
+      );
+    return to(`/sites/${id}?done=${result.ok ? 'proven' : 'not_proven'}`);
+  }
+  if (site?.[2] || req.method !== 'GET') return null;
+  return sitePage(
+    session,
+    found.row,
+    found.token,
+    now,
+    new URLSearchParams(query).get('done') ?? '',
+  );
+}
