@@ -2,12 +2,17 @@
 //   GET  /auth/github            to GitHub, with a state bound to a short-lived cookie
 //   GET  /auth/github/callback   back from GitHub: user, organisation, a fresh session cookie
 //   POST /auth/sign-out          ends the session
+//   GET  /auth/github/install    signed in: to GitHub to install the app on a repository (FR-02)
+// The GitHub App is also the OAuth client (D-067), so an install comes back through the same
+// callback with an installation_id, which is saved only when GitHub lists it for that user.
 // GitHub is the only identity, so there are no passwords here. The session is server-side: the
 // cookie holds a random token, and the database holds its hash.
 import type { Clock } from '@beacon/core';
 import {
+  asApp,
   endSession,
   resolveSession,
+  saveInstallation,
   signInGitHubUser,
   startSession,
   type Session,
@@ -21,7 +26,8 @@ export type AuthDeps = {
   clock: Clock;
   /** The public origin, such as https://app.example.com: where GitHub sends the browser back. */
   baseUrl: string;
-  github: { clientId: string; clientSecret: string };
+  /** The GitHub App's OAuth client, and its slug for the install link. */
+  github: { clientId: string; clientSecret: string; appSlug?: string };
   fetch?: (url: string | URL, init?: RequestInit) => Promise<Response>;
   /** A fresh unguessable token; injected in tests. */
   newToken?: () => string;
@@ -139,12 +145,35 @@ export async function handleAuthRequest(
     if (typeof email !== 'string')
       return page(403, 'Your GitHub account needs a verified email address as its primary email.');
 
+    // An installation id in the URL is only a claim: keep it when GitHub lists it for this user.
+    const claimed = params.get('installation_id');
+    let installation: { installationId: string; account: string } | null = null;
+    if (claimed !== null) {
+      const list = (await api('/user/installations?per_page=100')) as {
+        installations?: { id?: unknown; account?: { login?: unknown } | null }[];
+      };
+      const found = list.installations?.find((i) => String(i.id) === claimed);
+      if (!found || !/^\d{1,20}$/.test(claimed))
+        return page(403, 'That GitHub installation is not one your account can manage.');
+      const account = found.account?.login;
+      installation = {
+        installationId: claimed,
+        account: typeof account === 'string' ? account : user.login,
+      };
+    }
+
     const who = await signInGitHubUser(deps.sql, {
       githubId: user.id,
       login: user.login,
       email,
       name: typeof user.name === 'string' ? user.name : null,
     });
+    if (installation) {
+      const saved = installation;
+      await asApp(deps.sql, who.orgId, (tx) =>
+        saveInstallation(tx, { orgId: who.orgId, ...saved }),
+      );
+    }
     // A fresh token on every sign-in, so a session fixed before login is worth nothing.
     const session = newToken();
     const at = deps.clock.now();
@@ -161,6 +190,21 @@ export async function handleAuthRequest(
         ...PRIVATE,
         location: '/',
         'set-cookie': cookie(deps, SESSION, session, '/', maxAge),
+      },
+      body: '',
+    };
+  }
+
+  if (req.method === 'GET' && pathname === '/auth/github/install') {
+    if (!deps.github.appSlug || !(await sessionFrom(deps, req.cookie)))
+      return page(403, 'Sign in before connecting GitHub.');
+    const state = newToken();
+    return {
+      status: 302,
+      headers: {
+        ...PRIVATE,
+        location: `https://github.com/apps/${encodeURIComponent(deps.github.appSlug)}/installations/new?state=${state}`,
+        'set-cookie': cookie(deps, STATE, state, '/auth', 600),
       },
       body: '',
     };

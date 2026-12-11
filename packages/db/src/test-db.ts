@@ -132,5 +132,9 @@ export async function seedOrg(sql: Sql, org: string): Promise<Record<string, str
     org,
     run,
   ]);
+  await sql.unsafe(
+    `insert into github_installations (org_id, installation_id, account_login) values ($1, 1, 'seed')`,
+    [org],
+  );
   return { user, site, run, page, finding, proposal };
 }

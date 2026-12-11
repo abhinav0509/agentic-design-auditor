@@ -1,6 +1,6 @@
 // Sign-in with GitHub (FR-01, addendum 2.7, D-066): the OAuth round trip against a scripted GitHub,
 // the session cookie it sets, and the ways it must refuse.
-import { resolveSession } from '@beacon/db';
+import { asApp, listInstallations, resolveSession } from '@beacon/db';
 import { createTestDb, type TestDb } from '@beacon/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { handleAuthRequest, sessionFrom, type AuthDeps } from './auth-route.ts';
@@ -18,7 +18,7 @@ function deps(): AuthDeps {
     clock: { now: () => NOW },
     newToken: () => tokens.shift() ?? 'spare-token',
     baseUrl: BASE,
-    github: { clientId: 'client-1', clientSecret: 'secret-1' },
+    github: { clientId: 'client-1', clientSecret: 'secret-1', appSlug: 'beacon-fixes' },
     fetch: (url, init) => {
       const u = String(url);
       const headers = new Headers(init?.headers);
@@ -31,6 +31,10 @@ function deps(): AuthDeps {
       if (u === 'https://api.github.com/user')
         return Promise.resolve(Response.json({ id: 501, login: 'ada', name: 'Ada' }));
       if (u === 'https://api.github.com/user/emails') return Promise.resolve(Response.json(emails));
+      if (u === 'https://api.github.com/user/installations?per_page=100')
+        return Promise.resolve(
+          Response.json({ installations: [{ id: 9001, account: { login: 'acme' } }] }),
+        );
       return Promise.resolve(new Response('', { status: 404 }));
     },
   };
@@ -148,4 +152,47 @@ it('a path that is not an auth route is not handled here', async () => {
   reset();
   expect(await get('/auth/other')).toBeNull();
   expect(await sessionFrom(deps(), null)).toBeNull();
+});
+
+it('FR-02: connecting GitHub sends a signed-in user to install the app, with a state', async () => {
+  reset();
+  tokens = ['session-install', 'state-install'];
+  await get('/auth/github/callback?code=good-code&state=s', 'beacon_state=s');
+
+  expect((await get('/auth/github/install'))?.status).toBe(403);
+  const res = await get('/auth/github/install', 'beacon_session=session-install');
+  expect(res?.status).toBe(302);
+  expect(res?.headers['location']).toBe(
+    'https://github.com/apps/beacon-fixes/installations/new?state=state-install',
+  );
+  expect(res?.headers['set-cookie']).toContain('beacon_state=state-install; Path=/auth;');
+});
+
+it('FR-02: an installation GitHub says the user can reach is saved for their organisation', async () => {
+  reset();
+  tokens = ['session-inst'];
+  const res = await get(
+    '/auth/github/callback?code=good-code&state=s&installation_id=9001&setup_action=install',
+    'beacon_state=s',
+  );
+
+  expect(res?.status).toBe(303);
+  const session = await resolveSession(db.sql, 'session-inst', NOW);
+  const saved = await asApp(db.sql, session?.orgId ?? null, (tx) => listInstallations(tx));
+  expect(saved).toEqual([{ installationId: '9001', account: 'acme' }]);
+});
+
+it("FR-02: an installation id the user cannot reach is not saved (someone else's installation)", async () => {
+  reset();
+  tokens = ['session-spoof'];
+  const res = await get(
+    '/auth/github/callback?code=good-code&state=s&installation_id=7777&setup_action=install',
+    'beacon_state=s',
+  );
+
+  expect(res?.status).toBe(403);
+  expect(res?.headers['set-cookie']).toBeUndefined();
+  const [row] = await db.sql<{ n: number }[]>`
+    select count(*)::int as n from github_installations where installation_id = 7777`;
+  expect(row?.n).toBe(0);
 });

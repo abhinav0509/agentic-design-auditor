@@ -1,0 +1,152 @@
+// The signed-in app (M2, D-068): the home page, adding a site and proving control of it. Every
+// query runs as the session's organisation, so another organisation's site is simply not there.
+import { signInGitHubUser, startSession } from '@beacon/db';
+import { createTestDb, type TestDb } from '@beacon/db/testing';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { handleAppRequest, type AppDeps } from './app-route.ts';
+
+const NOW = new Date('2026-12-11T10:00:00Z');
+const BASE = 'https://app.example.test';
+let db: TestDb;
+let proofs: Record<string, boolean> = {};
+const checked: { siteUrl: string; token: string }[] = [];
+
+function deps(): AppDeps {
+  return {
+    sql: db.sql,
+    clock: { now: () => NOW },
+    baseUrl: BASE,
+    appSlug: 'beacon-fixes',
+    newToken: () => 'bv_0123456789abcdef01234567',
+    verifySite: (site) => {
+      checked.push(site);
+      return Promise.resolve(
+        proofs[site.siteUrl] ? { ok: true, method: 'meta_tag' } : { ok: false },
+      );
+    },
+  };
+}
+
+const call = (method: string, path: string, who: string | null, body = '', origin = BASE) =>
+  handleAppRequest(deps(), {
+    method,
+    path,
+    origin: method === 'GET' ? null : origin,
+    host: 'app.example.test',
+    cookie: who ? `beacon_session=${who}` : null,
+    body,
+  });
+const text = (r: { body: string | Uint8Array } | null) => String(r?.body);
+
+async function siteId(url: string): Promise<string> {
+  const [row] = await db.sql<{ id: string }[]>`select id from sites where base_url = ${url}`;
+  return row?.id ?? '';
+}
+
+beforeAll(async () => {
+  db = await createTestDb('app_route');
+  for (const [i, login] of ['ada', 'bo'].entries()) {
+    const who = await signInGitHubUser(db.sql, {
+      githubId: 700 + i,
+      login,
+      email: `${login}@example.test`,
+      name: login,
+    });
+    await startSession(db.sql, {
+      userId: who.userId,
+      token: `session-${login}`,
+      at: NOW,
+      expiresAt: new Date('2026-12-25T10:00:00Z'),
+    });
+  }
+});
+afterAll(async () => {
+  await db.drop();
+});
+
+it('a visitor who is not signed in sees the sign-in page, and cannot post', async () => {
+  const home = await call('GET', '/', null);
+  expect(home?.status).toBe(200);
+  expect(text(home)).toContain('href="/auth/github"');
+  expect(text(home)).not.toContain('Add a site');
+
+  expect((await call('POST', '/sites', null, 'url=https://acme.test'))?.status).toBe(303);
+  expect(await siteId('https://acme.test/')).toBe('');
+});
+
+it('FR-03: a signed-in user adds a site and sees how to prove control of it', async () => {
+  const added = await call('POST', '/sites', 'session-ada', 'url=https%3A%2F%2Facme.test%2Fshop');
+  const id = await siteId('https://acme.test/');
+  expect(added?.status).toBe(303);
+  expect(added?.headers['location']).toBe(`/sites/${id}`);
+
+  const page = text(await call('GET', `/sites/${id}`, 'session-ada'));
+  expect(page).toContain('https://acme.test/');
+  expect(page).toContain('beacon-verify=bv_0123456789abcdef01234567');
+  expect(page).toContain('&lt;meta name=&quot;beacon-verification&quot;');
+  expect(page).toContain('/.well-known/beacon-verification.txt');
+
+  const home = text(await call('GET', '/', 'session-ada'));
+  expect(home).toContain(`href="/sites/${id}"`);
+  expect(home).toContain('Not proven yet');
+  expect(home).toContain('href="/auth/github/install"');
+});
+
+it('FR-03: a site address that is not a web address is refused with a message', async () => {
+  for (const url of ['', 'ftp://acme.test', 'not a url', 'x'.repeat(3000)]) {
+    const res = await call('POST', '/sites', 'session-ada', `url=${encodeURIComponent(url)}`);
+    expect(res?.status).toBe(400);
+  }
+});
+
+it('FR-04: checking the proof records it only when the scanner finds the token', async () => {
+  const id = await siteId('https://acme.test/');
+  const miss = await call('POST', `/sites/${id}/verify`, 'session-ada');
+  expect(miss?.headers['location']).toBe(`/sites/${id}?done=not_proven`);
+  expect(text(await call('GET', `/sites/${id}?done=not_proven`, 'session-ada'))).toContain(
+    'could not find the token',
+  );
+
+  proofs = { 'https://acme.test/': true };
+  const hit = await call('POST', `/sites/${id}/verify`, 'session-ada');
+  expect(hit?.headers['location']).toBe(`/sites/${id}?done=proven`);
+  expect(checked.at(-1)).toEqual({
+    siteUrl: 'https://acme.test/',
+    token: 'bv_0123456789abcdef01234567',
+  });
+  expect(text(await call('GET', '/', 'session-ada'))).toContain('Proven until 10 January 2027');
+});
+
+it('NFR-16: another organisation cannot see, or act on, a site that is not theirs', async () => {
+  const id = await siteId('https://acme.test/');
+  expect((await call('GET', `/sites/${id}`, 'session-bo'))?.status).toBe(404);
+  const before = checked.length;
+  expect((await call('POST', `/sites/${id}/verify`, 'session-bo'))?.status).toBe(404);
+  expect(checked.length).toBe(before);
+  expect(text(await call('GET', '/', 'session-bo'))).not.toContain('acme.test');
+});
+
+it('a form posted from another origin is refused', async () => {
+  const res = await call(
+    'POST',
+    '/sites',
+    'session-ada',
+    'url=https://x.test',
+    'https://evil.test',
+  );
+  expect(res?.status).toBe(403);
+  expect(await siteId('https://x.test/')).toBe('');
+});
+
+it('page text is escaped, and a path that is not an app route is not handled', async () => {
+  await call(
+    'POST',
+    '/sites',
+    'session-bo',
+    `url=${encodeURIComponent('https://b.test/"><script>')}`,
+  );
+  const home = text(await call('GET', '/', 'session-bo'));
+  expect(home).toContain('https://b.test/');
+  expect(home).not.toContain('<script>');
+  expect(await call('GET', '/nope', 'session-bo')).toBeNull();
+});
