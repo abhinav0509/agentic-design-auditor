@@ -11,7 +11,9 @@ const part = (s: string | undefined) =>
   JSON.parse(Buffer.from(s ?? '', 'base64url').toString('utf8')) as Record<string, unknown>;
 
 it('FR-02: the app JWT is RS256, names the app, and lives under ten minutes', () => {
-  const [header, payload, signature] = appJwt({ appId: '4242', privateKey: PEM, now: NOW }).split('.');
+  const [header, payload, signature] = appJwt({ appId: '4242', privateKey: PEM, now: NOW }).split(
+    '.',
+  );
 
   expect(part(header)).toEqual({ alg: 'RS256', typ: 'JWT' });
   const iat = NOW.getTime() / 1000 - 60; // backdated for clock drift, as GitHub advises
@@ -34,7 +36,7 @@ it('FR-02: an installation token is asked for one repository with least privileg
       calls.push({
         url: String(url),
         auth: new Headers(init?.headers).get('authorization'),
-        body: JSON.parse(String(init?.body)),
+        body: JSON.parse(typeof init?.body === 'string' ? init.body : 'null'),
       });
       return Promise.resolve(Response.json({ token: 'ghs_abc' }, { status: 201 }));
     },
