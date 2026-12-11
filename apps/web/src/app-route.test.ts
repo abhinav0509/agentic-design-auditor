@@ -2,6 +2,7 @@
 // query runs as the session's organisation, so another organisation's site is simply not there.
 import {
   asApp,
+  resolveReviewLink,
   saveInstallation,
   signInGitHubUser,
   siteConnection,
@@ -17,6 +18,7 @@ let db: TestDb;
 let proofs: Record<string, boolean> = {};
 const checked: { siteUrl: string; token: string }[] = [];
 const listed: string[] = [];
+const started: unknown[] = [];
 const orgs: Record<string, string> = {};
 
 function deps(): AppDeps {
@@ -26,6 +28,9 @@ function deps(): AppDeps {
     baseUrl: BASE,
     appSlug: 'beacon-fixes',
     newToken: () => 'bv_0123456789abcdef01234567',
+    startScan: (job) => {
+      started.push(job);
+    },
     listRepos: (installationId) => {
       listed.push(installationId);
       return Promise.resolve([
@@ -211,4 +216,65 @@ it('FR-02: a repository or installation that is not the organisation’s is refu
   expect((await asApp(db.sql, org, (tx) => siteConnection(tx, id)))?.repoFullName).toBe(
     'acme/site',
   );
+});
+
+async function addRun(site: string, org: string, status: string): Promise<string> {
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${org}, ${site}, ${status}, 'none', 'none', 'none', 'none', '{}', 'axe', ${NOW})
+    returning id`;
+  return run?.id ?? '';
+}
+
+it('FR-04: a scan does not start until the site has proved control', async () => {
+  const added = await call('POST', '/sites', 'session-ada', 'url=https://unproven.test');
+  const path = added?.headers['location'] ?? '';
+
+  const res = await call('POST', `${path}/scan`, 'session-ada');
+
+  expect(res?.headers['location']).toBe(`${path}?done=prove_first`);
+  expect(started).toEqual([]);
+  expect(text(await call('GET', `${path}?done=prove_first`, 'session-ada'))).toContain(
+    'Prove you control this site before scanning it',
+  );
+});
+
+it('FR-05: a proven site starts one scan at a time, asked for by the signed-in person', async () => {
+  const id = await siteId('https://acme.test/');
+  const res = await call('POST', `/sites/${id}/scan`, 'session-ada');
+
+  expect(res?.headers['location']).toBe(`/sites/${id}?done=scan_started`);
+  expect(started).toEqual([
+    {
+      orgId: orgs['ada'],
+      siteId: id,
+      siteUrl: 'https://acme.test/',
+      requestedBy: 'ada@example.test',
+      connection: { installationId: '9001', repoFullName: 'acme/site', defaultBranch: 'main' },
+    },
+  ]);
+
+  await addRun(id, orgs['ada'] ?? '', 'scanning');
+  const again = await call('POST', `/sites/${id}/scan`, 'session-ada');
+  expect(again?.headers['location']).toBe(`/sites/${id}?done=scan_running`);
+  expect(started).toHaveLength(1);
+  expect(text(await call('GET', `/sites/${id}`, 'session-ada'))).toContain('Scanning');
+});
+
+it('FR-10: a finished scan opens as a reviewer page, for its own organisation only', async () => {
+  const id = await siteId('https://acme.test/');
+  const run = await addRun(id, orgs['ada'] ?? '', 'ready');
+  expect(text(await call('GET', `/sites/${id}`, 'session-ada'))).toContain(
+    `action="/runs/${run}/open"`,
+  );
+
+  expect((await call('POST', `/runs/${run}/open`, 'session-bo'))?.status).toBe(404);
+  const res = await call('POST', `/runs/${run}/open`, 'session-ada');
+  expect(res?.status).toBe(303);
+  const token = /^\/review\/([\w-]{32,})$/.exec(res?.headers['location'] ?? '')?.[1] ?? '';
+  expect(await resolveReviewLink(db.sql, token, NOW)).toEqual({ orgId: orgs['ada'], runId: run });
+  // The link is for this visit: it stops working the next day.
+  const tomorrow = new Date(NOW.getTime() + 25 * 60 * 60 * 1000);
+  expect(await resolveReviewLink(db.sql, token, tomorrow)).toBeNull();
 });
