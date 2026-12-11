@@ -15,7 +15,13 @@ export type ReviewDeps = {
   sql: Sql;
   blobs: BlobStore;
   clock: Clock;
-  operatorEmail: string;
+  /** Who decides on this computer's reviewer page (the CLI operator). Unused when signedInOnly. */
+  operatorEmail?: string;
+  /**
+   * The hosted app: the link opens only for a signed-in member of its organisation, and every
+   * decision is theirs. The server passes the session as the request's actor.
+   */
+  signedInOnly?: true;
   exportRun: (link: {
     orgId: string;
     runId: string;
@@ -111,16 +117,26 @@ const forbidden: WebResponse = {
 
 export async function handleReviewRequest(
   deps: ReviewDeps,
-  req: { method: string; path: string; origin: string | null; host: string; body?: string },
+  req: {
+    method: string;
+    path: string;
+    origin: string | null;
+    host: string;
+    body?: string;
+    actor?: { userId: string; orgId: string } | null;
+  },
 ): Promise<WebResponse> {
   const [pathname = '', query = ''] = req.path.split('?');
   const now = deps.clock.now();
+  // Hosted: a link for another organisation, or no session, is the same 404 as no link at all.
+  const allowed = (link: { orgId: string }) =>
+    !deps.signedInOnly || req.actor?.orgId === link.orgId;
 
   if (req.method === 'GET') {
     const token = PAGE.exec(pathname)?.[1];
     if (token === undefined) return notFound();
     const link = await resolveReviewLink(deps.sql, token, now);
-    if (!link) return notFound();
+    if (!link || !allowed(link)) return notFound();
     const done = new URLSearchParams(query).get('done') ?? '';
     const notice = Object.hasOwn(NOTICES, done) ? NOTICES[done] : undefined;
     return reportPage(deps.sql, link, token, now, {
@@ -134,7 +150,7 @@ export async function handleReviewRequest(
   const token = m?.[1];
   if (!m || token === undefined) return notFound();
   const link = await resolveReviewLink(deps.sql, token, now);
-  if (!link) return notFound();
+  if (!link || !allowed(link)) return notFound();
   // CSRF: the form must have been posted by this page, from this origin.
   if (req.origin !== `http://${req.host}` && req.origin !== `https://${req.host}`) return forbidden;
 
@@ -148,7 +164,10 @@ export async function handleReviewRequest(
           : 'not_exported';
     return redirect(token, done);
   }
-  const operator = await ensureOperator(deps.sql, { orgId: link.orgId, email: deps.operatorEmail });
+  const operator =
+    deps.signedInOnly && req.actor
+      ? req.actor.userId
+      : await ensureOperator(deps.sql, { orgId: link.orgId, email: deps.operatorEmail ?? '' });
   if (m[5] === 'approve-all') {
     // FR-12: bulk approval covers low-risk fixes only, re-checked here, not taken from the page.
     await asApp(deps.sql, link.orgId, async (tx) => {

@@ -421,7 +421,7 @@ describe('handleReviewRequest: answer a question (D-064)', () => {
     });
 
     it('FR-11: a decision in the hosted app is recorded as the signed-in person', async () => {
-      const FRESH = '00000000-0000-4000-8000-000000000b03';
+      const FRESH = '00000000-0000-4000-8000-000000000bf1';
       const [user] = await db.sql<{ id: string }[]>`
         select m.user_id as id from memberships m join users u on u.id = m.user_id
         where m.org_id = ${ORG} and u.email <> 'operator@beacon.test' limit 1`;
@@ -430,7 +430,7 @@ describe('handleReviewRequest: answer a question (D-064)', () => {
         const [page] = await tx<{ id: string }[]>`select id from pages where run_id = ${runId}`;
         const [f] = await tx<{ id: string }[]>`
           insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet)
-          values (${ORG}, ${runId}, ${page?.id ?? ''}, 'fp-review-3', 'image-alt', 'critical', 'img.c', '<img>')
+          values (${ORG}, ${runId}, ${page?.id ?? ''}, 'fp-review-hosted', 'image-alt', 'critical', 'img.hosted', '<img>')
           returning id`;
         await saveProposal(tx, {
           orgId: ORG,
