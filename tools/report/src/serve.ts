@@ -4,10 +4,11 @@
 import { DomainError } from '@beacon/core';
 import { asApp, type Sql } from '@beacon/db';
 import { checkout, GitHubProvider } from '@beacon/exporter';
-import { editAndApprove, exportRun, FsBlobStore, undoFix } from '@beacon/worker';
+import { answerQuestion, editAndApprove, exportRun, FsBlobStore, undoFix } from '@beacon/worker';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import postgres from 'postgres';
+import { liveModel } from './operator.ts';
 import { createReportServer } from './server.ts';
 
 const dbUrl = process.env['BEACON_DATABASE_URL'];
@@ -114,6 +115,39 @@ async function editForLink(
   }
 }
 
+// Made on the first answer, so the server starts without a model key.
+let fixer: ReturnType<typeof liveModel> | undefined;
+
+/** Answer an agent question (D-064): the fixer runs again with the answer, on the live model. */
+async function answerForLink(
+  link: { orgId: string; runId: string },
+  a: { proposalId: string; userId: string; answer: string; expectedVersion: number; key: string },
+) {
+  const git = await repoFor(link);
+  if (!git) throw new Error('no repository is recorded for this run');
+  fixer ??= liveModel('Answers');
+  const browser = await chromium.launch();
+  try {
+    return await answerQuestion(
+      {
+        sql,
+        browser,
+        llm: fixer.llm,
+        checkout: (sha) => checkout(git, sha),
+        clock,
+        ids: { uuid: randomUUID },
+        blobs,
+      },
+      { orgId: link.orgId, ...a },
+    );
+  } catch (e) {
+    if (e instanceof DomainError && e.code === 'STALE_PROPOSAL') return { status: 'stale' };
+    throw e;
+  } finally {
+    await browser.close();
+  }
+}
+
 createReportServer({
   sql,
   blobs,
@@ -125,6 +159,7 @@ createReportServer({
           exportRun: exportForLink,
           undoFix: undoForLink,
           editFix: editForLink,
+          answerQuestion: answerForLink,
         },
       }
     : {}),

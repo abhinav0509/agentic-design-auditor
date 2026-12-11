@@ -611,6 +611,27 @@ describe('renderReport: questions from the agent (D-064)', () => {
     expect(html).not.toContain('<fieldset>');
   });
 
+  it.each(['light', 'dark'] as const)(
+    'NFR-06: the reviewer page with a question has no axe violations (%s)',
+    { timeout: 60_000 },
+    async (colorScheme) => {
+      const context = await browser.newContext({ colorScheme });
+      try {
+        const url = 'https://report.test/review/tok';
+        await context.route('**/*', (route) =>
+          route.request().url() === url
+            ? route.fulfill({ contentType: 'text/html', body: asReviewer() })
+            : route.fulfill({ contentType: 'image/png', body: Buffer.alloc(0) }),
+        );
+        await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+        const { findings, reported } = await scanPageContent(context, url);
+        expect([...findings, ...reported].map((f) => `${f.engine_rule} ${f.target}`)).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
   it('a report without questions has no questions section', () => {
     expect(render(sample({ fixes: [], pullRequests: [] }))).not.toContain('id="questions"');
   });

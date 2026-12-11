@@ -1,3 +1,12 @@
+export type Question = {
+  id: string;
+  title: string;
+  rationale: string;
+  pageUrl: string;
+  file: string;
+  question: { text: string; options: string[] };
+};
+
 export type ReportInput = {
   siteUrl: string;
   scannedAt: string;
@@ -32,6 +41,8 @@ export type ReportInput = {
     /** FR-24: the one set_attr value a reviewer may edit (D-061). */
     edit?: { name: string; value: string };
   }[];
+  /** Questions the agent is waiting on a reviewer to answer (D-064). */
+  questions?: Question[];
   pullRequests?: { number: number; url: string; branch: string; proposalIds: string[] }[];
   /** Fixes Beacon would make, checked on a copy of the live page (URL-only report, D-056). */
   previews?: {
@@ -104,6 +115,7 @@ export type Report = {
     crop: string | null;
     edit?: { name: string; value: string };
   }[];
+  questions: Question[];
   review: {
     reviewedPages: number;
     notReviewed: string[];
@@ -293,6 +305,7 @@ export function buildReport(input: ReportInput): Report {
       crop: p.crop,
     })),
     fixes: fixesOf(input),
+    questions: input.questions ?? [],
     review: reviewOf(input),
   };
 }

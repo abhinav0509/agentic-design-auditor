@@ -2,10 +2,6 @@
 // and move it next to the code it covers once that package exists.
 import { describe, it } from 'vitest';
 
-describe('decisions', () => {
-  it.todo('answering a needs_input proposal spawns a superseding attempt');
-});
-
 describe('review kit', () => {
   it.todo('keyboard shortcuts act on the focused proposal');
   it.todo('single-key shortcuts can be turned off (WCAG 2.1.4)');

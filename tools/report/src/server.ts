@@ -16,10 +16,11 @@ export type ReportServerOptions = {
     exportRun: ReviewDeps['exportRun'];
     undoFix: ReviewDeps['undoFix'];
     editFix: ReviewDeps['editFix'];
+    answerQuestion: ReviewDeps['answerQuestion'];
   };
 };
 
-/** The request body as text, capped: only the edit form carries a field (FR-24, D-061). */
+/** The request body as text, capped: only the edit and answer forms carry fields (D-061, D-064). */
 function readBody(req: http.IncomingMessage): Promise<string> {
   return new Promise((done, fail) => {
     const chunks: Buffer[] = [];

@@ -78,6 +78,11 @@ pre.diff{overflow-x:auto;background:var(--bg);border:1px solid var(--line);borde
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .actions form,.export{margin:0}
 .export{margin:12px 0 16px}
+.edit{margin-top:12px}
+.edit fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px}
+.edit legend{font-weight:600;padding:0 4px}
+.edit input:not([type=radio]){display:block;font:inherit;width:100%;max-width:32rem;padding:6px 10px;margin:4px 0 10px;box-sizing:border-box}
+.edit input[type=radio]{margin:6px 8px 6px 0}
 .button{font:inherit;font-weight:600;border-radius:10px;padding:8px 16px;cursor:pointer;border:2px solid var(--accent)}
 .button.primary{background:var(--accent);color:var(--on-accent)}
 .button.secondary{background:transparent;color:var(--accent)}
@@ -162,6 +167,49 @@ ${p.announced ? announcedTable(p.announced) : ''}
   return `<section aria-labelledby="previews">
 <h2 id="previews">Fixes Beacon would make</h2>
 <p class="note">Beacon made each fix on a copy of this page and checked it: the issue should be gone and nothing new may appear. Applying them to the site needs access to the site’s code. Beacon then turns them into reviewed changes for your developers.</p>
+<ol class="issues">
+${items}
+</ol>
+</section>`;
+}
+
+/**
+ * Questions the agent could not settle on its own (addendum 1.3, D-064). On the reviewer page each
+ * has a plain form: pick an option or type an answer; Beacon then tries the fix again with it.
+ */
+function questionsSection(
+  questions: Report['questions'],
+  review?: RenderOptions['review'],
+): string {
+  const form = (q: Report['questions'][number]) =>
+    `<form method="post" action="${esc(`${review?.actionBase ?? ''}/answer/${q.id}`)}" class="edit">
+<fieldset>
+<legend>${esc(q.question.text)}</legend>
+${q.question.options
+  .map(
+    (o, i) =>
+      `<div><input type="radio" id="answer-${esc(q.id)}-${String(i)}" name="choice" value="${esc(o)}"><label for="answer-${esc(q.id)}-${String(i)}">${esc(o)}</label></div>`,
+  )
+  .join('\n')}
+<label for="answer-${esc(q.id)}">${q.question.options.length ? 'Or answer in your own words' : 'Your answer'}</label>
+<input id="answer-${esc(q.id)}" name="answer" maxlength="500">
+</fieldset>
+<button type="submit" class="button secondary">Send answer<span class="visually-hidden">: ${esc(q.title)}</span></button>
+</form>`;
+  const items = questions
+    .map(
+      (q) => `<li class="card">
+<h3>${esc(q.title)}</h3>
+<ul class="chips" aria-label="Status"><li class="chip">Waiting for an answer</li></ul>
+<p class="small">On ${pageLink(q.pageUrl)}, in <code>${esc(q.file)}</code>.</p>
+<p>${esc(q.rationale)}</p>
+${review ? form(q) : `<p><strong>${esc(q.question.text)}</strong></p>`}
+</li>`,
+    )
+    .join('\n');
+  return `<section aria-labelledby="questions">
+<h2 id="questions">Questions from Beacon</h2>
+<p class="note">Beacon asks instead of guessing. With an answer it tries the fix again, and the new fix still waits for approval.</p>
 <ol class="issues">
 ${items}
 </ol>
@@ -333,6 +381,8 @@ ${options.review?.notice ? `<p class="notice" role="status">${esc(options.review
 </section>
 
 ${report.previews.length ? previewsSection(report.previews, options.cropUrl) : ''}
+
+${report.questions.length ? questionsSection(report.questions, options.review) : ''}
 
 ${report.fixes.length ? fixesSection(report.fixes, options.cropUrl, options.review) : ''}
 
