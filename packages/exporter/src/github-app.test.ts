@@ -2,7 +2,7 @@
 // token minted per job for one repository with only the permissions the exporter needs.
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { appJwt, installationToken } from './github-app.ts';
+import { appJwt, installationRepos, installationToken } from './github-app.ts';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const PEM = privateKey.export({ type: 'pkcs8', format: 'pem' });
@@ -73,4 +73,44 @@ it('FR-02: a refused token request fails without leaking the JWT, and odd ids ar
   }).catch((e: unknown) => String(e));
   expect(refused).toContain('installation id');
   expect(called).toBe(false);
+});
+
+it('FR-02: the repositories of an installation are listed with a read-only token', async () => {
+  const calls: { url: string; auth: string | null; body: unknown }[] = [];
+  const repos = await installationRepos({
+    appId: '4242',
+    privateKey: PEM,
+    installationId: '9001',
+    clock: { now: () => NOW },
+    fetch: (url, init) => {
+      const u = String(url);
+      calls.push({
+        url: u,
+        auth: new Headers(init?.headers).get('authorization'),
+        body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : null,
+      });
+      return Promise.resolve(
+        u.endsWith('/access_tokens')
+          ? Response.json({ token: 'ghs_list' }, { status: 201 })
+          : Response.json({
+              repositories: [
+                { full_name: 'acme/site', default_branch: 'main', extra: 1 },
+                { full_name: 'acme/docs', default_branch: 'trunk' },
+                { full_name: 7 },
+              ],
+            }),
+      );
+    },
+  });
+
+  expect(repos).toEqual([
+    { fullName: 'acme/site', defaultBranch: 'main' },
+    { fullName: 'acme/docs', defaultBranch: 'trunk' },
+  ]);
+  expect(calls[0]?.body).toEqual({ permissions: { metadata: 'read' } });
+  expect(calls[1]).toEqual({
+    url: 'https://api.github.com/installation/repositories?per_page=100',
+    auth: 'Bearer ghs_list',
+    body: null,
+  });
 });

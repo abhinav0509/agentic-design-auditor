@@ -25,6 +25,12 @@ beforeAll(async () => {
       if (boom) throw new Error('secret detail from inside');
       return Promise.resolve({ ok: false });
     },
+    review: {
+      exportRun: () => Promise.resolve({ status: 'nothing_to_export' }),
+      undoFix: () => Promise.resolve({ status: 'not_applied' }),
+      editFix: () => Promise.resolve({ status: 'approved' }),
+      answerQuestion: () => Promise.resolve({ status: 'no_proposal' }),
+    },
     log: () => undefined,
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -114,4 +120,45 @@ it('a failure answers 500 and keeps its details out of the response', async () =
   const res = await send(`${added.headers.get('location') ?? ''}/verify`);
   expect(res.status).toBe(500);
   expect(await res.text()).toBe('Something went wrong.');
+});
+
+it('FR-01: a reviewer link opens for a signed-in member, and is a 404 for anyone else', async () => {
+  const { asApp, createReportLink, signInGitHubUser, startSession } = await import('@beacon/db');
+  const who = await signInGitHubUser(db.sql, {
+    githubId: 901,
+    login: 'fay',
+    email: 'fay@example.test',
+    name: null,
+  });
+  await startSession(db.sql, {
+    userId: who.userId,
+    token: 'session-fay',
+    at: now,
+    expiresAt: new Date(now.getTime() + 86_400_000),
+  });
+  const token = 'Hostedreviewhostedreviewhostedreview1234';
+  await asApp(db.sql, who.orgId, async (tx) => {
+    const [site] = await tx<{ id: string }[]>`
+      insert into sites (org_id, base_url) values (${who.orgId}, 'https://fay.test/') returning id`;
+    const [run] = await tx<{ id: string }[]>`
+      insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+        model_name, budget, engine_version, started_at)
+      values (${who.orgId}, ${site?.id ?? ''}, 'ready', 'none', 'none', 'none', 'none', '{}', 'axe', ${now})
+      returning id`;
+    await createReportLink(tx, {
+      orgId: who.orgId,
+      runId: run?.id ?? '',
+      token,
+      expiresAt: new Date(now.getTime() + 86_400_000),
+      canReview: true,
+    });
+  });
+
+  expect((await get(`/review/${token}`)).status).toBe(404);
+  expect((await get(`/review/${token}`, { cookie: 'beacon_session=session-eve' })).status).toBe(
+    404,
+  );
+  expect((await get(`/review/${token}`, { cookie: 'beacon_session=session-fay' })).status).toBe(
+    200,
+  );
 });

@@ -35,3 +35,5 @@ verified fix previews, the gated agent review, real-model evals, the reviewer pa
 - 2026-12-11 M2 FR-02 GitHub App, first part: app JWT, per-repository installation tokens, and connecting an installation with proof it is the user's (D-067).
 - 2026-12-11 M2 signed-in app, first part: home page, add a site, prove control from the browser (D-068).
 - 2026-12-11 M2 app server: one Node server mounts every route, with HSTS and an auth rate limit; the app pages pass axe in a real browser (D-069).
+- 2026-12-11 M2 FR-02: a site is connected to a repository picked from the organisation's installation; the form's value is checked against GitHub's list (D-067).
+- 2026-12-11 M2: scans start from the site page, results open as a reviewer page for signed-in members, and `pnpm app` runs the whole hosted app (D-070).

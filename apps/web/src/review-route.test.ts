@@ -399,4 +399,53 @@ describe('handleReviewRequest: answer a question (D-064)', () => {
     expect(res).toMatchObject({ headers: { location: `/review/${REVIEW}?done=conflict` } });
     expect(seen).toEqual([]);
   });
+
+  describe('in the hosted app', () => {
+    const SIGNED = '00000000-0000-4000-8000-000000000b02';
+    const hosted = (actor: { userId: string; orgId: string } | null, method = 'GET', path = '') =>
+      handleReviewRequest(
+        { ...deps, signedInOnly: true },
+        { method, path: `/review/${REVIEW}${path}`, origin: ORIGIN, host: HOST, actor },
+      );
+
+    it('FR-01: a reviewer link opens only for a signed-in member of its organisation', async () => {
+      const [user] = await db.sql<{ id: string }[]>`
+        select user_id as id from memberships where org_id = ${ORG} limit 1`;
+      const member = { userId: user?.id ?? '', orgId: ORG };
+
+      expect((await hosted(null)).status).toBe(404);
+      const stranger = { userId: member.userId, orgId: '00000000-0000-4000-8000-0000000000ff' };
+      expect((await hosted(stranger)).status).toBe(404);
+      expect((await hosted(stranger, 'POST', `/approve/${SIGNED}`)).status).toBe(404);
+      expect((await hosted(member)).status).toBe(200);
+    });
+
+    it('FR-11: a decision in the hosted app is recorded as the signed-in person', async () => {
+      const FRESH = '00000000-0000-4000-8000-000000000bf1';
+      const [user] = await db.sql<{ id: string }[]>`
+        select m.user_id as id from memberships m join users u on u.id = m.user_id
+        where m.org_id = ${ORG} and u.email <> 'operator@beacon.test' limit 1`;
+      const member = { userId: user?.id ?? '', orgId: ORG };
+      await asApp(db.sql, ORG, async (tx) => {
+        const [page] = await tx<{ id: string }[]>`select id from pages where run_id = ${runId}`;
+        const [f] = await tx<{ id: string }[]>`
+          insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet)
+          values (${ORG}, ${runId}, ${page?.id ?? ''}, 'fp-review-hosted', 'image-alt', 'critical', 'img.hosted', '<img>')
+          returning id`;
+        await saveProposal(tx, {
+          orgId: ORG,
+          findingId: f?.id ?? '',
+          proposal: makeProposal({ proposal_id: FRESH, run_id: runId, title: 'Fix 3' }),
+          status: 'pending',
+        });
+      });
+
+      const res = await hosted(member, 'POST', `/approve/${FRESH}`);
+
+      expect(res.headers['location']).toContain('done=approved');
+      const decided = await db.sql<{ user_id: string }[]>`
+        select user_id from decisions where proposal_id = ${FRESH}`;
+      expect(decided).toEqual([{ user_id: member.userId }]);
+    });
+  });
 });
