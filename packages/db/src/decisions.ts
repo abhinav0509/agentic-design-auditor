@@ -221,7 +221,8 @@ export async function answerProposal(
     userId: string;
     input: DecisionInput & { action: 'answer' };
     at: string;
-    next: Omit<SaveProposalInput, 'orgId' | 'findingId' | 'supersedes'>;
+    /** null: only a replay can succeed, and it returns the attempt stored the first time. */
+    next: Omit<SaveProposalInput, 'orgId' | 'findingId' | 'supersedes'> | null;
   },
 ): Promise<{ nextId: string; replayed: boolean }> {
   const { orgId, proposalId, userId, at } = input;
@@ -232,6 +233,8 @@ export async function answerProposal(
     if (!stored) throw new Error(`answer to ${proposalId} replayed without its next attempt`);
     return { nextId: stored.id, replayed: true };
   }
+  // Thrown inside the caller's transaction, so the decision above is rolled back with it.
+  if (!input.next) throw new Error(`answer to ${proposalId} came without its next attempt`);
   const [old] = await tx<{ finding_id: string; attempt: number }[]>`
     select finding_id, attempt from proposals where id = ${proposalId}`;
   if (!old) throw new DomainError('NOT_FOUND', `no proposal ${proposalId}`);
