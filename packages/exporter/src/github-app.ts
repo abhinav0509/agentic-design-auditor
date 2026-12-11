@@ -57,3 +57,35 @@ export async function installationToken(input: {
   );
   return token;
 }
+
+export type InstallationRepo = { fullName: string; defaultBranch: string };
+
+/** The repositories an installation covers (the first 100), read with a metadata-only token. */
+export async function installationRepos(input: {
+  appId: string;
+  privateKey: KeyLike;
+  installationId: string;
+  clock: Clock;
+  fetch?: Fetch;
+}): Promise<InstallationRepo[]> {
+  if (!/^\d{1,20}$/.test(input.installationId)) throw new Error('bad installation id');
+  const { token } = await asGitHubApp<{ token: string }>(
+    input,
+    'POST',
+    `/app/installations/${input.installationId}/access_tokens`,
+    { permissions: { metadata: 'read' } },
+  );
+  const path = '/installation/repositories?per_page=100';
+  const res = await (input.fetch ?? globalThis.fetch)(`https://api.github.com${path}`, {
+    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' },
+  });
+  if (!res.ok) throw new Error(`GitHub ${String(res.status)} on GET ${path}`);
+  const { repositories = [] } = (await res.json()) as {
+    repositories?: { full_name?: unknown; default_branch?: unknown }[];
+  };
+  return repositories.flatMap((r) =>
+    typeof r.full_name === 'string' && typeof r.default_branch === 'string'
+      ? [{ fullName: r.full_name, defaultBranch: r.default_branch }]
+      : [],
+  );
+}

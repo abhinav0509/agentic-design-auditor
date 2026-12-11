@@ -3,6 +3,7 @@
 // Needs DATABASE_URL, GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_SLUG; see
 // .env.example. APP_BASE_URL is the public address (default http://localhost:3000).
 import { migrate, type Sql } from '@beacon/db';
+import { installationRepos } from '@beacon/exporter';
 import {
   chromiumLaunchOptions,
   guardContext,
@@ -12,6 +13,7 @@ import {
 import { createAppServer } from '@beacon/web';
 import { FsBlobStore } from '@beacon/worker';
 import { promises as dns } from 'node:dns';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import postgres from 'postgres';
 import { startProxy } from './operator.ts';
@@ -32,6 +34,11 @@ const github = {
   clientSecret: env('GITHUB_APP_CLIENT_SECRET'),
   appSlug: env('GITHUB_APP_SLUG'),
 };
+// The app's private key signs requests for repository access. Without it people can sign in and
+// scan, but not pick a repository.
+const appId = process.env['GITHUB_APP_ID'];
+const keyPath = process.env['GITHUB_APP_PRIVATE_KEY_PATH'];
+const privateKey = appId && keyPath ? readFileSync(keyPath, 'utf8') : null;
 const port = Number(process.env['PORT'] ?? 3000);
 const baseUrl = (process.env['APP_BASE_URL'] ?? `http://localhost:${String(port)}`).replace(
   /\/$/,
@@ -39,6 +46,8 @@ const baseUrl = (process.env['APP_BASE_URL'] ?? `http://localhost:${String(port)
 );
 const sql: Sql = postgres(dbUrl, { onnotice: () => undefined });
 await migrate(sql);
+
+const clock = { now: () => new Date() };
 
 /** Looks for the ownership token in the scan sandbox: guarded browser, egress proxy (D-060). */
 async function verifySite(site: { siteUrl: string; token: string }) {
@@ -57,10 +66,16 @@ async function verifySite(site: { siteUrl: string; token: string }) {
 createAppServer({
   sql,
   blobs: new FsBlobStore(process.env['BEACON_BLOB_DIR'] ?? '.data/blobs'),
-  clock: { now: () => new Date() },
+  clock,
   baseUrl,
   github,
   verifySite,
+  ...(appId && privateKey
+    ? {
+        listRepos: (installationId: string) =>
+          installationRepos({ appId, privateKey, installationId, clock }),
+      }
+    : {}),
 }).listen(port, process.env['HOST'] ?? '127.0.0.1', () => {
   console.log(`Beacon is on ${baseUrl}`);
 });

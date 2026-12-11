@@ -195,7 +195,6 @@ it('FR-02: a site is connected to a repository the organisation installed the ap
 
 it('FR-02: a repository or installation that is not the organisation’s is refused', async () => {
   const id = await siteId('https://acme.test/');
-  const seen = listed.length;
   // An installation id of another organisation: never even asked about.
   const other = await call(
     'POST',
@@ -204,7 +203,7 @@ it('FR-02: a repository or installation that is not the organisation’s is refu
     'repo=7777%3Aacme%2Fsite',
   );
   expect(other?.status).toBe(400);
-  expect(listed.length).toBe(seen);
+  expect(listed).not.toContain('7777');
   // A repository the installation does not cover.
   const repo = await call('POST', `/sites/${id}/connect`, 'session-ada', 'repo=9001%3Aevil%2Frepo');
   expect(repo?.status).toBe(400);

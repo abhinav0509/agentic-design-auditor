@@ -3,15 +3,20 @@
 //   POST /sites                url=<address>: register a site (FR-03)
 //   GET  /sites/<id>           how to prove control of it (FR-04a), and its state
 //   POST /sites/<id>/verify    check the proof now (FR-04)
+//   POST /sites/<id>/connect   repo=<installation>:<owner/name>: the repository for fixes (FR-02)
 // Every query runs as the session's organisation, so RLS decides what a user can see or touch.
 import type { Clock } from '@beacon/core';
 import {
   asApp,
+  connectSite,
   issueOwnershipToken,
   listInstallations,
   recordOwnershipProof,
   registerSite,
+  siteConnection,
+  type Installation,
   type Session,
+  type SiteConnection,
   type Sql,
 } from '@beacon/db';
 import { randomBytes } from 'node:crypto';
@@ -27,6 +32,8 @@ export type AppDeps = {
   /** Looks for the token on the site, in the scan sandbox (packages/scanner verifyOwnership). */
   verifySite: (site: { siteUrl: string; token: string }) => Promise<{ ok: boolean }>;
   newToken?: () => string;
+  /** The repositories a GitHub App installation covers (packages/exporter installationRepos). */
+  listRepos?: (installationId: string) => Promise<{ fullName: string; defaultBranch: string }[]>;
 };
 
 type Request = {
@@ -38,12 +45,13 @@ type Request = {
   body?: string;
 };
 
-const SITE = /^\/sites\/([0-9a-f-]{36})(\/verify)?$/;
+const SITE = /^\/sites\/([0-9a-f-]{36})(?:\/(verify|connect))?$/;
 const FRESH_MS = 30 * 24 * 60 * 60 * 1000;
 const CSP = PRIVATE['content-security-policy'].replace("form-action 'none'", "form-action 'self'");
 
 const NOTICES: Record<string, string> = {
   proven: 'Proof found. Scans may run on this site for the next 30 days.',
+  connected: 'Repository connected. Fixes you approve can now go into a pull request there.',
   not_proven:
     'We could not find the token on the site yet. DNS changes can take a while; a page or file change shows as soon as it is live.',
 };
@@ -71,6 +79,7 @@ h1{font-size:1.6rem;margin:28px 0 8px}h2{font-size:1.15rem;margin:28px 0 8px}
 .small{color:var(--ink-2);font-size:.875rem}
 ul.plain{list-style:none;padding:0;margin:0}
 label{display:block;font-weight:600}
+select{display:block;font:inherit;max-width:100%;padding:8px 10px;margin:4px 0 12px;border:1px solid var(--ink-2);border-radius:8px;background:var(--surface);color:var(--ink)}
 input[type=url]{display:block;font:inherit;width:100%;max-width:32rem;padding:8px 10px;margin:4px 0 12px;border:1px solid var(--ink-2);border-radius:8px;background:var(--surface);color:var(--ink)}
 .button{display:inline-block;font:inherit;font-weight:600;border-radius:10px;padding:8px 16px;cursor:pointer;border:2px solid var(--accent);text-decoration:none}
 .button.primary{background:var(--accent);color:var(--on-accent)}
@@ -192,13 +201,39 @@ function sitePage(
   token: string,
   now: Date,
   done: string,
+  repo: {
+    connection: SiteConnection | null;
+    choices: { installationId: string; fullName: string }[];
+    error?: string;
+  },
 ): WebResponse {
   const host = new URL(site.base_url).hostname;
+  const action = repo.connection ? 'Change repository' : 'Connect repository';
+  const picker = repo.choices.length
+    ? `<form method="post" action="/sites/${site.id}/connect">
+<label for="repo">Repository with this site's code</label>
+<select id="repo" name="repo" required>${repo.choices
+        .map((c) => {
+          const value = `${c.installationId}:${c.fullName}`;
+          return `<option value="${esc(value)}">${esc(c.fullName)}</option>`;
+        })
+        .join('')}</select>
+<button type="submit" class="button secondary">${action}</button></form>
+<p class="small">Missing one? <a href="/auth/github/install">Choose repositories on GitHub</a></p>`
+    : `<p><a class="button secondary" href="/auth/github/install">Connect GitHub</a></p>`;
+  const repository = `<h2>Repository</h2>
+${repo.error ? `<p class="notice" role="alert">${esc(repo.error)}</p>` : ''}
+<p>${
+    repo.connection
+      ? `Connected to <strong>${esc(repo.connection.repoFullName)}</strong>. Approved fixes go into a pull request there, never straight onto ${esc(repo.connection.defaultBranch)}.`
+      : 'Not connected. A scan and its report need no repository; a pull request with fixes does.'
+  }</p>
+${picker}`;
   const notice = Object.hasOwn(NOTICES, done)
     ? `<p class="notice" role="status">${esc(NOTICES[done] ?? '')}</p>`
     : '';
   return page(
-    200,
+    repo.error ? 400 : 200,
     site.base_url,
     session,
     `<p><a href="/">Your sites</a></p>
@@ -212,7 +247,8 @@ ${notice}
 <li><strong>Page:</strong> <code>${esc(`<meta name="beacon-verification" content="${token}">`)}</code> in the head of ${esc(site.base_url)}</li>
 <li><strong>File:</strong> <code>${esc(`${site.base_url}.well-known/beacon-verification.txt`)}</code> containing <code>${esc(token)}</code></li>
 </ul>
-<form method="post" action="/sites/${site.id}/verify"><button type="submit" class="button primary">Check now</button></form>`,
+<form method="post" action="/sites/${site.id}/verify"><button type="submit" class="button primary">Check now</button></form>
+${repository}`,
   );
 }
 
@@ -265,12 +301,19 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
     const [row] = await tx<SiteRow[]>`
       select id, base_url, ownership_verified_at from sites where id = ${id} and deleted_at is null`;
     return row
-      ? { row, token: await issueOwnershipToken(tx, { siteId: id, token: fresh() }) }
+      ? {
+          row,
+          token: await issueOwnershipToken(tx, { siteId: id, token: fresh() }),
+          connection: await siteConnection(tx, id),
+          installations: await listInstallations(tx),
+        }
       : null;
   });
   if (!found) return missing(session);
+  const action = site?.[2];
+  if (action ? req.method !== 'POST' : req.method !== 'GET') return null;
 
-  if (site?.[2] && req.method === 'POST') {
+  if (action === 'verify') {
     const result = await deps.verifySite({ siteUrl: found.row.base_url, token: found.token });
     if (result.ok)
       await asApp(deps.sql, session.orgId, (tx) =>
@@ -278,12 +321,54 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
       );
     return to(`/sites/${id}?done=${result.ok ? 'proven' : 'not_proven'}`);
   }
-  if (site?.[2] || req.method !== 'GET') return null;
+
+  const reposOf = async (installations: Installation[]) =>
+    (
+      await Promise.all(
+        installations.map(async (i) =>
+          ((await deps.listRepos?.(i.installationId)) ?? []).map((r) => ({
+            installationId: i.installationId,
+            ...r,
+          })),
+        ),
+      )
+    ).flat();
+
+  if (action === 'connect') {
+    const [installationId = '', fullName = ''] = (
+      new URLSearchParams(req.body ?? '').get('repo') ?? ''
+    ).split(':');
+    // Only an installation this organisation saved is asked about, and only a repository GitHub
+    // lists for it is accepted: the form's value is a claim.
+    const mine = found.installations.filter((i) => i.installationId === installationId);
+    const chosen = (await reposOf(mine)).find((r) => r.fullName === fullName);
+    if (!chosen)
+      return sitePage(session, found.row, found.token, now, '', {
+        connection: found.connection,
+        choices: await reposOf(found.installations),
+        error: 'Choose a repository from the list.',
+      });
+    await asApp(deps.sql, session.orgId, (tx) =>
+      connectSite(tx, {
+        orgId: session.orgId,
+        siteId: id,
+        installationId,
+        repoFullName: chosen.fullName,
+        defaultBranch: chosen.defaultBranch,
+      }),
+    );
+    return to(`/sites/${id}?done=connected`);
+  }
+
   return sitePage(
     session,
     found.row,
     found.token,
     now,
     new URLSearchParams(query).get('done') ?? '',
+    {
+      connection: found.connection,
+      choices: await reposOf(found.installations),
+    },
   );
 }
