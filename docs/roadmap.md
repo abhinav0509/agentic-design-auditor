@@ -32,3 +32,4 @@ verified fix previews, the gated agent review, real-model evals, the reviewer pa
 - 2026-12-11 Answering an agent question: the answer re-runs the fixer and the new fix supersedes the question (D-064).
 - 2026-12-11 M4 sitemap discovery: `pnpm report --sitemap` finds up to 10 pages from one URL (D-065).
 - 2026-12-11 M2 FR-01 sign-in: GitHub OAuth, an organisation per person, hashed server-side sessions (D-066). Database host is Supabase.
+- 2026-12-11 M2 FR-02 GitHub App, first part: app JWT, per-repository installation tokens, and connecting an installation with proof it is the user's (D-067).
