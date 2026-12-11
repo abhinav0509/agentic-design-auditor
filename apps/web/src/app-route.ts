@@ -88,6 +88,9 @@ function page(status: number, title: string, session: Session | null, main: stri
     headers: {
       ...PRIVATE,
       'content-security-policy': CSP,
+      // With no-referrer a browser posts our own forms with "Origin: null", which the CSRF check
+      // refuses. These URLs hold no token, so the same-origin policy leaks nothing.
+      'referrer-policy': 'same-origin',
       'content-type': 'text/html; charset=utf-8',
     },
     body: `<!doctype html>
