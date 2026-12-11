@@ -6,6 +6,8 @@ It's named after tenji blocks, the raised yellow paving that blind people follow
 
 This is a personal project by [Abhinav Raj](https://www.abhinavraj.design), a product designer. I'm making it to learn how people and AI can share a job. I design it and decide how it should behave. Claude Code writes most of the code.
 
+**[See it in action on my portfolio](https://www.abhinavraj.design/work/tenji)**, where you can replay a real check and make the decisions yourself.
+
 ![The summary page of a Tenji report on my portfolio: 59 elements flagged, 56 of them serious, with a note that automated checks find only part of the barriers.](docs/images/report.webp)
 
 ## What it does
