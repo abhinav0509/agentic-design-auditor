@@ -10,7 +10,7 @@ const ORG_A = '00000000-0000-4000-8000-00000000000a';
 const ORG_B = '00000000-0000-4000-8000-00000000000b';
 
 /** Tables without org_id, each reviewed: isolated by their own policy, or not reachable by the app. */
-const GLOBAL_TABLES = ['organizations', 'schema_migrations', 'users'];
+const GLOBAL_TABLES = ['organizations', 'schema_migrations', 'sessions', 'users'];
 
 let db: TestDb;
 let seedB: Record<string, string>;

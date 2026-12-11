@@ -41,12 +41,12 @@ it('FR-01: signing in again is the same user and organisation, even with a new e
 });
 
 it('FR-01: a GitHub identity takes over the operator user with the same email, and keeps its org', async () => {
-  const [org] = await db.sql<{ id: string }[]>`
+  const [{ id: orgId } = { id: '' }] = await db.sql<{ id: string }[]>`
     insert into organizations (name) values ('acme') returning id`;
-  const [op] = await db.sql<{ id: string }[]>`
+  const [{ id: opId } = { id: '' }] = await db.sql<{ id: string }[]>`
     insert into users (email, name) values ('op@example.test', 'Operator') returning id`;
   await db.sql`
-    insert into memberships (org_id, user_id, role) values (${org!.id}, ${op!.id}, 'reviewer')`;
+    insert into memberships (org_id, user_id, role) values (${orgId}, ${opId}, 'reviewer')`;
 
   const who = await signInGitHubUser(db.sql, {
     githubId: 103,
@@ -55,7 +55,7 @@ it('FR-01: a GitHub identity takes over the operator user with the same email, a
     name: null,
   });
 
-  expect(who).toEqual({ userId: op!.id, orgId: org!.id });
+  expect(who).toEqual({ userId: opId, orgId: orgId });
 });
 
 it('FR-01: a session resolves by its token until it expires or is ended', async () => {
