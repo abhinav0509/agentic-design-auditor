@@ -2,21 +2,25 @@
 // ownership check; share links and reviewer pages come from the same server.
 // Needs DATABASE_URL, GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_SLUG; see
 // .env.example. APP_BASE_URL is the public address (default http://localhost:3000).
-import { migrate, type Sql } from '@beacon/db';
-import { installationRepos } from '@beacon/exporter';
+import { asApp, migrate, siteConnection, type SiteConnection, type Sql } from '@beacon/db';
+import { checkout, GitHubProvider, installationRepos, installationToken } from '@beacon/exporter';
 import {
   chromiumLaunchOptions,
+  discoverPages,
   guardContext,
   systemResolver,
   verifyOwnership,
 } from '@beacon/scanner';
 import { createAppServer } from '@beacon/web';
 import { FsBlobStore } from '@beacon/worker';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { promises as dns } from 'node:dns';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import postgres from 'postgres';
-import { startProxy } from './operator.ts';
+import { liveModel, startProxy } from './operator.ts';
+import { reviewActions } from './review-actions.ts';
+import { runReport } from './run.ts';
 
 const env = (name: string): string => {
   const value = process.env[name];
@@ -63,13 +67,117 @@ async function verifySite(site: { siteUrl: string; token: string }) {
   }
 }
 
+const blobs = new FsBlobStore(process.env['BEACON_BLOB_DIR'] ?? '.data/blobs');
+const hasModel = Boolean(process.env['ANTHROPIC_API_KEY'] ?? process.env['ANTHROPIC_AUTH_TOKEN']);
+// One model client for the process, made on first use so the app starts without a key.
+let model: ReturnType<typeof liveModel> | undefined;
+const llm = () => (model ??= liveModel('Model')).llm;
+
+/** The connected repository, reached with a fresh one-hour token for that repository only. */
+async function repoOf(connection: SiteConnection | null): Promise<GitHubProvider | null> {
+  if (!connection || !appId || !privateKey) return null;
+  const [owner = '', repo = ''] = connection.repoFullName.split('/');
+  const token = await installationToken({
+    appId,
+    privateKey,
+    installationId: connection.installationId,
+    repo,
+    clock,
+  });
+  return new GitHubProvider({ owner, repo, token });
+}
+
+/**
+ * One scan, in this process: pages from the sitemap, the scan, then fixes against the connected
+ * repository, or previews from the page alone when there is none (no-repo-first, D-056).
+ * shortcut: runs inside the web process and is lost on restart, move it to the job queue with a second machine
+ */
+function startScan(job: {
+  orgId: string;
+  siteUrl: string;
+  requestedBy: string;
+  connection: SiteConnection | null;
+}): void {
+  void (async () => {
+    const proxy = await startProxy();
+    const browser = await chromium.launch(chromiumLaunchOptions(proxy.url));
+    try {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      await guardContext(context, systemResolver);
+      const urls = await discoverPages(context, job.siteUrl, 10);
+      const ids = { uuid: () => randomUUID() };
+      const git = hasModel ? await repoOf(job.connection) : null;
+      const branch = git ? await git.defaultBranch() : '';
+      const head = git ? await git.headSha(branch) : null;
+      await runReport(
+        {
+          sql,
+          context,
+          blobs,
+          clock,
+          token: () => randomBytes(32).toString('base64url'),
+          ...(git && head && job.connection
+            ? {
+                fix: {
+                  llm: llm(),
+                  ids,
+                  files: await checkout(git, head),
+                  commitSha: head,
+                  repoFullName: job.connection.repoFullName,
+                  defaultBranch: branch,
+                },
+              }
+            : hasModel
+              ? { preview: { llm: llm(), ids } }
+              : {}),
+        },
+        {
+          orgId: job.orgId,
+          siteUrl: job.siteUrl,
+          urls,
+          requestedBy: job.requestedBy,
+          siteProven: true,
+        },
+      );
+    } finally {
+      await browser.close();
+      proxy.stop();
+    }
+  })().catch(async (e: unknown) => {
+    console.error(e);
+    // The page shows the run as failed rather than scanning for ever.
+    await asApp(
+      sql,
+      job.orgId,
+      (tx) =>
+        tx`update scan_runs set status = 'failed', finished_at = ${clock.now()}
+         where status = 'scanning' and site_id in (select id from sites where base_url = ${job.siteUrl})`,
+    ).catch(console.error);
+  });
+}
+
+const review = reviewActions({
+  sql,
+  clock,
+  blobs,
+  repoFor: (link) =>
+    asApp(sql, link.orgId, async (tx) => {
+      const [run] = await tx<{ site_id: string }[]>`
+        select site_id from scan_runs where id = ${link.runId}`;
+      return run ? siteConnection(tx, run.site_id) : null;
+    }).then(repoOf),
+  model: llm,
+});
+
 createAppServer({
   sql,
-  blobs: new FsBlobStore(process.env['BEACON_BLOB_DIR'] ?? '.data/blobs'),
+  blobs,
   clock,
   baseUrl,
   github,
   verifySite,
+  startScan,
+  review,
   ...(appId && privateKey
     ? {
         listRepos: (installationId: string) =>
