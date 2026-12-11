@@ -1,0 +1,120 @@
+// The hosted app's HTTP server (M2, D-069): one Node server for sign-in, the app, share links and
+// reviewer pages. The route handlers stay framework-free; this file is only transport: body cap,
+// client address, the auth rate limit, HSTS, and a 500 that says nothing.
+import type { BlobStore } from '@beacon/core';
+import http from 'node:http';
+import { handleAppRequest, type AppDeps } from './app-route.ts';
+import { handleAuthRequest, type AuthDeps } from './auth-route.ts';
+import { handleReportRequest, type WebResponse } from './report-route.ts';
+import { handleReviewRequest, type ReviewDeps } from './review-route.ts';
+
+export type AppServerOptions = AuthDeps &
+  AppDeps & {
+    blobs: BlobStore;
+    /** Reviewer pages; off until the worker is wired in. */
+    review?: Omit<ReviewDeps, 'sql' | 'blobs' | 'clock'>;
+    log?: (error: unknown) => void;
+  };
+
+const MAX_BODY = 16 * 1024;
+/** Sign-in requests one client address may make per minute (addendum 2.7). */
+const AUTH_PER_MINUTE = 20;
+
+const plain = (
+  status: number,
+  body: string,
+  headers: Record<string, string> = {},
+): WebResponse => ({
+  status,
+  headers: {
+    'content-type': 'text/plain; charset=utf-8',
+    'x-content-type-options': 'nosniff',
+    ...headers,
+  },
+  body,
+});
+
+function readBody(req: http.IncomingMessage): Promise<string | null> {
+  return new Promise((done, fail) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size <= MAX_BODY) chunks.push(chunk);
+    });
+    req.on('end', () => {
+      done(size > MAX_BODY ? null : Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', fail);
+  });
+}
+
+export function createAppServer(o: AppServerOptions): http.Server {
+  const log = o.log ?? console.error;
+  // shortcut: counts live in this process, move them to the database when there is a second machine
+  const hits = new Map<string, { minute: number; count: number }>();
+  const limited = (ip: string): boolean => {
+    const minute = Math.floor(o.clock.now().getTime() / 60_000);
+    const hit = hits.get(ip);
+    if (!hit || hit.minute !== minute) {
+      if (hits.size > 10_000) hits.clear();
+      hits.set(ip, { minute, count: 1 });
+      return false;
+    }
+    return ++hit.count > AUTH_PER_MINUTE;
+  };
+
+  async function answer(req: http.IncomingMessage): Promise<WebResponse> {
+    const method = req.method ?? 'GET';
+    const url = new URL(req.url ?? '/', 'http://app.local');
+    const path = `${url.pathname}${url.search}`;
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'POST')
+      return plain(405, '', { allow: 'GET, HEAD, POST' });
+    if (url.pathname === '/healthz') return plain(200, 'ok');
+
+    const body = await readBody(req);
+    if (body === null) return plain(413, 'That request is too large.');
+    const request = {
+      method: method === 'HEAD' ? 'GET' : method,
+      path,
+      origin: req.headers.origin ?? null,
+      host: req.headers.host ?? '',
+      cookie: req.headers.cookie ?? null,
+      body,
+    };
+
+    if (url.pathname.startsWith('/auth/')) {
+      // Behind Fly's proxy the socket is the proxy; it sets this header itself.
+      const ip = String(req.headers['fly-client-ip'] ?? req.socket.remoteAddress ?? '');
+      if (limited(ip))
+        return plain(429, 'Too many sign-in attempts. Try again in a minute.', {
+          'retry-after': '60',
+        });
+      return (await handleAuthRequest(o, request)) ?? plain(404, 'Not found.');
+    }
+    if (url.pathname.startsWith('/r/'))
+      return handleReportRequest({ sql: o.sql, blobs: o.blobs, clock: o.clock }, url.pathname);
+    if (url.pathname.startsWith('/review/') && o.review)
+      return handleReviewRequest(
+        { sql: o.sql, blobs: o.blobs, clock: o.clock, ...o.review },
+        request,
+      );
+    return (await handleAppRequest(o, request)) ?? plain(404, 'Not found.');
+  }
+
+  return http.createServer((req, res) => {
+    answer(req)
+      .catch((e: unknown) => {
+        log(e); // details stay in the log, never in the response
+        return plain(500, 'Something went wrong.');
+      })
+      .then((r) => {
+        const hsts = o.baseUrl.startsWith('https://')
+          ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' }
+          : {};
+        res.writeHead(r.status, { ...r.headers, ...hsts });
+        res.end(req.method === 'HEAD' ? undefined : r.body);
+      })
+      .catch(log);
+  });
+}
