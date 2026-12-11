@@ -563,3 +563,76 @@ describe('renderReport: edit then approve', () => {
     expect(html).toContain('value="&quot;&gt;&lt;script&gt;x&lt;/script&gt;"');
   });
 });
+
+describe('renderReport: questions from the agent (D-064)', () => {
+  const asking = sample({
+    fixes: [],
+    pullRequests: [],
+    questions: [
+      {
+        id: 'q1',
+        title: 'Ask about the photo',
+        rationale: 'The photo could be decorative.',
+        pageUrl: 'https://acme.test/about.html',
+        file: 'about.html',
+        question: { text: 'What does the <photo> show?', options: ['The team', 'The "office"'] },
+      },
+    ],
+  });
+  const asReviewer = () =>
+    renderReport(buildReport(asking), {
+      siteUrl: SITE,
+      scannedAt: asking.scannedAt,
+      expiresAt: '2026-11-29T10:00:00.000Z',
+      cropUrl: (ref) => ref,
+      review: { actionBase: '/review/tok' },
+    });
+
+  it('FR-09: the reviewer can pick an option or type an answer, in one labelled group', () => {
+    const html = asReviewer();
+
+    expect(html).toContain('action="/review/tok/answer/q1"');
+    expect(html).toMatch(/<fieldset>\s*<legend>What does the &lt;photo&gt; show\?<\/legend>/);
+    expect(html).toContain(
+      '<input type="radio" id="answer-q1-0" name="choice" value="The team"><label for="answer-q1-0">The team</label>',
+    );
+    expect(html).toContain('value="The &quot;office&quot;"');
+    expect(html).toMatch(
+      /<label for="answer-q1">[^<]+<\/label>\s*<input id="answer-q1" name="answer" maxlength="500">/,
+    );
+    expect(html).toContain('Send answer');
+  });
+
+  it('the share page shows the question without a form', () => {
+    const html = render(asking);
+
+    expect(html).toContain('What does the &lt;photo&gt; show?');
+    expect(html).not.toContain('/answer/');
+    expect(html).not.toContain('<fieldset>');
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'NFR-06: the reviewer page with a question has no axe violations (%s)',
+    { timeout: 60_000 },
+    async (colorScheme) => {
+      const context = await browser.newContext({ colorScheme });
+      try {
+        const url = 'https://report.test/review/tok';
+        await context.route('**/*', (route) =>
+          route.request().url() === url
+            ? route.fulfill({ contentType: 'text/html', body: asReviewer() })
+            : route.fulfill({ contentType: 'image/png', body: Buffer.alloc(0) }),
+        );
+        await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+        const { findings, reported } = await scanPageContent(context, url);
+        expect([...findings, ...reported].map((f) => `${f.engine_rule} ${f.target}`)).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+  it('a report without questions has no questions section', () => {
+    expect(render(sample({ fixes: [], pullRequests: [] }))).not.toContain('id="questions"');
+  });
+});

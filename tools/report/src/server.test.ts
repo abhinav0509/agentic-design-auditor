@@ -52,6 +52,7 @@ beforeAll(async () => {
     review: {
       operatorEmail: 'operator@beacon.test',
       undoFix: () => Promise.resolve({ status: 'not_applied' }),
+      answerQuestion: () => Promise.resolve({ status: 'no_proposal' }),
       editFix: (_link, edit) => {
         edited.push({ proposalId: edit.proposalId, value: edit.value });
         return Promise.resolve({ status: 'approved' });

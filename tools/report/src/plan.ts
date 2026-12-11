@@ -14,10 +14,12 @@ export type ReportPlan = {
   previewFixes?: true;
   /** Present, and true, when the site's own proof (FR-04a) stands in for the email rule (D-060). */
   siteProven?: true;
+  /** Present, and true, when --sitemap asks for the pages the site's sitemap lists (D-065). */
+  sitemap?: true;
 };
 
 const USAGE =
-  'usage: pnpm report [--agent-review] [--preview-fixes] [--site-proven] --requested-by <email> <url> [url ...]';
+  'usage: pnpm report [--agent-review] [--preview-fixes] [--site-proven] [--sitemap] --requested-by <email> <url> [url ...]';
 const MAX_PAGES = 10;
 
 /** One org per site host, derived so a re-run for the same site reuses its org and history. */
@@ -33,8 +35,9 @@ export function planReport(
   const agentReview = argv.includes('--agent-review');
   const previewFixes = argv.includes('--preview-fixes');
   const siteProven = argv.includes('--site-proven');
+  const sitemap = argv.includes('--sitemap');
   argv = argv.filter(
-    (a) => a !== '--agent-review' && a !== '--preview-fixes' && a !== '--site-proven',
+    (a) => !['--agent-review', '--preview-fixes', '--site-proven', '--sitemap'].includes(a),
   );
   if (argv.length === 0) return { ok: false, error: USAGE };
   const at = argv.indexOf('--requested-by');
@@ -44,6 +47,8 @@ export function planReport(
   const urls = argv.filter((_, i) => i !== at && i !== at + 1);
   const first = urls[0];
   if (first === undefined) return { ok: false, error: `give at least one URL. ${USAGE}` };
+  if (sitemap && urls.length !== 1)
+    return { ok: false, error: '--sitemap takes one URL: the page to start from' };
   if (urls.length > MAX_PAGES)
     return { ok: false, error: `a report covers at most ${String(MAX_PAGES)} pages` };
 
@@ -73,6 +78,7 @@ export function planReport(
       ...(agentReview ? { agentReview: true as const } : {}),
       ...(previewFixes ? { previewFixes: true as const } : {}),
       ...(siteProven ? { siteProven: true as const } : {}),
+      ...(sitemap ? { sitemap: true as const } : {}),
     },
   };
 }

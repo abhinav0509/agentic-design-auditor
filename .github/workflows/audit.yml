@@ -1,0 +1,36 @@
+# Nightly dependency audit (NFR-17, addendum 2.10, D-063): a known high or critical vulnerability in
+# any locked package opens one issue, and the failed run shows which package.
+name: audit
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@d9184bf108216479bc5a137cc391f4d7b14c870b # v6.1.0
+      # No install: the audit reads the lockfile, so no dependency code runs in a job that can write issues.
+      - run: pnpm audit --audit-level high
+      - name: open an issue, unless one is already open
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='Dependency audit: known vulnerability in a locked package'
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq length)
+          if [ "$open" = "0" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --body "The nightly \`pnpm audit --audit-level high\` failed. Details: $RUN_URL"
+          fi

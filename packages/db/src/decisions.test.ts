@@ -4,7 +4,13 @@
 import { DomainError, type DecisionInput } from '@beacon/core';
 import { makeProposal } from '@beacon/core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { decideProposal, editApproveProposal, ensureOperator } from './decisions.ts';
+import {
+  answerProposal,
+  decideProposal,
+  editApproveProposal,
+  ensureOperator,
+  loadAnswerable,
+} from './decisions.ts';
 import { saveProposal } from './proposals.ts';
 import { asApp, createTestDb, seedOrg, type TestDb } from './test-db.ts';
 
@@ -236,5 +242,107 @@ describe('editApproveProposal', () => {
     const [count] = await db.sql<{ n: number }[]>`
       select count(*)::int as n from proposals where supersedes_id = ${id}`;
     expect(count?.n).toBe(1);
+  });
+});
+
+describe('answerProposal (addendum 1.3, D-064)', () => {
+  const QUESTION = { text: 'What does the photo show?', options: ['The team', 'The office'] };
+  const asked = {
+    kind: 'needs_input',
+    change: null,
+    risk: null,
+    verification: null,
+    question: QUESTION,
+  };
+
+  /** A question from the agent, waiting for the reviewer, on its own finding and stored page. */
+  async function asking(): Promise<string> {
+    n++;
+    const [page] = await db.sql<{ id: string }[]>`
+      insert into pages (org_id, run_id, url, served_html, visible_text)
+      values (${ORG}, ${seed['run'] ?? ''}, ${`https://example.test/ask-${String(n)}`},
+        '<img src="a.jpg">', 'Our team')
+      returning id`;
+    const [finding] = await db.sql<{ id: string }[]>`
+      insert into findings (org_id, run_id, page_id, fingerprint, rule_id, engine_rule, impact,
+        selector, html_snippet)
+      values (${ORG}, ${seed['run'] ?? ''}, ${page?.id ?? ''}, ${`fp-ask-${String(n)}`}, 'image-alt',
+        'image-alt', 'critical', 'img', '<img src="a.jpg">')
+      returning id`;
+    const proposalId = `00000000-0000-4000-8000-${String(900 + n).padStart(12, '0')}`;
+    await asApp(db.sql, ORG, (tx) =>
+      saveProposal(tx, {
+        orgId: ORG,
+        findingId: finding?.id ?? '',
+        proposal: makeProposal({ ...asked, proposal_id: proposalId, run_id: seed['run'] }),
+        status: 'awaiting_input',
+      }),
+    );
+    return proposalId;
+  }
+  const answer = (proposalId: string, nextId: string, key: string) =>
+    asApp(db.sql, ORG, (tx) =>
+      answerProposal(tx, {
+        orgId: ORG,
+        proposalId,
+        userId: operator,
+        input: { action: 'answer', key, expectedVersion: 1, answer: 'The team' },
+        at: AT,
+        next: {
+          proposal: makeProposal({ proposal_id: nextId, run_id: seed['run'] }),
+          status: 'pending',
+          ops: [{ op: 'set_attr', at: 0, name: 'alt', value: 'The team' }],
+        },
+      }),
+    );
+
+  it('FR-09: an answer closes the question and stores the next attempt, linked to it', async () => {
+    const id = await asking();
+    const nextId = '00000000-0000-4000-8000-000000000b01';
+
+    const result = await answer(id, nextId, 'answer-1');
+
+    expect(result).toEqual({ nextId, replayed: false });
+    const rows = await db.sql`
+      select id, status, attempt, supersedes_id from proposals where id in (${id}, ${nextId})
+      order by attempt`;
+    expect(rows).toEqual([
+      { id, status: 'answered', attempt: 1, supersedes_id: null },
+      { id: nextId, status: 'pending', attempt: 2, supersedes_id: id },
+    ]);
+    const decisions = await db.sql`select action, answer from decisions where proposal_id = ${id}`;
+    expect(decisions).toEqual([{ action: 'answer', answer: 'The team' }]);
+    const events = await db.sql`
+      select from_status, to_status, actor_type from proposal_events where proposal_id = ${nextId}`;
+    expect(events).toEqual([{ from_status: null, to_status: 'pending', actor_type: 'agent' }]);
+  });
+
+  it('FR-13: a retried answer returns the same next attempt and stores nothing more', async () => {
+    const id = await asking();
+    const nextId = '00000000-0000-4000-8000-000000000b02';
+    await answer(id, nextId, 'answer-1');
+
+    const again = await answer(id, '00000000-0000-4000-8000-000000000b03', 'answer-1');
+
+    expect(again).toEqual({ nextId, replayed: true });
+    const [count] = await db.sql`
+      select count(*)::int as n from proposals where supersedes_id = ${id}`;
+    expect(count).toEqual({ n: 1 });
+  });
+
+  it('loads a question with the page and finding it was asked about', async () => {
+    const id = await asking();
+
+    const loaded = await asApp(db.sql, ORG, (tx) => loadAnswerable(tx, id));
+
+    expect(loaded).toMatchObject({
+      status: 'awaiting_input',
+      version: 1,
+      siteUrl: 'https://example.test',
+      proposal: { kind: 'needs_input', question: QUESTION },
+      finding: { rule_id: 'image-alt', engine_rule: 'image-alt', target: 'img' },
+      page: { served: '<img src="a.jpg">', text: 'Our team' },
+    });
+    expect(await asApp(db.sql, ORG, (tx) => loadAnswerable(tx, operator))).toBeNull();
   });
 });

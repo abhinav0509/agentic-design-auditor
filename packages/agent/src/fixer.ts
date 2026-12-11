@@ -21,13 +21,21 @@ import type {
   ToolSpec,
   Usage,
 } from './llm.ts';
-import { SYSTEM_PROMPT, untrusted, userPrompt, type PromptFinding } from './prompt.ts';
+import {
+  SYSTEM_PROMPT,
+  untrusted,
+  userPrompt,
+  type Answered,
+  type PromptFinding,
+} from './prompt.ts';
 import { forModel, isSensitivePath } from './scrub.ts';
 
 export type FixerJob = {
   finding: PromptFinding & { pageUrl: string };
   file: { path: string; source: string; baseHash: string };
   context: RiskContext;
+  /** Set when this attempt follows a reviewer's answer to an earlier attempt's question. */
+  answered?: Answered;
 };
 
 /** Read-only access for the model. Implementations enforce repo bounds and size caps. */
@@ -181,7 +189,9 @@ export async function runFixer(input: {
   const limits = { ...DEFAULTS, ...input.limits };
   const usage: Usage = { inputTokens: 0, outputTokens: 0, costMicros: 0 };
   const trace: TraceEntry[] = [];
-  const messages: Message[] = [{ role: 'user', content: userPrompt(job.finding, job.file) }];
+  const messages: Message[] = [
+    { role: 'user', content: userPrompt(job.finding, job.file, job.answered) },
+  ];
   let invalidLeft = 1;
   let steps = 0;
 

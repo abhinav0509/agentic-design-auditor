@@ -72,4 +72,24 @@ describe('planReport', () => {
     expect(r.ok && r.plan.requestedBy).toBe('jo@gmail.com');
     expect(planReport(['--requested-by', 'jo@gmail.com', 'https://shop.acme.com/']).ok).toBe(false);
   });
+
+  it('FR-05: --sitemap asks for the site’s pages from its sitemap, starting from the one URL given', () => {
+    const on = planReport(['--sitemap', '--requested-by', 'jo@acme.com', 'https://acme.com/']);
+    const off = planReport(['--requested-by', 'jo@acme.com', 'https://acme.com/']);
+
+    expect(on).toMatchObject({ ok: true, plan: { sitemap: true, urls: ['https://acme.com/'] } });
+    expect(off.ok && 'sitemap' in off.plan).toBe(false);
+  });
+
+  it('--sitemap with a hand-picked list is refused: it is one or the other', () => {
+    const r = planReport([
+      '--sitemap',
+      '--requested-by',
+      'jo@acme.com',
+      'https://acme.com/',
+      'https://acme.com/about',
+    ]);
+
+    expect(r).toEqual({ ok: false, error: expect.stringMatching(/one URL/) as string });
+  });
 });

@@ -139,6 +139,8 @@ export async function runFixJob(
     /** The page as the scan fetched it: its HTML and its visible text. */
     page: { url: string; served: string; text: string };
     finding: Finding;
+    /** A reviewer's answer to the question an earlier attempt asked (D-064). */
+    answered?: { question: string; answer: string };
   },
 ): Promise<FixJobResult> {
   const { finding, page, site } = input;
@@ -169,6 +171,7 @@ export async function runFixJob(
       decorativeAgreed: false,
       visualDiffRatio: 0,
     },
+    ...(input.answered ? { answered: input.answered } : {}),
   };
   const fixer = await runFixer({
     llm: deps.llm,

@@ -93,6 +93,15 @@ export type ReportRows = {
     /** FR-24 (D-061): present when the fix is one set_attr op a reviewer may edit. */
     edit?: { name: string; value: string };
   }[];
+  /** Questions the agent is waiting on a reviewer to answer (addendum 1.3, D-064). */
+  questions: {
+    id: string;
+    title: string;
+    rationale: string;
+    pageUrl: string;
+    file: string;
+    question: { text: string; options: string[] };
+  }[];
   pullRequests: { number: number; url: string; branch: string; proposalIds: string[] }[];
   /** Fixes Beacon would make, verified on a copy of the live page (URL-only report, D-056). */
   previews: (FixPreviewRow & { pageUrl: string })[];
@@ -129,7 +138,9 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     }[]
   >`
     select id, status, payload, announced_before, announced_after, edit_ops from proposals
-    where run_id = ${runId} and kind = 'patch' order by id`;
+    where run_id = ${runId}
+      and (kind = 'patch' or (kind = 'needs_input' and status = 'awaiting_input'))
+    order by id`;
   // The payload is checked against the contract, so the report never renders a malformed one.
   const valid = proposals.flatMap((p) => {
     const parsed = ProposalSchema.safeParse(p.payload);
@@ -155,21 +166,37 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     issues: [...issues],
     reviewedPages: reviewed.map((r) => r.url),
     reviewFlags: [...flags],
-    fixes: valid.map((p) => ({
-      id: p.id,
-      status: p.status,
-      title: p.payload.title,
-      rationale: p.payload.rationale,
-      ruleId: p.payload.rule.id,
-      pageUrl: p.payload.target.page_url,
-      file: p.payload.target.file,
-      diff: p.payload.change?.diff,
-      risk: p.payload.risk?.level,
-      announcedBefore: p.announced_before,
-      announcedAfter: p.announced_after,
-      crop: p.payload.evidence.after_screenshot,
-      ...editableOf(p.edit_ops),
-    })),
+    questions: valid.flatMap((p) =>
+      p.payload.kind === 'needs_input'
+        ? [
+            {
+              id: p.id,
+              title: p.payload.title,
+              rationale: p.payload.rationale,
+              pageUrl: p.payload.target.page_url,
+              file: p.payload.target.file,
+              question: p.payload.question,
+            },
+          ]
+        : [],
+    ),
+    fixes: valid
+      .filter((p) => p.payload.kind === 'patch')
+      .map((p) => ({
+        id: p.id,
+        status: p.status,
+        title: p.payload.title,
+        rationale: p.payload.rationale,
+        ruleId: p.payload.rule.id,
+        pageUrl: p.payload.target.page_url,
+        file: p.payload.target.file,
+        diff: p.payload.change?.diff,
+        risk: p.payload.risk?.level,
+        announcedBefore: p.announced_before,
+        announcedAfter: p.announced_after,
+        crop: p.payload.evidence.after_screenshot,
+        ...editableOf(p.edit_ops),
+      })),
     pullRequests: prs.map((e) => ({
       number: e.pr_number,
       url: e.pr_url,

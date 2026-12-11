@@ -4,6 +4,7 @@
 //   POST /review/<token>/reject/<proposal>    reject as the operator
 //   POST /review/<token>/export               one verified PR with the approved fixes (exportRun, D-053)
 //   POST /review/<token>/edit/<proposal>      value=<new value>: edit then approve (editFix, FR-24, D-061)
+//   POST /review/<token>/answer/<proposal>    answer=<text> or choice=<option>: answer a question (D-064)
 // Only a reviewer token (can_review) opens it. A POST must come from this page's own origin (CSRF),
 // and every action answers with a 303 back to the page, which then shows the outcome.
 import type { BlobStore, Clock } from '@beacon/core';
@@ -39,15 +40,31 @@ export type ReviewDeps = {
       key: string;
     },
   ) => Promise<{ status: string }>;
+  /**
+   * Answer an agent question (addendum 1.3, D-064): the fixer runs again with the answer. Answers
+   * reproposed (with the next attempt's status), no_proposal, paused or stale.
+   */
+  answerQuestion: (
+    link: { orgId: string; runId: string },
+    answer: {
+      proposalId: string;
+      userId: string;
+      answer: string;
+      expectedVersion: number;
+      key: string;
+    },
+  ) => Promise<{ status: string; next?: string }>;
 };
 
 /** A reviewer's edited value: present, and no longer than a sane attribute value. */
 const MAX_EDIT = 1000;
+/** A reviewer's answer to a question: a sentence or two. */
+const MAX_ANSWER = 500;
 
 const TOKEN = '[A-Za-z0-9_-]{32,128}';
 const PAGE = new RegExp(`^/review/(${TOKEN})$`);
 const ACTION = new RegExp(
-  `^/review/(${TOKEN})/(?:(approve|reject|undo|edit)/([0-9a-f-]{36})|(export)|(approve-all))$`,
+  `^/review/(${TOKEN})/(?:(approve|reject|undo|edit|answer)/([0-9a-f-]{36})|(export)|(approve-all))$`,
 );
 
 /** The only notices the page shows; a code outside this list shows nothing. */
@@ -67,6 +84,11 @@ const NOTICES: Record<string, string> = {
   edit_failed:
     'Your edit was not approved: the problem was still there when it was checked, so the fix is unchanged.',
   stale: 'That fix is out of date: the file changed since it was made, so nothing changed.',
+  answered: 'Beacon used your answer and proposed a fix. It is waiting for approval below.',
+  asked_again: 'Beacon used your answer and has another question.',
+  answer_no_fix:
+    'Beacon used your answer but has no fix that passes its checks, so there is nothing to approve.',
+  answer_failed: 'Beacon could not try again just now. The question is still open.',
   paused:
     'Agent work is paused for this organisation, so nothing was exported. Resume it to export.',
 };
@@ -79,7 +101,7 @@ const redirect = (token: string, done: string): WebResponse => ({
 const badRequest: WebResponse = {
   status: 400,
   headers: { ...PRIVATE, 'content-type': 'text/plain; charset=utf-8' },
-  body: 'The new value is missing or too long.',
+  body: 'The value is missing or too long.',
 };
 const forbidden: WebResponse = {
   status: 403,
@@ -175,6 +197,38 @@ export async function handleReviewRequest(
       stale: 'stale',
     };
     return redirect(token, done[r.status] ?? 'conflict');
+  }
+  if (m[2] === 'answer') {
+    const form = new URLSearchParams(req.body ?? '');
+    // What the reviewer typed wins; otherwise the option they picked.
+    const answer = (form.get('answer') ?? '').trim() || (form.get('choice') ?? '').trim();
+    if (answer === '' || answer.length > MAX_ANSWER) return badRequest;
+    const proposalId = m[3] ?? '';
+    const [p] = await asApp(
+      deps.sql,
+      link.orgId,
+      (tx) => tx<{ status: string; version: number }[]>`
+        select status, version from proposals where id = ${proposalId} and run_id = ${link.runId}`,
+    );
+    if (p?.status !== 'awaiting_input') return redirect(token, 'conflict');
+    const r = await deps.answerQuestion(link, {
+      proposalId,
+      userId: operator,
+      answer,
+      expectedVersion: p.version,
+      // One key per proposal version: a double-submitted form replays instead of failing.
+      key: `review-answer-v${String(p.version)}`,
+    });
+    const done =
+      r.status !== 'reproposed'
+        ? ({ no_proposal: 'answer_failed', paused: 'paused', stale: 'stale' }[r.status] ??
+          'conflict')
+        : r.next === 'pending'
+          ? 'answered'
+          : r.next === 'awaiting_input'
+            ? 'asked_again'
+            : 'answer_no_fix';
+    return redirect(token, done);
   }
   if (m[2] === 'undo') {
     const r = await deps.undoFix(link, m[3] ?? '', operator);

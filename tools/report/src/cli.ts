@@ -1,9 +1,15 @@
-// pnpm report [--agent-review] --requested-by <work email> <url> [url ...]   (D-045, D-048)
+// pnpm report [--agent-review] [--sitemap] --requested-by <work email> <url> [url ...]   (D-045, D-048)
+// With --sitemap, one URL is enough: the rest come from the site's sitemap (D-065).
 // Scans up to 10 pages of one site in the full sandbox (Smokescreen egress proxy + in-app guard,
 // D-017, D-020), stores crops on disk and prints a 14-day share link to the report.
 import type { LlmClient } from '@beacon/agent';
 import { migrate } from '@beacon/db';
-import { chromiumLaunchOptions, guardContext, systemResolver } from '@beacon/scanner';
+import {
+  chromiumLaunchOptions,
+  discoverPages,
+  guardContext,
+  systemResolver,
+} from '@beacon/scanner';
 import { FsBlobStore } from '@beacon/worker';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
@@ -60,6 +66,12 @@ try {
   }
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await guardContext(context, systemResolver);
+  if (planned.plan.sitemap) {
+    const [start = planned.plan.siteUrl] = planned.plan.urls;
+    planned.plan.urls = await discoverPages(context, start, 10);
+    if (planned.plan.urls.length === 1)
+      console.log('No usable sitemap at /sitemap.xml: scanning the given page only.');
+  }
   console.log(
     `Scanning ${String(planned.plan.urls.length)} page(s) of ${planned.plan.siteUrl} for ${planned.plan.requestedBy}…`,
   );

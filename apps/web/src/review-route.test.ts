@@ -62,6 +62,7 @@ beforeAll(async () => {
   });
   deps = {
     editFix: () => Promise.resolve({ status: 'approved' }),
+    answerQuestion: () => Promise.resolve({ status: 'reproposed', next: 'pending' }),
     undoFix: (link, proposalId) => {
       undone.push(proposalId);
       return Promise.resolve({ status: 'reverted_on_branch' });
@@ -286,6 +287,116 @@ describe('handleReviewRequest: edit then approve', () => {
     expect(
       (await post(`/review/${REVIEW}/edit/${id}`, ORIGIN, `value=${'a'.repeat(1001)}`)).status,
     ).toBe(400);
+    expect(seen).toEqual([]);
+  });
+});
+
+describe('handleReviewRequest: answer a question (D-064)', () => {
+  const id = '00000000-0000-4000-8000-000000000b20';
+  const QUESTION = { text: 'What is the person <doing>?', options: ['Throwing a pot', 'Glazing'] };
+  beforeAll(async () => {
+    const [page] = await db.sql<{ id: string }[]>`select page_id as id from findings limit 1`;
+    await asApp(db.sql, ORG, async (tx) => {
+      const [f] = await tx<{ id: string }[]>`
+        insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet)
+        values (${ORG}, ${runId}, ${page?.id ?? ''}, 'fp-review-ask', 'image-alt', 'critical', 'img.q', '<img>')
+        returning id`;
+      await saveProposal(tx, {
+        orgId: ORG,
+        findingId: f?.id ?? '',
+        proposal: makeProposal({
+          proposal_id: id,
+          run_id: runId,
+          title: 'Ask about the photo',
+          kind: 'needs_input',
+          change: null,
+          risk: null,
+          verification: null,
+          question: QUESTION,
+        }),
+        status: 'awaiting_input',
+      });
+    });
+  });
+  const withAnswer = (result: { status: string; next?: string }, seen: unknown[] = []) => {
+    deps = {
+      ...deps,
+      answerQuestion: (link, a) => {
+        seen.push({ runId: link.runId, ...a });
+        return Promise.resolve(result);
+      },
+    };
+    return seen;
+  };
+
+  it('FR-09: the reviewer page shows the question with its options and a form to answer it', async () => {
+    const body = String((await get(`/review/${REVIEW}`)).body);
+
+    expect(body).toContain(`action="/review/${REVIEW}/answer/${id}"`);
+    expect(body).toContain('What is the person &lt;doing&gt;?');
+    expect(body).toContain('value="Throwing a pot"');
+  });
+
+  it('FR-09: an answer goes through the injected answer step, and the page says a fix is waiting', async () => {
+    const seen = withAnswer({ status: 'reproposed', next: 'pending' });
+
+    const res = await post(`/review/${REVIEW}/answer/${id}`, ORIGIN, 'answer=Shaping+a+bowl');
+
+    expect(res).toMatchObject({
+      status: 303,
+      headers: { location: `/review/${REVIEW}?done=answered` },
+    });
+    expect(seen).toMatchObject([
+      { runId, proposalId: id, answer: 'Shaping a bowl', expectedVersion: 1 },
+    ]);
+    expect(String((await get(`/review/${REVIEW}?done=answered`)).body)).toContain(
+      'Beacon used your answer and proposed a fix.',
+    );
+  });
+
+  it('a chosen option is the answer when nothing is typed', async () => {
+    const seen = withAnswer({ status: 'reproposed', next: 'pending' });
+
+    await post(`/review/${REVIEW}/answer/${id}`, ORIGIN, 'choice=Throwing+a+pot&answer=');
+
+    expect(seen).toMatchObject([{ answer: 'Throwing a pot' }]);
+  });
+
+  it.each([
+    [{ status: 'reproposed', next: 'awaiting_input' }, 'asked_again'],
+    [{ status: 'reproposed', next: 'declined' }, 'answer_no_fix'],
+    [{ status: 'reproposed', next: 'failed_verification' }, 'answer_no_fix'],
+    [{ status: 'no_proposal' }, 'answer_failed'],
+    [{ status: 'paused' }, 'paused'],
+    [{ status: 'stale' }, 'stale'],
+  ])('an answer that comes back %o is reported as it is', async (result, done) => {
+    withAnswer(result);
+
+    const res = await post(`/review/${REVIEW}/answer/${id}`, ORIGIN, 'answer=x');
+
+    expect(res).toMatchObject({ headers: { location: `/review/${REVIEW}?done=${done}` } });
+  });
+
+  it('an empty answer, or one over 500 characters, is refused', async () => {
+    const seen = withAnswer({ status: 'reproposed', next: 'pending' });
+
+    expect((await post(`/review/${REVIEW}/answer/${id}`, ORIGIN, 'answer=+')).status).toBe(400);
+    expect(
+      (await post(`/review/${REVIEW}/answer/${id}`, ORIGIN, `answer=${'a'.repeat(501)}`)).status,
+    ).toBe(400);
+    expect(seen).toEqual([]);
+  });
+
+  it('an answer to something that is not a waiting question changes nothing', async () => {
+    const seen = withAnswer({ status: 'reproposed', next: 'pending' });
+
+    const res = await post(
+      `/review/${REVIEW}/answer/00000000-0000-4000-8000-000000000b10`,
+      ORIGIN,
+      'answer=x',
+    );
+
+    expect(res).toMatchObject({ headers: { location: `/review/${REVIEW}?done=conflict` } });
     expect(seen).toEqual([]);
   });
 });
