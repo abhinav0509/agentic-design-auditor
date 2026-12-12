@@ -191,7 +191,7 @@ describe('scanPageContent', { timeout: 60_000 }, () => {
     expect(size('img').width).toBeGreaterThan(40 + 100);
     expect(size('img').height).toBeGreaterThan(30 + 100);
     // The page-wide issue is the page as a visitor first sees it.
-    expect(size('html')).toEqual({ width: 1280, height: 720 });
+    expect(size('html')).toEqual({ width: 1280, height: 800 }); // the scan's screen size
   });
 
   it('FR-29: takes no crops unless asked', async () => {
