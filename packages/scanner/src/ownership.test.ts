@@ -12,6 +12,11 @@ const PAGES: Record<string, string> = {
   'https://file.test/':
     '<!doctype html><html lang="en"><head><title>t</title></head><body>Hi</body></html>',
   'https://file.test/.well-known/beacon-verification.txt': `${TOKEN}\n`,
+  'https://pages.test/shop/':
+    '<!doctype html><html lang="en"><head><title>t</title></head><body>Shop</body></html>',
+  'https://pages.test/shop/.well-known/beacon-verification.txt': `${TOKEN}\n`,
+  'https://pages.test/other/':
+    '<!doctype html><html lang="en"><head><title>t</title></head><body>Other</body></html>',
   'https://none.test/':
     '<!doctype html><html lang="en"><head><meta name="beacon-verification" content="someone-else"><title>t</title></head><body>Hi</body></html>',
 };
@@ -52,6 +57,16 @@ describe('verifyOwnership', () => {
       ok: true,
       method,
     });
+  });
+
+  it('FR-04a: a site under a path proves control by a file under that path, not a sibling’s', async () => {
+    const shop = { siteUrl: 'https://pages.test/shop/', token: TOKEN };
+    expect(await verifyOwnership({ context, resolveTxt }, shop)).toEqual({
+      ok: true,
+      method: 'well_known_file',
+    });
+    const other = { siteUrl: 'https://pages.test/other/', token: TOKEN };
+    expect(await verifyOwnership({ context, resolveTxt }, other)).toEqual({ ok: false });
   });
 
   it('FR-04: a site with another token, or none, is not proven', async () => {

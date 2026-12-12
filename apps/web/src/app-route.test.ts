@@ -100,7 +100,7 @@ it('a visitor who is not signed in sees the sign-in page, and cannot post', asyn
 });
 
 it('FR-03: a signed-in user adds a site and sees how to prove control of it', async () => {
-  const added = await call('POST', '/sites', 'session-ada', 'url=https%3A%2F%2Facme.test%2Fshop');
+  const added = await call('POST', '/sites', 'session-ada', 'url=https%3A%2F%2Facme.test');
   const id = await siteId('https://acme.test/');
   expect(added?.status).toBe(303);
   expect(added?.headers['location']).toBe(`/sites/${id}`);
@@ -115,6 +115,25 @@ it('FR-03: a signed-in user adds a site and sees how to prove control of it', as
   expect(home).toContain(`href="/sites/${id}"`);
   expect(home).toContain('Not proven yet');
   expect(home).toContain('href="/auth/github/install"');
+});
+
+it('FR-03: a site under a path keeps its path, as a folder, so the scan stays inside it', async () => {
+  const cases: [typed: string, saved: string][] = [
+    ['https://Pages.Test/beacon-demo-shop', 'https://pages.test/beacon-demo-shop/'],
+    [
+      'https://pages.test/beacon-demo-shop/about.html?x=1#top',
+      'https://pages.test/beacon-demo-shop/',
+    ],
+    ['https://pages.test/', 'https://pages.test/'],
+  ];
+  for (const [typed, saved] of cases) {
+    const res = await call('POST', '/sites', 'session-bo', `url=${encodeURIComponent(typed)}`);
+    expect(res?.headers['location']).toBe(`/sites/${await siteId(saved)}`);
+  }
+  const id = await siteId('https://pages.test/beacon-demo-shop/');
+  expect(text(await call('GET', `/sites/${id}`, 'session-bo'))).toContain(
+    'https://pages.test/beacon-demo-shop/.well-known/beacon-verification.txt',
+  );
 });
 
 it('FR-03: a site address that is not a web address is refused with a message', async () => {
