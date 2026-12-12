@@ -164,7 +164,11 @@ function siteUrlFrom(raw: string): string | null {
   if (raw.length > 2000) return null;
   try {
     const url = new URL(raw);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? `${url.origin}/` : null;
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    // A site may live under a path (a GitHub Pages project, D-072): keep its folder, dropping a
+    // file name, query and fragment, so the proof and the scan stay inside it.
+    const folder = url.pathname.replace(/[^/]*\.[^/]*$/, '').replace(/\/?$/, '/');
+    return `${url.origin}${folder}`;
   } catch {
     return null;
   }
@@ -217,7 +221,7 @@ ${list}
 <form method="post" action="/sites" class="card">
 <label for="url">Site address</label>
 <input type="url" id="url" name="url" required maxlength="2000" autocomplete="url" aria-describedby="url-help">
-<p class="small" id="url-help">For example https://www.example.com. You will be asked to prove you control it before any scan.</p>
+<p class="small" id="url-help">For example https://www.example.com. A site under a path, such as https://you.github.io/shop/, is checked only under that path. You will be asked to prove you control it before any scan.</p>
 <button type="submit" class="button primary">Add site</button>
 </form>
 <h2>GitHub</h2>

@@ -19,6 +19,8 @@ export function pagesFromSitemap(
   siteUrl: string,
 ): { pages: string[]; sitemaps: string[] } {
   const origin = new URL(siteUrl).origin;
+  // A site under a path (D-072) owns only its folder: the folder of the given page.
+  const folder = new URL('./', siteUrl).pathname;
   const locs = [...xml.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].flatMap((m) => {
     const raw = (m[1] ?? '').replace(
       /&(amp|lt|gt|quot|apos);/g,
@@ -26,7 +28,11 @@ export function pagesFromSitemap(
     );
     try {
       const url = new URL(raw);
-      return url.origin === origin && /^https?:$/.test(url.protocol) ? [url] : [];
+      return url.origin === origin &&
+        /^https?:$/.test(url.protocol) &&
+        url.pathname.startsWith(folder)
+        ? [url]
+        : [];
     } catch {
       return [];
     }
@@ -66,7 +72,7 @@ export async function discoverPages(
 ): Promise<string[]> {
   const first = new URL(pageUrl);
   const pages = new Set([first.href]);
-  const queue = [new URL('/sitemap.xml', first).href];
+  const queue = [new URL('sitemap.xml', new URL('./', first)).href];
   for (let files = 0; files < MAX_FILES && pages.size < limit; files++) {
     const url = queue.shift();
     if (url === undefined) break;

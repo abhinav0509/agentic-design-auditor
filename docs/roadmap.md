@@ -38,3 +38,4 @@ verified fix previews, the gated agent review, real-model evals, the reviewer pa
 - 2026-12-11 M2 FR-02: a site is connected to a repository picked from the organisation's installation; the form's value is checked against GitHub's list (D-067).
 - 2026-12-11 M2: scans start from the site page, results open as a reviewer page for signed-in members, and `pnpm app` runs the whole hosted app (D-070).
 - 2026-12-12 M2: daily scan and model-spend limits per organisation, a metered model, recovery of scans a restart cut off, and a Dockerfile and Fly config, not yet deployed (D-071).
+- 2026-12-12 M2: a site may live under a path, such as a GitHub Pages project; its proof and scan stay inside that folder (D-072).
