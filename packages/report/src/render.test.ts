@@ -61,6 +61,12 @@ describe('renderReport', () => {
     expect(complianceClaims(render())).toEqual([]);
   });
 
+  it('D-075: the report calls the product Tenji, never by its internal name', () => {
+    const full = render(sample({ fixes: [], pullRequests: [] }));
+    expect(full).toContain('Tenji');
+    expect(full).not.toContain('Beacon');
+  });
+
   it('NFR-06: the report carries its own fonts, so a saved, emailed or printed copy reads the same', () => {
     const html = render();
     expect(html).toContain('font-family:"Atkinson Hyperlegible Next"');
@@ -257,7 +263,7 @@ describe('renderReport: proposed fixes', () => {
       ),
     );
 
-    expect(html).toContain('Fixes Beacon proposes');
+    expect(html).toContain('Fixes Tenji proposes');
     expect(html).toContain('Waiting for approval');
     expect(html).toContain('Medium risk');
     expect(html).toContain('What a screen reader announces');
@@ -480,7 +486,7 @@ describe('renderReport: fix previews (URL only)', () => {
       withPreviews([PREVIEW, { ...PREVIEW, title: 'Label the field', verified: false }]),
     );
 
-    expect(html).toContain('Fixes Beacon would make');
+    expect(html).toContain('Fixes Tenji would make');
     expect(html).toContain('Checked on a copy of the live page');
     expect(html).toContain('Did not pass the check');
     expect(html).toContain('What a screen reader announces');

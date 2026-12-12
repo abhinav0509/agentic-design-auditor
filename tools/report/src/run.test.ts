@@ -157,7 +157,7 @@ it(
     const html = String(
       (await handleReportRequest({ sql: db.sql, blobs, clock: { now: () => NOW } }, path)).body,
     );
-    expect(html).toContain('Fixes Beacon would make');
+    expect(html).toContain('Fixes Tenji would make');
     expect(html).toContain('Stoneware mugs on a shelf');
   },
 );

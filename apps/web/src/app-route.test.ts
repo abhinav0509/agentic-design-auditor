@@ -99,6 +99,14 @@ it('a visitor who is not signed in sees the sign-in page, and cannot post', asyn
   expect(await siteId('https://acme.test/')).toBe('');
 });
 
+it('D-075: the app calls the product Tenji, signed in or not', async () => {
+  for (const who of [null, 'session-ada']) {
+    const page = text(await call('GET', '/', who));
+    expect(page).toContain('Tenji');
+    expect(page).not.toContain('Beacon');
+  }
+});
+
 it('FR-03: a signed-in user adds a site and sees how to prove control of it', async () => {
   const added = await call('POST', '/sites', 'session-ada', 'url=https%3A%2F%2Facme.test');
   const id = await siteId('https://acme.test/');

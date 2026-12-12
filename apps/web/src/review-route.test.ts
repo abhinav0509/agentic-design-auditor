@@ -350,7 +350,7 @@ describe('handleReviewRequest: answer a question (D-064)', () => {
       { runId, proposalId: id, answer: 'Shaping a bowl', expectedVersion: 1 },
     ]);
     expect(String((await get(`/review/${REVIEW}?done=answered`)).body)).toContain(
-      'Beacon used your answer and proposed a fix.',
+      'Tenji used your answer and proposed a fix.',
     );
   });
 
