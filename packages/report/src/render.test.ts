@@ -67,6 +67,25 @@ describe('renderReport', () => {
     expect(full).not.toContain('Beacon');
   });
 
+  it('D-076: the title says how many things on the site can stop people using it', () => {
+    expect(render()).toContain('2 things on acme.test that can stop people using it');
+    expect(render(sample({ issues: [] }))).toContain('Automated checks found nothing on acme.test');
+  });
+
+  it('D-076: the report names the person who prepared it, when there is one', () => {
+    const input = sample();
+    const html = (sender?: string) =>
+      renderReport(buildReport(input), {
+        siteUrl: input.siteUrl,
+        scannedAt: input.scannedAt,
+        expiresAt: '2026-11-29T10:00:00.000Z',
+        cropUrl: (ref) => ref,
+        ...(sender ? { sender } : {}),
+      });
+    expect(html('Abhinav <Raj>')).toContain('Prepared by Abhinav &lt;Raj&gt;');
+    expect(html()).not.toContain('Prepared by');
+  });
+
   it('NFR-06: the report carries its own fonts, so a saved, emailed or printed copy reads the same', () => {
     const html = render();
     expect(html).toContain('font-family:"Atkinson Hyperlegible Next"');
@@ -495,6 +514,31 @@ describe('renderReport: fix previews (URL only)', () => {
       '&lt;img src=&quot;img/studio.jpg&quot; alt=&quot;Potter shaping a bowl on a wheel&quot;&gt;',
     );
     expect(complianceClaims(html)).toEqual([]);
+  });
+
+  it('D-076: the first screen lists each kind of issue as a numbered stop, linked to its fix when one is ready', () => {
+    const html = render(withPreviews());
+    const route = /<ol class="route"[^]*?<\/ol>/.exec(html)?.[0] ?? '';
+    expect(route).toContain('Images need a text alternative');
+    expect(route).toContain('href="#p0"');
+    expect(route).toContain('Fix ready');
+    // The best-practice item has no fix, so its stop links to the issue itself.
+    expect(route).toMatch(/href="#g\d"/);
+    expect(html.indexOf('class="route"')).toBeLessThan(html.indexOf('id="previews"'));
+  });
+
+  it('D-076: what a screen reader says is written as it is spoken, with the exact tree kept for developers', () => {
+    const html = render(withPreviews());
+    expect(html).toContain('<td>Image, with no name</td>');
+    expect(html).toContain('<td>“Potter shaping a bowl on a wheel”, image</td>');
+    expect(html).toContain('- img &quot;Potter shaping a bowl on a wheel&quot;');
+  });
+
+  it('D-076: an issue that already has a fix above points to it instead of repeating it', () => {
+    const html = render(withPreviews());
+    const group = /id="g0">[^]*?<\/details>/.exec(html)?.[0] ?? '';
+    expect(group).toContain('href="#p0"');
+    expect(group).not.toContain('class="where"');
   });
 
   it('NFR-02: before and after are page content, shown as text', () => {
