@@ -117,6 +117,7 @@ q{font-style:normal}
 details{margin-top:14px}
 summary{cursor:pointer;font-weight:700;color:var(--green)}
 summary::marker{color:var(--ink-2)}
+.where{margin:16px 0 0}.where img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:2px}.where figcaption{font-size:.85rem;color:var(--ink-2);margin-top:6px}
 .elements{margin:12px 0 0;padding-left:20px;display:grid;gap:18px}
 .elements img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -143,6 +144,17 @@ footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-
 header.top,.stats,.stats div,footer{border-color:#999}.card{box-shadow:none;border:1px solid #999;break-inside:avoid}details>*:not(summary){display:block}}
 `;
 
+/** The first screenshot of a kind of issue, shown open so a reader sees where it is (D-074). */
+function where(
+  instances: Report['groups'][number]['instances'],
+  cropUrl: (ref: string) => string,
+): string {
+  const first = instances.find((e) => e.crop);
+  return first?.crop
+    ? `<figure class="where"><img src="${esc(cropUrl(first.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow" loading="lazy"><figcaption>On ${pageLink(first.pageUrl)}, outlined in yellow.</figcaption></figure>`
+    : '';
+}
+
 function group(g: Report['groups'][number], i: number, cropUrl: (ref: string) => string): string {
   const refs =
     g.kind === 'best-practice'
@@ -152,7 +164,7 @@ function group(g: Report['groups'][number], i: number, cropUrl: (ref: string) =>
     .map(
       (e) => `<li>
 <p class="small">On ${pageLink(e.pageUrl)}, element <code>${esc(e.selector)}</code></p>
-${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the flagged element on the page" loading="lazy">` : ''}
+${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow" loading="lazy">` : ''}
 <code class="snippet">${esc(e.html)}</code>
 </li>`,
     )
@@ -165,6 +177,7 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the flagged el
 <p class="small">${plural(g.count, 'element')} flagged.${
     g.fixable ? ' With access to the site’s code, Beacon can propose a tested fix.' : ''
   }</p>
+${where(g.instances, cropUrl)}
 <details>
 <summary>Show ${g.count === 1 ? 'the element' : `the ${plural(g.count, 'element')}`}<span class="visually-hidden"> for ${esc(g.title)}</span></summary>
 <ol class="elements">
@@ -193,7 +206,7 @@ function previewsSection(previews: Report['previews'], cropUrl: (ref: string) =>
 <h3>${esc(p.title)}</h3>
 <ul class="chips" aria-label="Check"><li class="chip">${p.verified ? 'Checked on a copy of the live page' : 'Did not pass the check'}</li></ul>
 <p class="small">On ${pageLink(p.pageUrl)}.</p>
-${p.crop ? `<img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the element this fix changes" loading="lazy">` : ''}
+${p.crop ? `<img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy">` : ''}
 <p>${esc(p.rationale)}</p>
 ${p.announced ? announcedTable(p.announced) : ''}
 <p class="small">The element now:</p>
@@ -285,7 +298,7 @@ function fixesSection(
 <p class="small">On ${pageLink(f.pageUrl)}, in <code>${esc(f.file)}</code>.${
         f.pr ? ` <a href="${esc(f.pr.url)}">View pull request #${String(f.pr.number)}</a>` : ''
       }</p>
-${f.crop ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the element this fix changes" loading="lazy">` : ''}
+${f.crop ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy">` : ''}
 ${announced}
 <p>${esc(f.rationale)}</p>
 ${
