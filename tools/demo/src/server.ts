@@ -87,7 +87,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Beacon demo: http://localhost:${String(PORT)}`);
+  console.log(`Tenji demo: http://localhost:${String(PORT)}`);
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {

@@ -175,7 +175,7 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
 <li class="chip ${esc(g.impact)}">${esc(IMPACT_LABEL[g.impact] ?? g.impact)}</li>${refs}
 </ul>
 <p class="small">${plural(g.count, 'element')} flagged.${
-    g.fixable ? ' With access to the site’s code, Beacon can propose a tested fix.' : ''
+    g.fixable ? ' With access to the site’s code, Tenji can propose a tested fix.' : ''
   }</p>
 ${where(g.instances, cropUrl)}
 <details>
@@ -217,8 +217,8 @@ ${p.announced ? announcedTable(p.announced) : ''}
     )
     .join('\n');
   return `<section aria-labelledby="previews">
-<h2 id="previews">Fixes Beacon would make</h2>
-<p class="note">Beacon made each fix on a copy of this page and checked it: the issue should be gone and nothing new may appear. Applying them to the site needs access to the site’s code. Beacon then turns them into reviewed changes for your developers.</p>
+<h2 id="previews">Fixes Tenji would make</h2>
+<p class="note">Tenji made each fix on a copy of this page and checked it: the issue should be gone and nothing new may appear. Applying them to the site needs access to the site’s code. Tenji then turns them into reviewed changes for your developers.</p>
 <ol class="issues">
 ${items}
 </ol>
@@ -260,8 +260,8 @@ ${review ? form(q) : `<p><strong>${esc(q.question.text)}</strong></p>`}
     )
     .join('\n');
   return `<section aria-labelledby="questions">
-<h2 id="questions">Questions from Beacon</h2>
-<p class="note">Beacon asks instead of guessing. With an answer it tries the fix again, and the new fix still waits for approval.</p>
+<h2 id="questions">Questions from Tenji</h2>
+<p class="note">Tenji asks instead of guessing. With an answer it tries the fix again, and the new fix still waits for approval.</p>
 <ol class="issues">
 ${items}
 </ol>
@@ -318,8 +318,8 @@ ${
     })
     .join('\n');
   return `<section aria-labelledby="fixes">
-<h2 id="fixes">Fixes Beacon proposes</h2>
-<p class="note">Beacon tests each fix in a copy of the site before proposing it: the issue must be gone and nothing new may appear. A person approves each fix before it reaches the code.</p>
+<h2 id="fixes">Fixes Tenji proposes</h2>
+<p class="note">Tenji tests each fix in a copy of the site before proposing it: the issue must be gone and nothing new may appear. A person approves each fix before it reaches the code.</p>
 ${exportForm(fixes, review)}
 <ol class="issues">
 ${items}
@@ -454,7 +454,7 @@ ${report.review ? reviewSection(report.review, options.cropUrl) : ''}
 ${notScanned}
 </section>
 </main>
-<footer><div class="wrap">Beacon reports what automated checks found. It is not a legal audit and does not replace testing with disabled people.</div></footer>
+<footer><div class="wrap">Tenji reports what automated checks found. It is not a legal audit and does not replace testing with disabled people.</div></footer>
 </body>
 </html>
 `;

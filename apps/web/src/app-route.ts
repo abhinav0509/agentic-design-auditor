@@ -139,8 +139,8 @@ function page(
     },
     body: `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-${head}<title>${esc(title)} · Beacon</title><style>${CSS}</style></head>
-<body><header class="top"><div class="wrap"><a class="brand" href="/">Beacon</a>${account}</div></header>
+${head}<title>${esc(title)} · Tenji</title><style>${CSS}</style></head>
+<body><header class="top"><div class="wrap"><a class="brand" href="/">Tenji</a>${account}</div></header>
 <main class="wrap">${main}</main></body></html>
 `,
   };
@@ -160,7 +160,7 @@ const signInPage = (): WebResponse =>
     'Sign in',
     null,
     `<h1>Find and fix accessibility problems on your site</h1>
-<p>Beacon scans your pages, proposes small code fixes, and opens a pull request only after you approve each fix.</p>
+<p>Tenji scans your pages, proposes small code fixes, and opens a pull request only after you approve each fix.</p>
 <p><a class="button primary" href="/auth/github">Sign in with GitHub</a></p>
 <p class="small">We read your GitHub name and primary email address. Nothing is changed in any repository until you connect one and approve a fix.</p>`,
   );
@@ -215,7 +215,7 @@ async function home(
   const github = installations.length
     ? `<p>Connected to ${installations.map((i) => `<strong>${esc(i.account)}</strong>`).join(', ')}. <a href="/auth/github/install">Add or change repositories</a></p>`
     : deps.appSlug
-      ? `<p>Not connected. Beacon can scan a site without GitHub; it needs a repository only to open a pull request with the fixes you approve.</p>
+      ? `<p>Not connected. Tenji can scan a site without GitHub; it needs a repository only to open a pull request with the fixes you approve.</p>
 <p><a class="button secondary" href="/auth/github/install">Connect GitHub</a></p>`
       : '<p>GitHub connection is not set up on this server.</p>';
   return page(

@@ -83,7 +83,7 @@ const commitMessage = (p: Proposal) =>
 
 const prBody = (proposals: Proposal[]) =>
   [
-    'Beacon proposed these changes and a reviewer approved each one.',
+    'Tenji proposed these changes and a reviewer approved each one.',
     '',
     ...proposals.map(
       (p) => `- **${p.title}** (\`${p.rule.id}\`, \`${p.target.file}\`): ${p.rationale}`,
@@ -204,7 +204,7 @@ export async function exportBatch(deps: ExportDeps, input: ExportInput): Promise
   const pr = await git.openPullRequest({
     head: branch,
     base,
-    title: `Beacon: ${String(proposals.length)} accessibility fix${proposals.length === 1 ? '' : 'es'}`,
+    title: `Tenji: ${String(proposals.length)} accessibility fix${proposals.length === 1 ? '' : 'es'}`,
     body: prBody(proposals),
   });
   return { status: 'pr_open', branch, pr };

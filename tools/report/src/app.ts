@@ -224,5 +224,5 @@ createAppServer({
       }
     : {}),
 }).listen(port, process.env['HOST'] ?? '127.0.0.1', () => {
-  console.log(`Beacon is on ${baseUrl}`);
+  console.log(`Tenji is on ${baseUrl}`);
 });
