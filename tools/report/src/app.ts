@@ -49,7 +49,10 @@ const github = {
 // scan, but not pick a repository.
 const appId = process.env['GITHUB_APP_ID'];
 const keyPath = process.env['GITHUB_APP_PRIVATE_KEY_PATH'];
-const privateKey = appId && keyPath ? readFileSync(keyPath, 'utf8') : null;
+// A host's secrets are environment variables (Fly), so the key itself may come in place of a path.
+const privateKey = !appId
+  ? null
+  : (process.env['GITHUB_APP_PRIVATE_KEY'] ?? (keyPath ? readFileSync(keyPath, 'utf8') : null));
 const port = Number(process.env['PORT'] ?? 3000);
 // Per organisation over a rolling day (D-071). The defaults suit the first invited users.
 const limits = {

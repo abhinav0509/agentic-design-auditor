@@ -1,0 +1,23 @@
+# D-071: Guards for the hosted app, and its image
+
+- **Date:** 2026-12-12
+- **Decision:** before the hosted app (D-069, D-070) takes its first users, it gets per-organisation daily limits, start-up recovery of interrupted scans, and a container image with Fly.io config.
+  - **Interrupted scans:** scans run in the web process (D-070), so at start-up nothing can be running. `failInterruptedRuns` marks every `queued`, `scanning`, `fixing` or `verifying` run `failed`, across organisations, on the owner connection (as migrations run). Before this, one restart left a site's "Scan now" refused for good.
+  - **One start per click:** the run row is written only after the sitemap is read, so the row-based check (D-070) missed a second click in that gap. `startScan` now returns false while a scan of the site is starting, and the page says a scan is running.
+  - **Daily limits, per organisation, over a rolling 24 hours:**
+    - Scans started: `BEACON_ORG_SCANS_PER_DAY`, default 20.
+    - Model spend: `BEACON_ORG_SPEND_USD_PER_DAY`, default 5. "Scan now" is refused with a notice at either limit.
+    - `usageSince` counts runs by `started_at` and spend from `usage_ledger`.
+  - **Metered model:** in the hosted app every model turn goes through `meteredLlm`, one per organisation. It records the turn's cost in `usage_ledger` (`run_id` may now be empty, for answers) and refuses a new turn with `USAGE_LIMIT` once the day's spend is used up. The fixer reports that as `LLM_ERROR` for its job, so a scan that crosses the limit finishes with the fixes it already has.
+  - **Image:** `Dockerfile` on `node:24-bookworm-slim`, pinned by digest (NFR-17, now tested), with Chromium from Playwright and the pinned Smokescreen release. It runs `tools/report/src/app.ts` on port 8080.
+  - **Fly.io:** `fly.toml` with one always-on machine (`auto_stop_machines = "off"`, since a stopped machine cuts off its scans), a `/healthz` check, 2 GB of memory and a volume at `/data` for blobs. Region `bom`, next to the Supabase project's region.
+  - **Secrets** are Fly secrets. The GitHub App key may come as `GITHUB_APP_PRIVATE_KEY` (the PEM text) in place of a path.
+- **Context:** M2 "usable by others". D-069 and D-070 left these as consequences: no per-organisation limits on scans or model spend, and a stale-run sweep needed before real traffic.
+- **Options for the spend limit:** (A) refuse only at "Scan now"; (B) also meter every model turn (chosen).
+- **Chosen:** B. A has no record of most model spend, since only the agent review wrote to the ledger. It also lets answers, which run the fixer (D-064), spend without a limit.
+- **Consequences:**
+  - The sweep is right only while one machine runs scans. A second machine needs a lease or heartbeat on runs.
+  - The limit is checked before each turn, so turns already in flight can each pass it by one turn. The per-run budgets (NFR-05) still cap one run.
+  - Limits are the same for every organisation. Plans (FR-22) are M5.
+  - The image and Fly config are not built or deployed yet: no Docker here and no Fly account. The first `fly deploy` is their test.
+  - The container runs as root, and the scanner shares the machine with the web server. D-017's separate `scanner` user with an nftables egress lock is still to do; the Smokescreen proxy and the URL guard are in place.
