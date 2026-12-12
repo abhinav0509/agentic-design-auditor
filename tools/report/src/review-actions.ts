@@ -18,8 +18,11 @@ export function reviewActions(o: {
   blobs: BlobStore;
   /** The repository recorded for the run's site, or null when there is none. */
   repoFor: (link: Link) => Promise<GitHubProvider | null>;
-  /** The live model for answers; made on first use, so the server starts without a model key. */
-  model: () => LlmClient;
+  /**
+   * The live model for answers, for the organisation that asks; made on first use, so the server
+   * starts without a model key.
+   */
+  model: (orgId: string) => LlmClient;
 }): Pick<ReviewDeps, 'exportRun' | 'undoFix' | 'editFix' | 'answerQuestion'> {
   const { sql, clock, blobs } = o;
   const ids = { uuid: randomUUID };
@@ -82,7 +85,7 @@ export function reviewActions(o: {
           {
             sql,
             browser,
-            llm: o.model(),
+            llm: o.model(link.orgId),
             checkout: (sha) => checkout(git, sha),
             clock,
             ids,

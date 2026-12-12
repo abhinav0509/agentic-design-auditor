@@ -39,6 +39,19 @@ describe('pinned workflows', () => {
   });
 });
 
+describe('the app image', () => {
+  it('NFR-17: the Dockerfile pins its base image to a digest and installs from the lockfile', () => {
+    const docker = read('Dockerfile');
+    const bases = [...docker.matchAll(/^FROM\s+(\S+)/gm)].map((m) => m[1] ?? '');
+    const installs = docker.match(/pnpm install[^\n]*/g) ?? [];
+
+    expect(bases.length).toBeGreaterThan(0);
+    expect(bases.filter((b) => !/@sha256:[0-9a-f]{64}$/.test(b))).toEqual([]);
+    expect(installs.length).toBeGreaterThan(0);
+    expect(installs.filter((i) => !i.includes('--frozen-lockfile'))).toEqual([]);
+  });
+});
+
 describe('dependency policy', () => {
   it('NFR-17: no dependency may run an install script', () => {
     const pkg = JSON.parse(read('package.json')) as { pnpm?: { onlyBuiltDependencies?: unknown } };

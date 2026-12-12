@@ -162,3 +162,24 @@ it('FR-01: a reviewer link opens for a signed-in member, and is a 404 for anyone
     200,
   );
 });
+
+it('FR-02: the signed-in home page offers the GitHub connection when the app has a slug', async () => {
+  const { signInGitHubUser, startSession } = await import('@beacon/db');
+  const who = await signInGitHubUser(db.sql, {
+    githubId: 902,
+    login: 'gus',
+    email: 'gus@example.test',
+    name: null,
+  });
+  await startSession(db.sql, {
+    userId: who.userId,
+    token: 'session-gus',
+    at: now,
+    expiresAt: new Date(now.getTime() + 86_400_000),
+  });
+
+  const home = await (await get('/', { cookie: 'beacon_session=session-gus' })).text();
+
+  expect(home).toContain('href="/auth/github/install"');
+  expect(home).not.toContain('not set up on this server');
+});

@@ -53,7 +53,8 @@ export async function verifyOwnership(
 
   const file = await pageText(
     deps.context,
-    new URL('/.well-known/beacon-verification.txt', site).href,
+    // Under the site's own path, so a site under a path is proven by its own folder (D-072).
+    new URL('.well-known/beacon-verification.txt', site).href,
   );
   if (file) {
     try {

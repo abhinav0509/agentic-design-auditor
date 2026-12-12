@@ -1,0 +1,15 @@
+# Secrets never go into the image: they are Fly secrets (fly secrets set).
+.env*
+!.env.example
+*.pem
+.git
+.github
+**/node_modules
+.cache
+.data
+.agents
+reports
+coverage
+docs
+*.tsbuildinfo
+.DS_Store

@@ -18,6 +18,7 @@ import {
   recordOwnershipProof,
   registerSite,
   siteConnection,
+  usageSince,
   type Installation,
   type Session,
   type SiteConnection,
@@ -36,14 +37,19 @@ export type AppDeps = {
   /** Looks for the token on the site, in the scan sandbox (packages/scanner verifyOwnership). */
   verifySite: (site: { siteUrl: string; token: string }) => Promise<{ ok: boolean }>;
   newToken?: () => string;
-  /** Starts a scan in the background and returns at once; the run row shows its progress. */
+  /**
+   * Starts a scan in the background and returns at once; the run row shows its progress. False
+   * when a scan of the site is already starting and has not written its run yet.
+   */
   startScan?: (job: {
     orgId: string;
     siteId: string;
     siteUrl: string;
     requestedBy: string;
     connection: SiteConnection | null;
-  }) => void;
+  }) => boolean;
+  /** Per organisation over the last 24 hours (NFR-05, D-071). Without it nothing is limited. */
+  limits?: { scansPerDay: number; spendMicrosPerDay: number };
   /** The repositories a GitHub App installation covers (packages/exporter installationRepos). */
   listRepos?: (installationId: string) => Promise<{ fullName: string; defaultBranch: string }[]>;
 };
@@ -60,6 +66,7 @@ type Request = {
 const SITE = /^\/sites\/([0-9a-f-]{36})(?:\/(verify|connect|scan))?$/;
 const RUN = /^\/runs\/([0-9a-f-]{36})\/open$/;
 const LINK_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const FRESH_MS = 30 * 24 * 60 * 60 * 1000;
 const CSP = PRIVATE['content-security-policy'].replace("form-action 'none'", "form-action 'self'");
 
@@ -67,8 +74,11 @@ const NOTICES: Record<string, string> = {
   proven: 'Proof found. Scans may run on this site for the next 30 days.',
   connected: 'Repository connected. Fixes you approve can now go into a pull request there.',
   prove_first: 'Prove you control this site before scanning it.',
-  scan_started: 'Scan started. Reload this page in a minute or two to see the result.',
+  scan_started: 'Scan started. This page updates by itself until it ends.',
   scan_running: 'A scan of this site is already running.',
+  scan_limit: 'Your organisation has reached today’s limit of {n} scans. You can scan again later.',
+  spend_limit:
+    'Your organisation has reached today’s limit for AI fixes. You can scan again within a day.',
   not_proven:
     'We could not find the token on the site yet. DNS changes can take a while; a page or file change shows as soon as it is live.',
 };
@@ -107,7 +117,13 @@ li.card form{margin:8px 0 0}
 code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
 `;
 
-function page(status: number, title: string, session: Session | null, main: string): WebResponse {
+function page(
+  status: number,
+  title: string,
+  session: Session | null,
+  main: string,
+  head = '',
+): WebResponse {
   const account = session
     ? `<form method="post" action="/auth/sign-out"><span class="small">${esc(session.email)}</span> <button type="submit" class="button secondary">Sign out</button></form>`
     : '';
@@ -123,7 +139,7 @@ function page(status: number, title: string, session: Session | null, main: stri
     },
     body: `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · Beacon</title><style>${CSS}</style></head>
+${head}<title>${esc(title)} · Beacon</title><style>${CSS}</style></head>
 <body><header class="top"><div class="wrap"><a class="brand" href="/">Beacon</a>${account}</div></header>
 <main class="wrap">${main}</main></body></html>
 `,
@@ -154,13 +170,19 @@ function siteUrlFrom(raw: string): string | null {
   if (raw.length > 2000) return null;
   try {
     const url = new URL(raw);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? `${url.origin}/` : null;
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    // A site may live under a path (a GitHub Pages project, D-072): keep its folder, dropping a
+    // file name, query and fragment, so the proof and the scan stay inside it.
+    const folder = url.pathname.replace(/[^/]*\.[^/]*$/, '').replace(/\/?$/, '/');
+    return `${url.origin}${folder}`;
   } catch {
     return null;
   }
 }
 
 type RunRow = { id: string; status: string; started_at: Date };
+const running = (r: RunRow) =>
+  r.status !== 'ready' && r.status !== 'failed' && r.status !== 'canceled';
 type SiteRow = { id: string; base_url: string; ownership_verified_at: Date | null };
 
 function proofState(site: SiteRow, now: Date): string {
@@ -207,7 +229,7 @@ ${list}
 <form method="post" action="/sites" class="card">
 <label for="url">Site address</label>
 <input type="url" id="url" name="url" required maxlength="2000" autocomplete="url" aria-describedby="url-help">
-<p class="small" id="url-help">For example https://www.example.com. You will be asked to prove you control it before any scan.</p>
+<p class="small" id="url-help">For example https://www.example.com. A site under a path, such as https://you.github.io/shop/, is checked only under that path. You will be asked to prove you control it before any scan.</p>
 <button type="submit" class="button primary">Add site</button>
 </form>
 <h2>GitHub</h2>
@@ -227,13 +249,17 @@ function sitePage(
     error?: string;
   },
   runs: RunRow[],
+  scansPerDay = 0,
 ): WebResponse {
+  // The run row is written a moment after the click, so the notice alone also counts as running.
+  const starting = done === 'scan_started' && !runs.some(running);
+  const busy = starting || runs.some(running);
   const scans = `<h2>Scans</h2>
 <form method="post" action="/sites/${site.id}/scan"><button type="submit" class="button primary">Scan now</button></form>
 <p class="small">Up to 10 pages, found from the site's sitemap.</p>
 ${
-  runs.length
-    ? `<ul class="plain">${runs
+  runs.length || starting
+    ? `<ul class="plain">${starting ? '<li class="card"><strong>Scanning</strong> <span class="small">starting</span></li>' : ''}${runs
         .map((r) => {
           const label =
             r.status === 'ready' ? 'Ready' : r.status === 'failed' ? 'Failed' : 'Scanning';
@@ -269,7 +295,7 @@ ${repo.error ? `<p class="notice" role="alert">${esc(repo.error)}</p>` : ''}
   }</p>
 ${picker}`;
   const notice = Object.hasOwn(NOTICES, done)
-    ? `<p class="notice" role="status">${esc(NOTICES[done] ?? '')}</p>`
+    ? `<p class="notice" role="status">${esc((NOTICES[done] ?? '').replace('{n}', String(scansPerDay)))}</p>`
     : '';
   return page(
     repo.error ? 400 : 200,
@@ -289,6 +315,7 @@ ${notice}
 <form method="post" action="/sites/${site.id}/verify"><button type="submit" class="button primary">Check now</button></form>
 ${scans}
 ${repository}`,
+    busy ? `<meta http-equiv="refresh" content="5;url=/sites/${site.id}">` : '',
   );
 }
 
@@ -389,18 +416,24 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
   if (action === 'scan') {
     if (!found.fresh) return to(`/sites/${id}?done=prove_first`);
     // shortcut: one scan per site at a time, judged by the run rows; a queue comes with a second worker
-    const busy = found.runs.some(
-      (r) => r.status !== 'ready' && r.status !== 'failed' && r.status !== 'canceled',
-    );
+    const busy = found.runs.some(running);
     if (busy || !deps.startScan) return to(`/sites/${id}?done=scan_running`);
-    deps.startScan({
+    if (deps.limits) {
+      const used = await asApp(deps.sql, session.orgId, (tx) =>
+        usageSince(tx, new Date(now.getTime() - DAY_MS)),
+      );
+      if (used.scans >= deps.limits.scansPerDay) return to(`/sites/${id}?done=scan_limit`);
+      if (used.costMicros >= deps.limits.spendMicrosPerDay)
+        return to(`/sites/${id}?done=spend_limit`);
+    }
+    const started = deps.startScan({
       orgId: session.orgId,
       siteId: id,
       siteUrl: found.row.base_url,
       requestedBy: session.email,
       connection: found.connection,
     });
-    return to(`/sites/${id}?done=scan_started`);
+    return to(`/sites/${id}?done=${started ? 'scan_started' : 'scan_running'}`);
   }
 
   const reposOf = async (installations: Installation[]) =>
@@ -457,5 +490,6 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
     new URLSearchParams(query).get('done') ?? '',
     { connection: found.connection, choices: await reposOf(found.installations) },
     found.runs,
+    deps.limits?.scansPerDay,
   );
 }

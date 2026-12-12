@@ -70,6 +70,14 @@ describe('discoverPages', () => {
       'https://shop.test/about',
       ...Array.from({ length: 20 }, (_, i) => `https://shop.test/p${String(i)}`),
     ),
+    'https://pages.test/shop/sitemap.xml': urlset(
+      'https://pages.test/shop/about.html',
+      'https://pages.test/',
+      'https://pages.test/other/x.html',
+      'https://pages.test/shopping/y',
+      'https://pages.test/shop/contact.html',
+    ),
+    'https://pages.test/sitemap.xml': urlset('https://pages.test/shop/from-root'),
     'https://wp.test/sitemap.xml': index(
       'https://wp.test/wp-sitemap-posts.xml',
       'https://wp.test/wp-sitemap-pages.xml',
@@ -114,6 +122,14 @@ describe('discoverPages', () => {
       'https://shop.test/',
       'https://shop.test/p0',
       'https://shop.test/p1',
+    ]);
+  });
+
+  it('FR-05: a site under a path reads the sitemap in that path and keeps only its pages', async () => {
+    expect(await discoverPages(context, 'https://pages.test/shop/', 10)).toEqual([
+      'https://pages.test/shop/',
+      'https://pages.test/shop/about.html',
+      'https://pages.test/shop/contact.html',
     ]);
   });
 

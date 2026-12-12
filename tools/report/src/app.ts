@@ -2,7 +2,14 @@
 // ownership check; share links and reviewer pages come from the same server.
 // Needs DATABASE_URL, GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_SLUG; see
 // .env.example. APP_BASE_URL is the public address (default http://localhost:3000).
-import { asApp, migrate, siteConnection, type SiteConnection, type Sql } from '@beacon/db';
+import {
+  asApp,
+  failInterruptedRuns,
+  migrate,
+  siteConnection,
+  type SiteConnection,
+  type Sql,
+} from '@beacon/db';
 import { checkout, GitHubProvider, installationRepos, installationToken } from '@beacon/exporter';
 import {
   chromiumLaunchOptions,
@@ -12,7 +19,7 @@ import {
   verifyOwnership,
 } from '@beacon/scanner';
 import { createAppServer } from '@beacon/web';
-import { FsBlobStore } from '@beacon/worker';
+import { FsBlobStore, meteredLlm } from '@beacon/worker';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { promises as dns } from 'node:dns';
 import { readFileSync } from 'node:fs';
@@ -42,8 +49,20 @@ const github = {
 // scan, but not pick a repository.
 const appId = process.env['GITHUB_APP_ID'];
 const keyPath = process.env['GITHUB_APP_PRIVATE_KEY_PATH'];
-const privateKey = appId && keyPath ? readFileSync(keyPath, 'utf8') : null;
+// A host's secrets are environment variables (Fly), so the key itself may come in place of a path.
+const privateKey = !appId
+  ? null
+  : (process.env['GITHUB_APP_PRIVATE_KEY'] ?? (keyPath ? readFileSync(keyPath, 'utf8') : null));
 const port = Number(process.env['PORT'] ?? 3000);
+// Per organisation over a rolling day (D-071). The defaults suit the first invited users.
+const limits = {
+  scansPerDay: Number(process.env['BEACON_ORG_SCANS_PER_DAY'] ?? 20),
+  spendMicrosPerDay: Math.round(Number(process.env['BEACON_ORG_SPEND_USD_PER_DAY'] ?? 5) * 1e6),
+};
+if (!Object.values(limits).every((n) => Number.isFinite(n) && n >= 0)) {
+  console.error('BEACON_ORG_SCANS_PER_DAY and BEACON_ORG_SPEND_USD_PER_DAY must be numbers');
+  process.exit(2);
+}
 const baseUrl = (process.env['APP_BASE_URL'] ?? `http://localhost:${String(port)}`).replace(
   /\/$/,
   '',
@@ -52,6 +71,9 @@ const sql: Sql = postgres(dbUrl, { onnotice: () => undefined });
 await migrate(sql);
 
 const clock = { now: () => new Date() };
+// Scans run in this process (D-070), so any run left unfinished was cut off by the last restart.
+const interrupted = await failInterruptedRuns(sql, clock.now());
+if (interrupted > 0) console.log(`Marked ${String(interrupted)} interrupted scan(s) as failed.`);
 
 /** Looks for the ownership token in the scan sandbox: guarded browser, egress proxy (D-060). */
 async function verifySite(site: { siteUrl: string; token: string }) {
@@ -69,9 +91,17 @@ async function verifySite(site: { siteUrl: string; token: string }) {
 
 const blobs = new FsBlobStore(process.env['BEACON_BLOB_DIR'] ?? '.data/blobs');
 const hasModel = Boolean(process.env['ANTHROPIC_API_KEY'] ?? process.env['ANTHROPIC_AUTH_TOKEN']);
-// One model client for the process, made on first use so the app starts without a key.
+// One model client for the process, made on first use so the app starts without a key. Each
+// organisation reaches it through its own meter, which records spend and stops at the limit.
 let model: ReturnType<typeof liveModel> | undefined;
-const llm = () => (model ??= liveModel('Model')).llm;
+const llm = (orgId: string) =>
+  meteredLlm({
+    sql,
+    orgId,
+    clock,
+    spendMicrosPerDay: limits.spendMicrosPerDay,
+    inner: (model ??= liveModel('Model')).llm,
+  });
 
 /** The connected repository, reached with a fresh one-hour token for that repository only. */
 async function repoOf(connection: SiteConnection | null): Promise<GitHubProvider | null> {
@@ -92,12 +122,17 @@ async function repoOf(connection: SiteConnection | null): Promise<GitHubProvider
  * repository, or previews from the page alone when there is none (no-repo-first, D-056).
  * shortcut: runs inside the web process and is lost on restart, move it to the job queue with a second machine
  */
+const starting = new Set<string>();
 function startScan(job: {
   orgId: string;
+  siteId: string;
   siteUrl: string;
   requestedBy: string;
   connection: SiteConnection | null;
-}): void {
+}): boolean {
+  // The run row appears only once the sitemap is read; until then this set stops a second click.
+  if (starting.has(job.siteId)) return false;
+  starting.add(job.siteId);
   void (async () => {
     const proxy = await startProxy();
     const browser = await chromium.launch(chromiumLaunchOptions(proxy.url));
@@ -119,7 +154,7 @@ function startScan(job: {
           ...(git && head && job.connection
             ? {
                 fix: {
-                  llm: llm(),
+                  llm: llm(job.orgId),
                   ids,
                   files: await checkout(git, head),
                   commitSha: head,
@@ -128,7 +163,7 @@ function startScan(job: {
                 },
               }
             : hasModel
-              ? { preview: { llm: llm(), ids } }
+              ? { preview: { llm: llm(job.orgId), ids } }
               : {}),
         },
         {
@@ -143,17 +178,20 @@ function startScan(job: {
       await browser.close();
       proxy.stop();
     }
-  })().catch(async (e: unknown) => {
-    console.error(e);
-    // The page shows the run as failed rather than scanning for ever.
-    await asApp(
-      sql,
-      job.orgId,
-      (tx) =>
-        tx`update scan_runs set status = 'failed', finished_at = ${clock.now()}
+  })()
+    .catch(async (e: unknown) => {
+      console.error(e);
+      // The page shows the run as failed rather than scanning for ever.
+      await asApp(
+        sql,
+        job.orgId,
+        (tx) =>
+          tx`update scan_runs set status = 'failed', finished_at = ${clock.now()}
          where status = 'scanning' and site_id in (select id from sites where base_url = ${job.siteUrl})`,
-    ).catch(console.error);
-  });
+      ).catch(console.error);
+    })
+    .finally(() => starting.delete(job.siteId));
+  return true;
 }
 
 const review = reviewActions({
@@ -177,6 +215,7 @@ createAppServer({
   github,
   verifySite,
   startScan,
+  limits,
   review,
   ...(appId && privateKey
     ? {
