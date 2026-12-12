@@ -100,7 +100,8 @@ export function createAppServer(o: AppServerOptions): http.Server {
         { ...request, actor: await sessionFrom(o, request.cookie) },
       );
     // One slug for both: sign-in's install link and the app pages' Connect GitHub button.
-    const app = { ...o, appSlug: o.appSlug ?? o.github.appSlug };
+    const appSlug = o.appSlug ?? o.github.appSlug;
+    const app = appSlug === undefined ? o : { ...o, appSlug };
     return (await handleAppRequest(app, request)) ?? plain(404, 'Not found.');
   }
 
