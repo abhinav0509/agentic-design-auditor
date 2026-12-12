@@ -88,6 +88,7 @@ export type Report = {
   notScanned: { url: string; reason: string }[];
   coverage: { summary: string; checked: string[]; notChecked: string[] };
   previews: {
+    rule: string;
     pageUrl: string;
     title: string;
     rationale: string;
@@ -292,6 +293,7 @@ export function buildReport(input: ReportInput): Report {
     })),
     coverage: COVERAGE,
     previews: (input.previews ?? []).map((p) => ({
+      rule: p.ruleId,
       pageUrl: p.pageUrl,
       title: p.title,
       rationale: p.rationale,

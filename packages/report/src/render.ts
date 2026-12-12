@@ -11,6 +11,8 @@ export type RenderOptions = {
   cropUrl: (ref: string) => string;
   /** The reviewer page (D-055): forms post to `${actionBase}/approve/<id>` and so on. */
   review?: { actionBase: string; notice?: string };
+  /** Who prepared the report for the reader, shown at the top (D-076). */
+  sender?: string;
 };
 
 const esc = (s: string) =>
@@ -29,6 +31,16 @@ const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n =
 const host = (url: string) => {
   try {
     return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
+/** A page as a reader names it: "Home page" for the site's own address, else its path. */
+const pagePath = (url: string, siteUrl: string) => {
+  try {
+    const path = new URL(url).pathname.slice(new URL(siteUrl).pathname.length);
+    return path === '' || path === 'index.html' ? 'Home page' : path;
   } catch {
     return url;
   }
@@ -64,7 +76,7 @@ const FONTS = `@font-face{font-family:"Atkinson Hyperlegible Next";font-weight:2
 // The audio-guide world (D-073): a painted gallery wall frames the report; every finding is a
 // white label at a numbered stop. Wall, label, ink and Tenji yellow are the only values.
 const CSS = `
-:root{color-scheme:light;--wall:#1d3a33;--wall-line:#355a50;--on-wall:#f6f3ea;--on-wall-2:#c9d6cf;--label:#fbfaf5;--ink:#1c1f1d;--ink-2:#4a524e;
+:root{color-scheme:light;--out:cubic-bezier(.23,1,.32,1);--wall:#1d3a33;--wall-line:#355a50;--on-wall:#f6f3ea;--on-wall-2:#c9d6cf;--label:#fbfaf5;--ink:#1c1f1d;--ink-2:#4a524e;
 --line:#ddd8cb;--tint:#f4ecd6;--yellow:#f2b630;--green:#1d5446;--crit:#a3321f}
 *{box-sizing:border-box}
 html{background:var(--wall)}
@@ -76,7 +88,9 @@ a{color:inherit;text-decoration-color:var(--yellow);text-decoration-thickness:2p
 .card :focus-visible{outline-color:var(--ink)}
 .wrap{max-width:880px;margin:0 auto;padding:0 24px}
 header.top{border-bottom:1px solid var(--wall-line)}
+header.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 header.top p{margin:0;padding:18px 0;display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.01em}
+header.top p.sender{font-weight:400;color:var(--on-wall-2)}
 header.top svg{flex:none}
 main.wrap{padding-top:64px;padding-bottom:32px}
 h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:0 0 16px;text-wrap:balance;color:#fff}
@@ -87,12 +101,23 @@ main>section>h3{color:#fff;font-size:1.1rem;margin:28px 0 6px}
 .card .small,.card .note{color:var(--ink-2)}
 .note{max-width:62ch}
 .meta{margin:0}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;margin:24px 0 0;padding:0;border-top:1px solid var(--wall-line)}
-.stats div{padding:14px 0 16px;border-bottom:1px solid var(--wall-line)}
-.stats dt{color:var(--on-wall-2);font-size:.9rem}
-.stats dd{margin:2px 0 0;font-size:2rem;font-weight:800;line-height:1.1}
+html{scroll-behavior:smooth}
+.lede{font-size:1.2rem;line-height:1.55;max-width:58ch;color:var(--on-wall);margin:20px 0 0}
+.route{list-style:none;margin:36px 0 0;padding:0;border-top:1px solid var(--wall-line)}
+.route a{display:grid;grid-template-columns:44px 1fr auto;gap:16px;align-items:center;padding:14px 12px 14px 0;border-bottom:1px solid var(--wall-line);color:var(--on-wall);text-decoration:none;transition:background-color 160ms var(--out),padding 160ms var(--out)}
+.route a:hover{background:#24453d;padding-left:8px}
+.route .stop{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.1rem;background:var(--yellow);color:var(--ink)}
+.route .found .stop{background:transparent;color:var(--yellow);box-shadow:inset 0 0 0 2px var(--yellow)}
+.route .what{font-weight:700;font-size:1.05rem}
+.route .page{display:block;font-weight:400;font-size:.9rem;color:var(--on-wall-2)}
+.route .state{font-size:.85rem;font-weight:700;color:var(--on-wall-2);white-space:nowrap}
+.route .ready .state{color:var(--yellow)}
 .issues{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:20px;counter-reset:stop}
-.card{position:relative;background:var(--label);color:var(--ink);border-radius:4px;padding:28px 32px 28px 96px;box-shadow:0 18px 40px -24px rgba(0,0,0,.55);counter-increment:stop}
+.card{position:relative;background:var(--label);color:var(--ink);border-radius:4px;padding:28px 32px 28px 96px;box-shadow:0 18px 40px -24px rgba(0,0,0,.55);counter-increment:stop;scroll-margin-top:24px}
+.issues>.card[data-stop]::before{content:attr(data-stop) / ""}
+.card:has(h3:target){animation:arrive 1100ms var(--out)}
+@keyframes arrive{from{box-shadow:0 0 0 6px var(--yellow),0 18px 40px -24px rgba(0,0,0,.55)}to{box-shadow:0 0 0 0 rgba(242,182,48,0),0 18px 40px -24px rgba(0,0,0,.55)}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card:has(h3:target){animation:none;outline:3px solid var(--yellow);outline-offset:4px}.route a{transition:none}}
 .issues>.card::before{content:counter(stop) / "";position:absolute;left:28px;top:24px;width:48px;height:48px;border-radius:50%;background:var(--yellow);color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:1.3rem}
 .card>p{max-width:64ch}
 .card img{display:block;max-width:100%;height:auto;margin:14px 0;border:1px solid var(--line);border-radius:2px}
@@ -108,7 +133,7 @@ main>section>h3{color:#fff;font-size:1.1rem;margin:28px 0 6px}
 .announced th{width:7.5rem;font-weight:700;color:var(--ink-2)}
 .announced td code{font:inherit;font-size:1.05rem}
 code{font:.9em/1.5 "Atkinson Hyperlegible Mono",ui-monospace,monospace}
-code.snippet{display:block;white-space:pre-wrap;word-break:break-all;font-size:.85rem;background:#f1eee5;border:1px solid var(--line);border-radius:3px;padding:10px 12px;margin-top:6px}
+code.snippet{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;background:#f1eee5;border:1px solid var(--line);border-radius:3px;padding:10px 12px;margin-top:6px}
 pre.diff{overflow-x:auto;background:#f1eee5;border:1px solid var(--line);border-radius:3px;padding:10px 12px;font-size:.85rem}
 pre.diff code{font-size:inherit}
 .suggestion{margin:14px 0 0;padding:12px 14px;border-radius:3px;background:var(--tint);border:1px solid #e6d7a8}
@@ -139,9 +164,10 @@ summary::marker{color:var(--ink-2)}
 ul.plain{padding-left:20px;color:var(--on-wall-2)}
 ul.plain li{margin:4px 0}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
-@media (max-width:640px){.card{padding:72px 20px 22px}.issues>.card::before{left:20px;top:18px;width:40px;height:40px}main.wrap{padding-top:40px}}
-@media print{html,body{background:#fff;color:#000}h1,h2,main>section>h3{color:#000}.meta,.note,.small,.stats dt,ul.plain,footer{color:#333}
-header.top,.stats,.stats div,footer{border-color:#999}.card{box-shadow:none;border:1px solid #999;break-inside:avoid}details>*:not(summary){display:block}}
+details.tree{margin-top:4px}details.tree summary{font-size:.85rem;font-weight:400;color:var(--ink-2)}
+@media (max-width:640px){.card{padding:20px 18px 22px}.issues>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:40px}.route a{grid-template-columns:36px 1fr;gap:12px}.route .stop{width:34px;height:34px}.route .state{grid-column:2}.lede{font-size:1.1rem}}
+@media print{html,body{background:#fff;color:#000}h1,h2,main>section>h3{color:#000}.meta,.note,.small,ul.plain,footer,.lede,.route a,.route .page,.route .state,header.top p.sender{color:#333}
+header.top,.route,.route a,footer{border-color:#999}.route .stop{border:1px solid #000}.card{box-shadow:none;border:1px solid #999;break-inside:avoid}details>*:not(summary){display:block}}
 `;
 
 /** The first screenshot of a kind of issue, shown open so a reader sees where it is (D-074). */
@@ -155,7 +181,12 @@ function where(
     : '';
 }
 
-function group(g: Report['groups'][number], i: number, cropUrl: (ref: string) => string): string {
+function group(
+  g: Report['groups'][number],
+  i: number,
+  cropUrl: (ref: string) => string,
+  fix: number,
+): string {
   const refs =
     g.kind === 'best-practice'
       ? '<li class="chip">Best practice, not a WCAG requirement</li>'
@@ -169,7 +200,12 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
 </li>`,
     )
     .join('\n');
-  return `<li class="card">
+  // An issue with a fix above points to it, so the reader meets each screenshot once (D-076).
+  const shown =
+    fix >= 0
+      ? `<p class="small">Tenji has a fix ready for this. <a href="#p${String(fix)}">See it at stop ${String(i + 1)}<span class="visually-hidden">: ${esc(g.title)}</span></a>.</p>`
+      : where(g.instances, cropUrl);
+  return `<li class="card" data-stop="${String(i + 1)}">
 <h3 id="g${String(i)}">${esc(g.title)}</h3>
 <ul class="chips" aria-label="Severity and references">
 <li class="chip ${esc(g.impact)}">${esc(IMPACT_LABEL[g.impact] ?? g.impact)}</li>${refs}
@@ -177,7 +213,7 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
 <p class="small">${plural(g.count, 'element')} flagged.${
     g.fixable ? ' With access to the site’s code, Tenji can propose a tested fix.' : ''
   }</p>
-${where(g.instances, cropUrl)}
+${shown}
 <details>
 <summary>Show ${g.count === 1 ? 'the element' : `the ${plural(g.count, 'element')}`}<span class="visually-hidden"> for ${esc(g.title)}</span></summary>
 <ol class="elements">
@@ -187,27 +223,61 @@ ${elements}
 </li>`;
 }
 
+const ROLE_WORDS: Record<string, string> = {
+  img: 'image',
+  textbox: 'edit text',
+  combobox: 'pop-up button',
+  checkbox: 'checkbox',
+  radio: 'radio button',
+  button: 'button',
+  link: 'link',
+  heading: 'heading',
+};
+
+/**
+ * The accessibility tree (`- img "Potter at the wheel"`) as a screen reader says it: “Potter at the
+ * wheel”, image (D-076). Anything it does not recognise is shown as it is.
+ */
+export function spoken(tree: string): string {
+  const said = tree
+    .split('\n')
+    .map((line) => /^\s*- (\w+)(?: "(.*)")?:?\s*$/.exec(line))
+    .filter((m) => m !== null)
+    .map(([, role = '', name]) => {
+      const word = ROLE_WORDS[role] ?? role;
+      return name
+        ? `“${name}”, ${word}`
+        : `${word.charAt(0).toUpperCase()}${word.slice(1)}, with no name`;
+    });
+  return said.length ? said.join('; ') : tree;
+}
+
 const announcedTable = (a: {
   before: string;
   after: string;
 }) => `<table class="announced"><caption>What a screen reader announces</caption>
-<tr><th scope="row">Before</th><td><code>${esc(a.before)}</code></td></tr>
-<tr><th scope="row">After</th><td><code>${esc(a.after)}</code></td></tr>
-</table>`;
+<tr><th scope="row">Before</th><td>${esc(spoken(a.before))}</td></tr>
+<tr><th scope="row">After</th><td>${esc(spoken(a.after))}</td></tr>
+</table>
+<details class="tree"><summary>The accessibility tree, for developers</summary>
+<code class="snippet">${esc(a.before)}</code><code class="snippet">${esc(a.after)}</code></details>`;
 
 /**
  * The fixes Beacon would make, from the URL alone (FR-29, D-056): each made and checked on a copy of
  * the live page. Applying them needs the site's code, which is the next step, not this report.
  */
-function previewsSection(previews: Report['previews'], cropUrl: (ref: string) => string): string {
+function previewsSection(
+  previews: Report['previews'],
+  cropUrl: (ref: string) => string,
+  stopOf: (rule: string) => number,
+): string {
   const items = previews
     .map(
-      (p) => `<li class="card">
-<h3>${esc(p.title)}</h3>
+      (p, i) => `<li class="card" data-stop="${stopOf(p.rule) > 0 ? String(stopOf(p.rule)) : '•'}">
+<h3 id="p${String(i)}">${esc(p.title)}</h3>
 <ul class="chips" aria-label="Check"><li class="chip">${p.verified ? 'Checked on a copy of the live page' : 'Did not pass the check'}</li></ul>
-<p class="small">On ${pageLink(p.pageUrl)}.</p>
-${p.crop ? `<img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy">` : ''}
 <p>${esc(p.rationale)}</p>
+${p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy"><figcaption>On ${pageLink(p.pageUrl)}, outlined in yellow.</figcaption></figure>` : `<p class="small">On ${pageLink(p.pageUrl)}.</p>`}
 ${p.announced ? announcedTable(p.announced) : ''}
 <p class="small">The element now:</p>
 <code class="snippet">${esc(p.before)}</code>
@@ -286,12 +356,7 @@ function fixesSection(
 </form>`;
   const items = fixes
     .map((f, i) => {
-      const announced = f.announced
-        ? `<table class="announced"><caption>What a screen reader announces</caption>
-<tr><th scope="row">Before</th><td><code>${esc(f.announced.before)}</code></td></tr>
-<tr><th scope="row">After</th><td><code>${esc(f.announced.after)}</code></td></tr>
-</table>`
-        : '';
+      const announced = f.announced ? announcedTable(f.announced) : '';
       return `<li class="card">
 <h3 id="fix${String(i)}">${esc(f.title)}</h3>
 <ul class="chips" aria-label="Status and risk"><li class="chip">${esc(f.statusLabel)}</li>${f.riskLabel ? `<li class="chip">${esc(f.riskLabel)}</li>` : ''}</ul>
@@ -387,13 +452,27 @@ ${notReviewed}
 export function renderReport(report: Report, options: RenderOptions): string {
   const site = host(options.siteUrl);
   const t = report.totals;
-  const stats = (['critical', 'serious', 'moderate', 'minor'] as const)
-    .map((k) => `<div><dt>${IMPACT_LABEL[k] ?? k}</dt><dd>${String(t.byImpact[k])}</dd></div>`)
-    .join('');
+  // One stop number per kind of issue, used by the route, its fix and the issue itself (D-076).
+  const fixOf = (rule: string) => report.previews.findIndex((p) => p.rule === rule && p.verified);
+  const stopOf = (rule: string) => report.groups.findIndex((g) => g.rule === rule) + 1;
   const issues =
     report.groups.length === 0
       ? '<p>No issues were flagged on the scanned pages. That does not mean the pages have no barriers: see what this report does not cover.</p>'
-      : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl)).join('\n')}\n</ol>`;
+      : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl, fixOf(g.rule))).join('\n')}\n</ol>`;
+  const ready = report.groups.filter((g) => fixOf(g.rule) >= 0).length;
+  const route = report.groups.length
+    ? `<ol class="route" aria-label="Every kind of issue, in order">${report.groups
+        .map((g, i) => {
+          const fix = fixOf(g.rule);
+          const pages = [...new Set(g.instances.map((e) => e.pageUrl))];
+          const where =
+            pages.length === 1
+              ? pagePath(pages[0] ?? '', options.siteUrl)
+              : `${String(pages.length)} pages`;
+          return `<li class="${fix >= 0 ? 'ready' : 'found'}"><a href="#${fix >= 0 ? `p${String(fix)}` : `g${String(i)}`}"><span class="stop" aria-hidden="true">${String(i + 1)}</span><span class="what">${esc(g.title)}<span class="page">${esc(where)}${g.count > 1 ? `, ${plural(g.count, 'element')}` : ''}</span></span><span class="state">${fix >= 0 ? 'Fix ready' : 'Found'}</span></a></li>`;
+        })
+        .join('')}</ol>`
+    : '';
   const notScanned =
     report.notScanned.length === 0
       ? ''
@@ -410,29 +489,40 @@ export function renderReport(report: Report, options: RenderOptions): string {
 <style>${FONTS}${CSS}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
 </head>
 <body>
-<header class="top"><div class="wrap"><p>${MARK}Tenji</p></div></header>
+<header class="top"><div class="wrap"><p>${MARK}Tenji</p>${options.sender ? `<p class="sender">Prepared by ${esc(options.sender)}</p>` : ''}</div></header>
 <main class="wrap">
 ${
   options.review
     ? '<p class="reviewer-note">Reviewer view, on this computer only. Nothing changes until you press a button.</p>'
     : ''
 }
-<h1>Possible accessibility barriers on ${esc(site)}</h1>
+<h1>${
+    t.issues === 0
+      ? `Automated checks found nothing on ${esc(site)}`
+      : `${plural(t.issues, 'thing')} on ${esc(site)} that can stop people using it`
+  }</h1>
 ${options.review?.notice ? `<p class="notice" role="status">${esc(options.review.notice)}</p>` : ''}
 <p class="meta">Scanned ${day(options.scannedAt)}, ${plural(t.pagesScanned, 'page')}. This link expires on ${day(options.expiresAt)}.</p>
 
-<section aria-labelledby="summary">
-<h2 id="summary">Summary</h2>
-<p>Automated checks flagged ${plural(t.issues, 'element')} in ${plural(report.groups.length, 'kind', 'kinds')} of issue.</p>${
+<section aria-label="Summary" class="opening">
+<p class="lede">Tenji opened ${plural(t.pagesScanned, 'page')} of the site and ran automated checks on each${report.review ? ' and an AI reviewer' : ''}.${
+    ready === 0
+      ? ''
+      : ready === report.groups.length
+        ? report.groups.length === 1
+          ? ' It has already made the fix on a copy of the page and checked that it works.'
+          : ' It has already made a fix for every problem below, on a copy of the page, and checked that each one works.'
+        : ` It has already made a fix for ${String(ready)} of them, on a copy of the page, and checked that each one works.`
+  }</p>${
     report.review
       ? `\n<p>An AI agent also noticed ${plural(report.review.flags.length, 'likely issue')} for a human to confirm.</p>`
       : ''
   }
-<dl class="stats">${stats}</dl>
+${route}
 <p class="note">${esc(report.coverage.summary)}</p>
 </section>
 
-${report.previews.length ? previewsSection(report.previews, options.cropUrl) : ''}
+${report.previews.length ? previewsSection(report.previews, options.cropUrl, stopOf) : ''}
 
 ${report.questions.length ? questionsSection(report.questions, options.review) : ''}
 
