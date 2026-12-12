@@ -3,7 +3,14 @@
 //   GET /r/<token>/crops/sha256/<hex>.png   a crop, only when it belongs to that run
 // Expired, revoked, unknown and malformed all answer the same 404, so a token cannot be probed.
 import type { BlobStore, Clock } from '@beacon/core';
-import { asApp, loadReportInput, resolveReportLink, runHasCrop, type Sql } from '@beacon/db';
+import {
+  asApp,
+  loadReportInput,
+  reportSender,
+  resolveReportLink,
+  runHasCrop,
+  type Sql,
+} from '@beacon/db';
 import { buildReport, renderReport } from '@beacon/report';
 
 export type WebResponse = {
@@ -74,12 +81,13 @@ export async function reportPage(
   now: Date,
   review?: { actionBase: string; notice?: string },
 ): Promise<WebResponse> {
-  const [input, expiresAt] = await asApp(sql, link.orgId, async (tx) => {
+  const [input, expiresAt, sender] = await asApp(sql, link.orgId, async (tx) => {
     const rows = await loadReportInput(tx, link.runId);
+    const name = await reportSender(tx, link.runId);
     const [l] = await tx<{ expires_at: Date }[]>`
       select expires_at from report_links where run_id = ${link.runId}
         and token_hash = sha256(${token}::bytea)`;
-    return [rows, l?.expires_at ?? now] as const;
+    return [rows, l?.expires_at ?? now, name] as const;
   });
   const html = renderReport(buildReport(input), {
     siteUrl: input.siteUrl,
@@ -87,6 +95,7 @@ export async function reportPage(
     expiresAt: expiresAt.toISOString(),
     cropUrl: (ref) => `/r/${token}/crops/${ref.slice('blob://'.length)}`,
     ...(review ? { review } : {}),
+    ...(sender ? { sender } : {}),
   });
   const csp = review
     ? PRIVATE['content-security-policy'].replace("form-action 'none'", "form-action 'self'")
