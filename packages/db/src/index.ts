@@ -11,6 +11,7 @@ export * from './report-links.ts';
 export * from './reviews.ts';
 export * from './jobs.ts';
 export * from './scans.ts';
+export * from './usage.ts';
 export * from './session.ts';
 export * from './sign-in.ts';
 export * from './installations.ts';
