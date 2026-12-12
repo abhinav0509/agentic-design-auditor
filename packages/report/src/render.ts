@@ -1,5 +1,6 @@
 // The URL-only report as one static, accessible HTML page (FR-17, FR-29, D-044). No script runs on
 // it. Page content (snippets, URLs, axe help text) is untrusted and only ever appears as text.
+import { readFileSync } from 'node:fs';
 import type { Report } from './build.ts';
 
 export type RenderOptions = {
@@ -37,6 +38,15 @@ const host = (url: string) => {
 const pageLink = (url: string) =>
   /^https?:\/\//i.test(url) ? `<a href="${esc(url)}">${esc(url)}</a>` : esc(url);
 
+// The Tenji mark: a yellow tile of raised dots, like the tactile paving the name comes from.
+const MARK = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#f2b630"/>${[
+  7, 14, 21,
+]
+  .flatMap((y) =>
+    [7, 14, 21].map((x) => `<circle cx="${String(x)}" cy="${String(y)}" r="2.6" fill="#b47d00"/>`),
+  )
+  .join('')}</svg>`;
+
 const IMPACT_LABEL: Record<string, string> = {
   critical: 'Critical',
   serious: 'Serious',
@@ -44,64 +54,93 @@ const IMPACT_LABEL: Record<string, string> = {
   minor: 'Minor',
 };
 
+// The report's own type (D-073): Atkinson Hyperlegible, made by the Braille Institute for readers
+// with low vision. Inlined, so a saved, emailed or printed copy reads the same with no fetch.
+const font = (file: string) =>
+  readFileSync(new URL(`../fonts/${file}`, import.meta.url)).toString('base64');
+const FONTS = `@font-face{font-family:"Atkinson Hyperlegible Next";font-weight:200 800;font-display:swap;src:url("data:font/woff2;base64,${font('atkinson-hyperlegible-next-latin.woff2')}")}
+@font-face{font-family:"Atkinson Hyperlegible Mono";font-weight:400;font-display:swap;src:url("data:font/woff2;base64,${font('atkinson-hyperlegible-mono-400-latin.woff2')}")}`;
+
+// The audio-guide world (D-073): a painted gallery wall frames the report; every finding is a
+// white label at a numbered stop. Wall, label, ink and Tenji yellow are the only values.
 const CSS = `
-:root{color-scheme:light dark;--bg:#f5f6f8;--surface:#fff;--ink:#16181d;--ink-2:#454a54;--line:#dfe2e7;--accent:#3b2fd0;--on-accent:#fff;
---crit-bg:#fde8e8;--crit:#8a1c1c;--seri-bg:#fff0de;--seri:#7a3d00;--mode-bg:#fff7d1;--mode:#614a00;--mino-bg:#eceef2;--mino:#3a404a}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--surface:#171a20;--ink:#eceef2;--ink-2:#b8bdc7;--line:#2c313a;--accent:#a99fff;--on-accent:#120c33;
---crit-bg:#3b1515;--crit:#ffb4b4;--seri-bg:#3a250f;--seri:#ffc98f;--mode-bg:#353010;--mode:#f3dc7a;--mino-bg:#262a31;--mino:#c9ced7}}
+:root{color-scheme:light;--wall:#1d3a33;--wall-line:#355a50;--on-wall:#f6f3ea;--on-wall-2:#c9d6cf;--label:#fbfaf5;--ink:#1c1f1d;--ink-2:#4a524e;
+--line:#ddd8cb;--tint:#f4ecd6;--yellow:#f2b630;--green:#1d5446;--crit:#a3321f}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
-a{color:var(--accent);text-underline-offset:2px}
-a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-.wrap{max-width:860px;margin:0 auto;padding:0 20px}
-header.top{border-bottom:1px solid var(--line);background:var(--surface)}
-header.top p{margin:0;padding:14px 0;font-weight:700;letter-spacing:-.01em}
-main{padding:40px 0 24px}
-h1{font-size:clamp(1.6rem,4vw,2.2rem);line-height:1.2;letter-spacing:-.02em;margin:0 0 8px}
-h2{font-size:1.25rem;margin:48px 0 12px;letter-spacing:-.01em}
-h3{font-size:1.05rem;margin:0}
-.meta,.note,.small{color:var(--ink-2)}
+html{background:var(--wall)}
+body{margin:0;background:var(--wall);color:var(--on-wall);font:17px/1.6 "Atkinson Hyperlegible Next",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+::selection{background:var(--yellow);color:var(--ink)}
+a{color:inherit;text-decoration-color:var(--yellow);text-decoration-thickness:2px;text-underline-offset:3px}
+.card a{color:var(--green)}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px;border-radius:2px}
+.card :focus-visible{outline-color:var(--ink)}
+.wrap{max-width:880px;margin:0 auto;padding:0 24px}
+header.top{border-bottom:1px solid var(--wall-line)}
+header.top p{margin:0;padding:18px 0;display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.01em}
+header.top svg{flex:none}
+main.wrap{padding-top:64px;padding-bottom:32px}
+h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:0 0 16px;text-wrap:balance;color:#fff}
+h2{font-size:1.6rem;line-height:1.2;font-weight:800;margin:72px 0 10px;letter-spacing:-.01em;color:#fff}
+h3{font-size:1.25rem;line-height:1.3;font-weight:700;margin:0;text-wrap:balance}
+main>section>h3{color:#fff;font-size:1.1rem;margin:28px 0 6px}
+.meta,.note,.small{color:var(--on-wall-2)}
+.card .small,.card .note{color:var(--ink-2)}
+.note{max-width:62ch}
 .meta{margin:0}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0 0;padding:0}
-.stats div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.stats dt{color:var(--ink-2);font-size:.875rem}
-.stats dd{margin:2px 0 0;font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
-.card img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:8px}
-.suggestion{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
-.suggestion-label{font-weight:600}
-q{font-style:italic}
-.announced{border-collapse:collapse;margin:12px 0;font-size:.875rem}
-.announced caption{text-align:left;font-weight:600;padding-bottom:4px}
-.announced th,.announced td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
-pre.diff{overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
-.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;margin:24px 0 0;padding:0;border-top:1px solid var(--wall-line)}
+.stats div{padding:14px 0 16px;border-bottom:1px solid var(--wall-line)}
+.stats dt{color:var(--on-wall-2);font-size:.9rem}
+.stats dd{margin:2px 0 0;font-size:2rem;font-weight:800;line-height:1.1}
+.issues{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:20px;counter-reset:stop}
+.card{position:relative;background:var(--label);color:var(--ink);border-radius:4px;padding:28px 32px 28px 96px;box-shadow:0 18px 40px -24px rgba(0,0,0,.55);counter-increment:stop}
+.issues>.card::before{content:counter(stop) / "";position:absolute;left:28px;top:24px;width:48px;height:48px;border-radius:50%;background:var(--yellow);color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:1.3rem}
+.card>p{max-width:64ch}
+.card img{display:block;max-width:100%;height:auto;margin:14px 0;border:1px solid var(--line);border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:.85rem;font-weight:700;padding:3px 11px;border-radius:99px;border:1.5px solid var(--ink-2);color:var(--ink)}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid currentColor;flex:none}
+.chip.critical,.chip.serious{border-color:var(--crit);color:var(--crit)}
+.chip.critical::before,.chip.serious::before{background:currentColor}
+.chip.moderate::before{border-radius:1px}
+.announced{border-collapse:collapse;margin:18px 0;width:100%;background:var(--tint);border:1px solid #e6d7a8;border-radius:4px}
+.announced caption{text-align:left;font-size:.8rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);padding:0 0 6px}
+.announced th,.announced td{padding:10px 14px;text-align:left;vertical-align:top;border-top:1px solid #e6d7a8}
+.announced th{width:7.5rem;font-weight:700;color:var(--ink-2)}
+.announced td code{font:inherit;font-size:1.05rem}
+code{font:.9em/1.5 "Atkinson Hyperlegible Mono",ui-monospace,monospace}
+code.snippet{display:block;white-space:pre-wrap;word-break:break-all;font-size:.85rem;background:#f1eee5;border:1px solid var(--line);border-radius:3px;padding:10px 12px;margin-top:6px}
+pre.diff{overflow-x:auto;background:#f1eee5;border:1px solid var(--line);border-radius:3px;padding:10px 12px;font-size:.85rem}
+pre.diff code{font-size:inherit}
+.suggestion{margin:14px 0 0;padding:12px 14px;border-radius:3px;background:var(--tint);border:1px solid #e6d7a8}
+.suggestion-label{font-weight:700}
+q{font-style:normal}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:700;color:var(--green)}
+summary::marker{color:var(--ink-2)}
+.elements{margin:12px 0 0;padding-left:20px;display:grid;gap:18px}
+.elements img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .actions form,.export{margin:0}
-.export{margin:12px 0 16px}
-.edit{margin-top:12px}
-.edit fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px}
-.edit legend{font-weight:600;padding:0 4px}
-.edit input:not([type=radio]){display:block;font:inherit;width:100%;max-width:32rem;padding:6px 10px;margin:4px 0 10px;box-sizing:border-box}
-.edit input[type=radio]{margin:6px 8px 6px 0}
-.button{font:inherit;font-weight:600;border-radius:10px;padding:8px 16px;cursor:pointer;border:2px solid var(--accent)}
-.button.primary{background:var(--accent);color:var(--on-accent)}
-.button.secondary{background:transparent;color:var(--accent)}
-.button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.notice{padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--accent);font-weight:600}
-.reviewer-note{margin:0 0 12px;font-size:.875rem;color:var(--ink-2)}
-.issues{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
-.chip{display:inline-block;font-size:.8125rem;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--mino-bg);color:var(--mino)}
-.chip.critical{background:var(--crit-bg);color:var(--crit)}.chip.serious{background:var(--seri-bg);color:var(--seri)}
-.chip.moderate{background:var(--mode-bg);color:var(--mode)}
-details{margin-top:12px}
-summary{cursor:pointer;font-weight:600;color:var(--accent)}
-.elements{margin:12px 0 0;padding-left:20px;display:grid;gap:16px}
-.elements img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:8px}
-code.snippet{display:block;white-space:pre-wrap;word-break:break-all;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;
-background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:6px}
-ul.plain{padding-left:20px}
-footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--ink-2);font-size:.875rem}
+.export{margin:16px 0 8px}
+.button{font:inherit;font-weight:700;border-radius:99px;padding:9px 20px;cursor:pointer;border:2px solid var(--green)}
+.button.primary{background:var(--green);color:#fff}
+.button.secondary{background:transparent;color:var(--green)}
+.export .button.secondary{color:var(--on-wall);border-color:var(--on-wall-2)}
+.export .button.primary{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+.export .small{color:var(--on-wall-2)}
+.edit{margin-top:16px}
+.edit fieldset{border:1px solid var(--line);border-radius:4px;padding:12px 16px;margin:0 0 12px}
+.edit legend{font-weight:700;padding:0 4px}
+.edit input:not([type=radio]){display:block;font:inherit;color:var(--ink);background:#fff;width:100%;max-width:32rem;padding:8px 12px;margin:4px 0 12px;border:1.5px solid var(--ink-2);border-radius:3px}
+.edit input[type=radio]{margin:6px 8px 6px 0;accent-color:var(--green)}
+.notice{padding:12px 16px;border-radius:4px;background:var(--label);color:var(--ink);border:2px solid var(--yellow);font-weight:700}
+.reviewer-note{margin:0 0 16px;font-size:.9rem;color:var(--on-wall-2)}
+ul.plain{padding-left:20px;color:var(--on-wall-2)}
+ul.plain li{margin:4px 0}
+footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
+@media (max-width:640px){.card{padding:72px 20px 22px}.issues>.card::before{left:20px;top:18px;width:40px;height:40px}main.wrap{padding-top:40px}}
+@media print{html,body{background:#fff;color:#000}h1,h2,main>section>h3{color:#000}.meta,.note,.small,.stats dt,ul.plain,footer{color:#333}
+header.top,.stats,.stats div,footer{border-color:#999}.card{box-shadow:none;border:1px solid #999;break-inside:avoid}details>*:not(summary){display:block}}
 `;
 
 function group(g: Report['groups'][number], i: number, cropUrl: (ref: string) => string): string {
@@ -155,12 +194,12 @@ function previewsSection(previews: Report['previews'], cropUrl: (ref: string) =>
 <ul class="chips" aria-label="Check"><li class="chip">${p.verified ? 'Checked on a copy of the live page' : 'Did not pass the check'}</li></ul>
 <p class="small">On ${pageLink(p.pageUrl)}.</p>
 ${p.crop ? `<img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the element this fix changes" loading="lazy">` : ''}
+<p>${esc(p.rationale)}</p>
 ${p.announced ? announcedTable(p.announced) : ''}
 <p class="small">The element now:</p>
 <code class="snippet">${esc(p.before)}</code>
 <p class="small">With the fix:</p>
 <code class="snippet">${esc(p.after)}</code>
-<p>${esc(p.rationale)}</p>
 </li>`,
     )
     .join('\n');
@@ -355,10 +394,10 @@ export function renderReport(report: Report, options: RenderOptions): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Accessibility report for ${esc(site)}</title>
-<style>${CSS}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
+<style>${FONTS}${CSS}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
 </head>
 <body>
-<header class="top"><div class="wrap"><p>Beacon</p></div></header>
+<header class="top"><div class="wrap"><p>${MARK}Tenji</p></div></header>
 <main class="wrap">
 ${
   options.review

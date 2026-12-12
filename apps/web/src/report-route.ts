@@ -20,7 +20,7 @@ const CROP = new RegExp(`^/r/(${TOKEN})/crops/(sha256/[0-9a-f]{64}\\.png)$`);
 // it must never leak through a Referer, a search index or a shared cache.
 export const PRIVATE = {
   'content-security-policy':
-    "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'referrer-policy': 'no-referrer',
   'x-robots-tag': 'noindex, nofollow',
   'cache-control': 'private, no-store',
