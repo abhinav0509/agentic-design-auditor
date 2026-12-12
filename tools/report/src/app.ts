@@ -2,7 +2,14 @@
 // ownership check; share links and reviewer pages come from the same server.
 // Needs DATABASE_URL, GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_SLUG; see
 // .env.example. APP_BASE_URL is the public address (default http://localhost:3000).
-import { asApp, migrate, siteConnection, type SiteConnection, type Sql } from '@beacon/db';
+import {
+  asApp,
+  failInterruptedRuns,
+  migrate,
+  siteConnection,
+  type SiteConnection,
+  type Sql,
+} from '@beacon/db';
 import { checkout, GitHubProvider, installationRepos, installationToken } from '@beacon/exporter';
 import {
   chromiumLaunchOptions,
@@ -52,6 +59,9 @@ const sql: Sql = postgres(dbUrl, { onnotice: () => undefined });
 await migrate(sql);
 
 const clock = { now: () => new Date() };
+// Scans run in this process (D-070), so any run left unfinished was cut off by the last restart.
+const interrupted = await failInterruptedRuns(sql, clock.now());
+if (interrupted > 0) console.log(`Marked ${String(interrupted)} interrupted scan(s) as failed.`);
 
 /** Looks for the ownership token in the scan sandbox: guarded browser, egress proxy (D-060). */
 async function verifySite(site: { siteUrl: string; token: string }) {
