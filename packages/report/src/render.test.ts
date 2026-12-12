@@ -80,6 +80,14 @@ describe('renderReport', () => {
     expect(html).toMatch(/expires/i);
   });
 
+  it('FR-29: each kind of issue shows where it is on the page without opening anything (D-074)', () => {
+    const html = render();
+    const shot = html.indexOf(`src="/r/tok/crops/${CROP.slice(-68)}"`);
+    expect(shot).toBeGreaterThan(-1);
+    expect(shot).toBeLessThan(html.indexOf('<details>'));
+    expect(html).toContain('outlined in yellow');
+  });
+
   it('NFR-02: page content is shown as text, never as markup', () => {
     const hostile = sample({
       issues: [
