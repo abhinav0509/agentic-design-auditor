@@ -44,6 +44,6 @@ it('NFR-05: usage counts this organisation’s scans and spend inside the window
 
   expect(await asApp(db.sql, ORG, (tx) => usageSince(tx, SINCE))).toEqual({
     scans: 2,
-    costMicros: 80_000,
+    costMicros: 80_001, // seedOrg's own ledger row costs 1
   });
 });
