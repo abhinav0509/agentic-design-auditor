@@ -74,7 +74,7 @@ const NOTICES: Record<string, string> = {
   proven: 'Proof found. Scans may run on this site for the next 30 days.',
   connected: 'Repository connected. Fixes you approve can now go into a pull request there.',
   prove_first: 'Prove you control this site before scanning it.',
-  scan_started: 'Scan started. Reload this page in a minute or two to see the result.',
+  scan_started: 'Scan started. This page updates by itself until it ends.',
   scan_running: 'A scan of this site is already running.',
   scan_limit: 'Your organisation has reached today’s limit of {n} scans. You can scan again later.',
   spend_limit:
@@ -117,7 +117,13 @@ li.card form{margin:8px 0 0}
 code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
 `;
 
-function page(status: number, title: string, session: Session | null, main: string): WebResponse {
+function page(
+  status: number,
+  title: string,
+  session: Session | null,
+  main: string,
+  head = '',
+): WebResponse {
   const account = session
     ? `<form method="post" action="/auth/sign-out"><span class="small">${esc(session.email)}</span> <button type="submit" class="button secondary">Sign out</button></form>`
     : '';
@@ -133,7 +139,7 @@ function page(status: number, title: string, session: Session | null, main: stri
     },
     body: `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · Beacon</title><style>${CSS}</style></head>
+${head}<title>${esc(title)} · Beacon</title><style>${CSS}</style></head>
 <body><header class="top"><div class="wrap"><a class="brand" href="/">Beacon</a>${account}</div></header>
 <main class="wrap">${main}</main></body></html>
 `,
@@ -175,6 +181,8 @@ function siteUrlFrom(raw: string): string | null {
 }
 
 type RunRow = { id: string; status: string; started_at: Date };
+const running = (r: RunRow) =>
+  r.status !== 'ready' && r.status !== 'failed' && r.status !== 'canceled';
 type SiteRow = { id: string; base_url: string; ownership_verified_at: Date | null };
 
 function proofState(site: SiteRow, now: Date): string {
@@ -243,12 +251,15 @@ function sitePage(
   runs: RunRow[],
   scansPerDay = 0,
 ): WebResponse {
+  // The run row is written a moment after the click, so the notice alone also counts as running.
+  const starting = done === 'scan_started' && !runs.some(running);
+  const busy = starting || runs.some(running);
   const scans = `<h2>Scans</h2>
 <form method="post" action="/sites/${site.id}/scan"><button type="submit" class="button primary">Scan now</button></form>
 <p class="small">Up to 10 pages, found from the site's sitemap.</p>
 ${
-  runs.length
-    ? `<ul class="plain">${runs
+  runs.length || starting
+    ? `<ul class="plain">${starting ? '<li class="card"><strong>Scanning</strong> <span class="small">starting</span></li>' : ''}${runs
         .map((r) => {
           const label =
             r.status === 'ready' ? 'Ready' : r.status === 'failed' ? 'Failed' : 'Scanning';
@@ -304,6 +315,7 @@ ${notice}
 <form method="post" action="/sites/${site.id}/verify"><button type="submit" class="button primary">Check now</button></form>
 ${scans}
 ${repository}`,
+    busy ? `<meta http-equiv="refresh" content="5;url=/sites/${site.id}">` : '',
   );
 }
 
@@ -404,9 +416,7 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
   if (action === 'scan') {
     if (!found.fresh) return to(`/sites/${id}?done=prove_first`);
     // shortcut: one scan per site at a time, judged by the run rows; a queue comes with a second worker
-    const busy = found.runs.some(
-      (r) => r.status !== 'ready' && r.status !== 'failed' && r.status !== 'canceled',
-    );
+    const busy = found.runs.some(running);
     if (busy || !deps.startScan) return to(`/sites/${id}?done=scan_running`);
     if (deps.limits) {
       const used = await asApp(deps.sql, session.orgId, (tx) =>
