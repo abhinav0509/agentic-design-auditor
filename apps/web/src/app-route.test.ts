@@ -19,6 +19,8 @@ let proofs: Record<string, boolean> = {};
 const checked: { siteUrl: string; token: string }[] = [];
 const listed: string[] = [];
 const started: unknown[] = [];
+let accepting = true;
+let limits: AppDeps['limits'];
 const orgs: Record<string, string> = {};
 
 function deps(): AppDeps {
@@ -29,8 +31,10 @@ function deps(): AppDeps {
     appSlug: 'beacon-fixes',
     newToken: () => 'bv_0123456789abcdef01234567',
     startScan: (job) => {
-      started.push(job);
+      if (accepting) started.push(job);
+      return accepting;
     },
+    ...(limits ? { limits } : {}),
     listRepos: (installationId) => {
       listed.push(installationId);
       return Promise.resolve([
@@ -277,4 +281,55 @@ it('FR-10: a finished scan opens as a reviewer page, for its own organisation on
   // The link is for this visit: it stops working the next day.
   const tomorrow = new Date(NOW.getTime() + 25 * 60 * 60 * 1000);
   expect(await resolveReviewLink(db.sql, token, tomorrow)).toBeNull();
+});
+
+async function provenSite(url: string, who: string): Promise<string> {
+  const added = await call('POST', '/sites', who, `url=${url}`);
+  const path = added?.headers['location'] ?? '';
+  proofs = { [`${url}/`]: true };
+  await call('POST', `${path}/verify`, who);
+  return path;
+}
+
+it('FR-05: a second click before the first scan has written its run is told a scan is running', async () => {
+  const path = await provenSite('https://double.test', 'session-bo');
+  accepting = false;
+  try {
+    const res = await call('POST', `${path}/scan`, 'session-bo');
+    expect(res?.headers['location']).toBe(`${path}?done=scan_running`);
+  } finally {
+    accepting = true;
+  }
+});
+
+it('NFR-05: an organisation over its daily scans or model spend cannot start another scan', async () => {
+  const path = await provenSite('https://limits.test', 'session-bo');
+  const id = path.split('/').at(-1) ?? '';
+  const bo = orgs['bo'] ?? '';
+  const before = started.length;
+  limits = { scansPerDay: 2, spendMicrosPerDay: 1_000_000 };
+  try {
+    await addRun(id, bo, 'ready');
+    await addRun(id, bo, 'failed');
+    const scans = await call('POST', `${path}/scan`, 'session-bo');
+    expect(scans?.headers['location']).toBe(`${path}?done=scan_limit`);
+    expect(text(await call('GET', `${path}?done=scan_limit`, 'session-bo'))).toContain(
+      'reached today’s limit of 2 scans',
+    );
+
+    limits = { scansPerDay: 10, spendMicrosPerDay: 1_000_000 };
+    await db.sql`
+      insert into usage_ledger (org_id, kind, units, cost_micros) values (${bo}, 'model', 1, 1000000)`;
+    const spend = await call('POST', `${path}/scan`, 'session-bo');
+    expect(spend?.headers['location']).toBe(`${path}?done=spend_limit`);
+    expect(started).toHaveLength(before);
+
+    // Ada's organisation is not held back by Bo's usage.
+    const ada = await provenSite('https://ada-limits.test', 'session-ada');
+    expect((await call('POST', `${ada}/scan`, 'session-ada'))?.headers['location']).toBe(
+      `${ada}?done=scan_started`,
+    );
+  } finally {
+    limits = undefined;
+  }
 });
