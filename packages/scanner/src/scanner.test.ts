@@ -175,13 +175,23 @@ describe('scanPageContent', { timeout: 60_000 }, () => {
     expect(result.reported.filter((r) => r.engine_rule === 'image-alt')).toEqual([]);
   });
 
-  it('FR-29: with crops on, returns a PNG of each flagged element once, skipping any larger than the viewport', async () => {
+  it('FR-29: with crops on, returns a PNG of each flagged element once, showing where it is on the page (D-074)', async () => {
     const result = await scanPageContent(context, url('crops'), { crops: true });
 
-    expect(result.crops.map((c) => c.target).sort()).toEqual(['button', 'img']);
+    // Every flagged target gets one: a page-wide issue (html) and an element bigger than the
+    // screen (div) are shown too, as part of the page.
+    expect(result.crops.map((c) => c.target).sort()).toEqual(['button', 'div', 'html', 'img']);
     for (const c of result.crops) expect([...c.png.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
-    const flagged = [...result.findings, ...result.reported].map((f) => f.target);
-    expect(flagged).toEqual(expect.arrayContaining(['div', 'html'])); // flagged, too big to crop
+    const size = (target: string) => {
+      const png = result.crops.find((c) => c.target === target)?.png ?? new Uint8Array(24);
+      const view = new DataView(png.buffer, png.byteOffset);
+      return { width: view.getUint32(16), height: view.getUint32(20) };
+    };
+    // The 40 by 30 image is shown with its surroundings, not cropped to its own edges.
+    expect(size('img').width).toBeGreaterThan(40 + 100);
+    expect(size('img').height).toBeGreaterThan(30 + 100);
+    // The page-wide issue is the page as a visitor first sees it.
+    expect(size('html')).toEqual({ width: 1280, height: 720 });
   });
 
   it('FR-29: takes no crops unless asked', async () => {
