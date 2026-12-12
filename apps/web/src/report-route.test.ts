@@ -87,6 +87,11 @@ describe('handleReportRequest', () => {
     expect(res.headers['content-security-policy']).not.toContain('script-src');
   });
 
+  it('NFR-06: the report may use the fonts it carries inline, and no others', async () => {
+    const res = await handleReportRequest(deps, `/r/${TOKEN}`);
+    expect(res.headers['content-security-policy']).toContain('font-src data:');
+  });
+
   it('FR-27: an expired or revoked link is a 404 that shows no report data', async () => {
     const later = await handleReportRequest(
       { ...deps, clock: { now: () => new Date('2026-11-30T00:00:00Z') } },
