@@ -377,3 +377,19 @@ it('FR-05: the site page shows a starting or running scan and refreshes itself u
   await db.sql`update scan_runs set status = 'ready' where site_id = ${id}`;
   expect(text(await call('GET', path, 'session-bo'))).not.toContain('http-equiv="refresh"');
 });
+
+it('FR-05: a running scan shows which stage it is in and how many pages it has checked so far', async () => {
+  const path = await provenSite('https://stages.test', 'session-bo');
+  const id = path.split('/').at(-1) ?? '';
+  const bo = orgs['bo'] ?? '';
+  const run = await addRun(id, bo, 'fixing');
+  for (const url of ['https://stages.test/', 'https://stages.test/about'])
+    await db.sql`insert into pages (org_id, run_id, url) values (${bo}, ${run}, ${url})`;
+
+  const html = text(await call('GET', path, 'session-bo'));
+  const stages = /<ol class="stages"[^]*?<\/ol>/.exec(html)?.[0] ?? '';
+  expect(stages).toContain('Checking pages');
+  expect(stages).toContain('2 pages checked');
+  expect(stages).toMatch(/<li class="now"[^>]*aria-current="step"[^>]*>[^]*?Making fixes/);
+  expect(stages).toContain('Checking the fixes');
+});
