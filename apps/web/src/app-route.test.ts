@@ -352,3 +352,20 @@ it('NFR-05: an organisation over its daily scans or model spend cannot start ano
     limits = undefined;
   }
 });
+
+it('FR-05: the site page shows a starting or running scan and refreshes itself until it ends', async () => {
+  const path = await provenSite('https://progress.test', 'session-bo');
+  const id = path.split('/').at(-1) ?? '';
+  const refresh = `<meta http-equiv="refresh" content="5;url=${path}">`;
+
+  // Just after the click the run may not be written yet: the page still says a scan is under way.
+  const starting = text(await call('GET', `${path}?done=scan_started`, 'session-bo'));
+  expect(starting).toContain('Scanning');
+  expect(starting).toContain(refresh);
+
+  await addRun(id, orgs['bo'] ?? '', 'scanning');
+  expect(text(await call('GET', path, 'session-bo'))).toContain(refresh);
+
+  await db.sql`update scan_runs set status = 'ready' where site_id = ${id}`;
+  expect(text(await call('GET', path, 'session-bo'))).not.toContain('http-equiv="refresh"');
+});
