@@ -36,7 +36,7 @@ It works from start to finish on a small shop I set up for testing. On real site
 
 - It can fix three kinds of problem: missing image descriptions, missing form labels and a missing page language. It reports the rest, such as weak contrast, without fixing them.
 - It can only send fixes to sites made of plain HTML files.
-- When it asks a question, you can't answer it on the review page yet.
+- When it asks a question, you can answer it on the review page, and it tries again with your answer.
 
 In its [latest test of fixes](docs/evals/2026-11-01-claude-opus-5-5-hard-cases.md), all 30 fixes that were scored removed the problem without adding a new one. In the three cases where it should have asked, it asked. These are small pages made for testing, so the results say little about real sites yet.
 

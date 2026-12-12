@@ -13,6 +13,7 @@ export const ERROR_CODES = [
   'TOO_MANY_PAGES',
   'UNMAPPED_LOCAL_MISMATCH',
   'URL_NOT_ALLOWED',
+  'USAGE_LIMIT',
   'VERSION_CONFLICT',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];

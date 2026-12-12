@@ -8,3 +8,4 @@ export * from './preview-fixes.ts';
 export * from './undo-fix.ts';
 export * from './edit-approve.ts';
 export * from './answer-question.ts';
+export * from './metered-llm.ts';

@@ -1,7 +1,7 @@
 // Storing a run's scanned pages (v1.0 §9.1 steps 1-4 and 6, FR-05, NFR-03, D-038). Callers pass a
 // transaction that already runs as the app role with app.org_id set.
 import { fingerprint, parseBlobRef, type RawFinding } from '@beacon/core';
-import type { TransactionSql } from 'postgres';
+import type { Sql, TransactionSql } from 'postgres';
 import { enqueueFixJob } from './jobs.ts';
 
 export type PageScan = {
@@ -130,4 +130,16 @@ export async function loadFixJob(
     },
     page: { url: row.url, served: row.served_html, text: row.visible_text },
   };
+}
+
+/**
+ * Marks every unfinished run failed, in every organisation (D-071). Only for start-up of the one
+ * process that runs scans: nothing can be running then. Runs on the owner connection, as
+ * migrations do. Returns how many runs it ended.
+ */
+export async function failInterruptedRuns(sql: Sql, at: Date): Promise<number> {
+  const ended = await sql`
+    update scan_runs set status = 'failed', finished_at = ${at}
+    where status in ('queued', 'scanning', 'fixing', 'verifying')`;
+  return ended.count;
 }

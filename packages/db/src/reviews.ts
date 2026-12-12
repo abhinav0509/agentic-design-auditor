@@ -48,7 +48,10 @@ export async function savePageReview(
   return true;
 }
 
-/** Records model tokens and cost against a run (NFR-05); a call that used nothing records nothing. */
+/**
+ * Records model tokens and cost (NFR-05), against a run when there is one; a call that used nothing
+ * records nothing.
+ */
 export async function recordModelUsage(
   tx: TransactionSql,
   {
@@ -57,7 +60,7 @@ export async function recordModelUsage(
     usage,
   }: {
     orgId: string;
-    runId: string;
+    runId?: string;
     usage: { inputTokens: number; outputTokens: number; costMicros: number };
   },
 ): Promise<void> {
@@ -65,5 +68,5 @@ export async function recordModelUsage(
   if (units === 0 && usage.costMicros === 0) return;
   await tx`
     insert into usage_ledger (org_id, run_id, kind, units, cost_micros)
-    values (${orgId}, ${runId}, 'model', ${units}, ${usage.costMicros})`;
+    values (${orgId}, ${runId ?? null}, 'model', ${units}, ${usage.costMicros})`;
 }
