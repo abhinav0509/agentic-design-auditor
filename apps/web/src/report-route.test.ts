@@ -75,7 +75,7 @@ describe('handleReportRequest', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
-    expect(String(res.body)).toContain('Links must have discernible text');
+    expect(String(res.body)).toContain('Links need words that say where they go');
     expect(String(res.body)).toContain(`src="${cropPath(crop)}"`);
     expect(res.headers).toMatchObject({
       'referrer-policy': 'no-referrer',

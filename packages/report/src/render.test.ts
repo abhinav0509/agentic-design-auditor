@@ -3,7 +3,7 @@ import { guardContext, scanPageContent } from '@beacon/scanner';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildReport, type ReportInput } from './build.ts';
-import { renderReport } from './render.ts';
+import { renderReport, spoken } from './render.ts';
 
 const SITE = 'https://acme.test/';
 const CROP = `blob://sha256/${'b'.repeat(64)}.png`;
@@ -397,7 +397,7 @@ describe('renderReport: reviewer controls', () => {
     const html = reviewer();
 
     expect(html).toContain('action="/review/tok/approve-all"');
-    expect(html).toContain('Approve all 1 low-risk fix');
+    expect(html).toContain('Approve the low-risk fix');
     expect(html).toContain(
       '1 fix is still waiting. Decide it first to keep everything in one pull request.',
     );
@@ -843,4 +843,35 @@ describe('renderReport: a six-page shop (D-083)', () => {
     );
     expect(html).toContain('1 thing on jo.github.io/shop that can stop people using it');
   });
+});
+
+it('D-084: an image the fix marks as decoration is said to be skipped, not left blank', () => {
+  expect(spoken('')).toBe('');
+  const html = renderReport(
+    buildReport(
+      sample({
+        previews: [
+          {
+            pageUrl: SITE,
+            ruleId: 'image-alt',
+            title: 'Mark the divider as decoration',
+            rationale: 'A wavy line.',
+            before: '<img src="d.png">',
+            after: '<img src="d.png" alt="">',
+            announcedBefore: '- img',
+            announcedAfter: '',
+            verified: true,
+            crop: null,
+          },
+        ],
+      }),
+    ),
+    {
+      siteUrl: SITE,
+      scannedAt: sample().scannedAt,
+      expiresAt: '2026-11-29T10:00:00.000Z',
+      cropUrl: (r) => r,
+    },
+  );
+  expect(html).toContain('<th scope="row">After</th><td>Skipped, as decoration</td>');
 });

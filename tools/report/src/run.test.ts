@@ -70,7 +70,7 @@ it(
     );
     expect(page.status).toBe(200);
     expect(String(page.body)).toContain('Images need a text alternative');
-    expect(String(page.body)).toContain('Links must have discernible text');
+    expect(String(page.body)).toContain('Links need words that say where they go');
     expect(blobs.blobs.size).toBeGreaterThan(0);
   },
 );
