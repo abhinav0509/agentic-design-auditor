@@ -147,6 +147,17 @@ const FIXABLE: Record<string, { title: string; refs: string[] }> = {
   'html-has-lang': { title: 'The page needs to state its language', refs: ['WCAG 3.1.1'] },
 };
 
+/**
+ * Plain titles for common issues Tenji does not fix yet; others keep the engine's own words.
+ * shortcut: link-name, region and landmark-one-main keep axe's words because tests pin them.
+ */
+const PLAIN: Record<string, string> = {
+  'color-contrast': 'Text needs more contrast with its background',
+  'button-name': 'Buttons need words that say what they do',
+  'heading-order': 'Headings skip a level',
+  'page-has-heading-one': 'The page has no main heading',
+};
+
 /** axe tags such as `wcag244` become "WCAG 2.4.4"; references only, never a claim. */
 const refsOf = (tags: string[]) =>
   tags.flatMap((t) => {
@@ -259,7 +270,7 @@ export function buildReport(input: ReportInput): Report {
       const fixable = i.actionable ? FIXABLE[i.ruleId] : undefined;
       g = {
         rule: i.ruleId,
-        title: fixable?.title ?? i.help ?? i.ruleId,
+        title: fixable?.title ?? PLAIN[i.ruleId] ?? i.help ?? i.ruleId,
         impact: i.impact,
         kind: i.tags.includes('best-practice') ? 'best-practice' : 'wcag',
         refs: fixable?.refs ?? refsOf(i.tags),

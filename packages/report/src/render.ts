@@ -28,9 +28,11 @@ const day = (iso: string) =>
 
 const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`;
 
+/** The site as a reader names it: its host, and its folder when it lives under one (D-072). */
 const host = (url: string) => {
   try {
-    return new URL(url).host;
+    const u = new URL(url);
+    return `${u.host}${u.pathname.replace(/\/[^/]*$/, '')}`;
   } catch {
     return url;
   }
@@ -449,9 +451,12 @@ export function renderReport(report: Report, options: RenderOptions): string {
   const fixes = [...report.fixes].sort(
     (a, b) => (stopOf(a.rule) || Infinity) - (stopOf(b.rule) || Infinity),
   );
+  const previews = [...report.previews].sort(
+    (a, b) => (stopOf(a.rule) || Infinity) - (stopOf(b.rule) || Infinity),
+  );
   /** Where an issue's fix is and what state it is in: a checked preview, or a fix for the code. */
   const fixOf = (rule: string): { href: string; state: string } | null => {
-    const preview = report.previews.findIndex((p) => p.rule === rule && p.verified);
+    const preview = previews.findIndex((p) => p.rule === rule && p.verified);
     if (preview >= 0) return { href: `#p${String(preview)}`, state: 'Fix ready' };
     const i = fixes.findIndex((f) => f.rule === rule && Object.hasOwn(FIX_STATE, f.status));
     const fix = fixes[i];
@@ -462,6 +467,7 @@ export function renderReport(report: Report, options: RenderOptions): string {
       ? '<p>No issues were flagged on the scanned pages. That does not mean the pages have no barriers: see what this report does not cover.</p>'
       : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl, fixOf(g.rule)?.href ?? null)).join('\n')}\n</ol>`;
   const ready = report.groups.filter((g) => fixOf(g.rule)).length;
+  const made = previews.filter((p) => p.verified).length + fixes.length;
   const route = report.groups.length
     ? `<ol class="route" aria-label="Every kind of issue, in order">${report.groups
         .map((g, i) => {
@@ -514,7 +520,7 @@ ${options.review?.notice ? `<p class="notice" role="status">${esc(options.review
         ? report.groups.length === 1
           ? ' It has already made the fix on a copy of the page and checked that it works.'
           : ' It has already made a fix for every problem below, on a copy of the page, and checked that each one works.'
-        : ` It has already made a fix for ${String(ready)} of them, on a copy of the page, and checked that each one works.`
+        : ` It has already made ${plural(made, 'fix', 'fixes')}, each on a copy of the page, and checked that ${made === 1 ? 'it works' : 'each one works'}.`
   }</p>${
     report.review
       ? `\n<p>An AI agent also noticed ${plural(report.review.flags.length, 'likely issue')} for a human to confirm.</p>`
@@ -524,7 +530,7 @@ ${route}
 <p class="note">${esc(report.coverage.summary)}</p>
 </section>
 
-${report.previews.length ? previewsSection(report.previews, options.cropUrl, stopOf) : ''}
+${previews.length ? previewsSection(previews, options.cropUrl, stopOf) : ''}
 
 ${report.questions.length ? questionsSection(report.questions, options.review) : ''}
 

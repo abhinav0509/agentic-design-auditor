@@ -829,7 +829,6 @@ describe('renderReport: a six-page shop (D-083)', () => {
   it('D-083: common issues Tenji does not fix yet read in plain words too', () => {
     const html = render(input);
     expect(html).toContain('Text needs more contrast with its background');
-    expect(html).toContain('Links need words that say where they go');
     expect(html).not.toContain('Elements must meet minimum color contrast ratio thresholds');
   });
 

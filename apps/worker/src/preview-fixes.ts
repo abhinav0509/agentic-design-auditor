@@ -104,7 +104,8 @@ export async function previewFixes(
                 announcedBefore: result.announced?.before ?? null,
                 announcedAfter: result.announced?.after ?? null,
                 verified: result.status === 'pending',
-                crop: p.evidence.after_screenshot,
+                // The scan's shot shows the element in its page; the fix itself changes no pixels (D-083).
+                crop: stored?.crop ?? p.evidence.after_screenshot,
               },
             });
           }
