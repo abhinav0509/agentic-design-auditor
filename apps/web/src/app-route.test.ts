@@ -489,3 +489,45 @@ it('D-078: the sign-in page offers the demo when there is one', async () => {
   demo = undefined;
   expect(text(await call('GET', '/', null))).not.toContain('href="/demo"');
 });
+
+it('D-082: the demo page shows the work as it happens, each page with its problems and each fix with its test, then sums it up', async () => {
+  const id = await demoSite();
+  const org = orgs['ada'] ?? '';
+  demo = { orgId: org, siteId: id };
+  const later = new Date(NOW.getTime() + 60_000);
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${org}, ${id}, 'fixing', 'none', 'none', 'none', 'none', '{}', 'axe', ${later})
+    returning id`;
+  const runId = run?.id ?? '';
+  const pages = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url) values
+      (${org}, ${runId}, 'https://shop.example.test/'),
+      (${org}, ${runId}, 'https://shop.example.test/shop.html')
+    returning id`;
+  const [home, shop] = pages.map((p) => p.id);
+  const found = await db.sql<{ id: string }[]>`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet) values
+      (${org}, ${runId}, ${home ?? ''}, 'f1', 'image-alt', 'critical', 'img', '<img>'),
+      (${org}, ${runId}, ${home ?? ''}, 'f2', 'html-has-lang', 'serious', 'html', '<html>'),
+      (${org}, ${runId}, ${shop ?? ''}, 'f3', 'label', 'critical', 'input', '<input>')
+    returning id`;
+  await db.sql`
+    insert into fix_previews (org_id, run_id, finding_id, rule_id, title, rationale, before_html, after_html, verified)
+    values (${org}, ${runId}, ${found[0]?.id ?? ''}, 'image-alt', 'Add alt text to the <logo>', 'r', '<img>', '<img alt="x">', true)`;
+
+  const busy = text(await call('GET', '/demo', null));
+  expect(busy).toContain('Home page');
+  expect(busy).toMatch(/Home page[^]*2 problems[^]*shop\.html[^]*1 problem\b/);
+  expect(busy).toContain('Add alt text to the &lt;logo&gt;');
+  expect(busy).toContain('Tested on a copy of the page');
+
+  await db.sql`update scan_runs set status = 'ready' where id = ${runId}`;
+  const done = text(await call('GET', '/demo', null));
+  expect(done).toContain('Checked 2 pages and found 3 problems');
+  expect(done).toContain('1 fix tested');
+  expect(done).toContain('Add alt text to the &lt;logo&gt;');
+  await db.sql`update scan_runs set started_at = ${NOW} where id = ${runId}`;
+  demo = undefined;
+});
