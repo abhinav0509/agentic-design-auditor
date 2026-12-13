@@ -249,7 +249,7 @@ const announcedTable = (a: {
   after: string;
 }) => `<table class="announced"><caption>What a screen reader announces</caption>
 <tr><th scope="row">Before</th><td>${esc(spoken(a.before))}</td></tr>
-<tr><th scope="row">After</th><td>${esc(spoken(a.after))}</td></tr>
+<tr><th scope="row">After</th><td>${esc(a.after.trim() === '' && /^\s*- img\b/.test(a.before) ? 'Skipped, as decoration' : spoken(a.after))}</td></tr>
 </table>
 <details class="tree"><summary>The accessibility tree, for developers</summary>
 <code class="snippet">${esc(a.before)}</code><code class="snippet">${esc(a.after)}</code></details>`;
@@ -396,7 +396,7 @@ function exportForm(fixes: Report['fixes'], review?: RenderOptions['review']): s
   // FR-12: only low-risk fixes may be approved in bulk; medium and high risk are decided one by one.
   const lowWaiting = fixes.filter((f) => f.status === 'pending' && f.risk === 'low').length;
   const approveAll = lowWaiting
-    ? `<form method="post" action="${esc(`${review.actionBase}/approve-all`)}"><button type="submit" class="button secondary">Approve all ${plural(lowWaiting, 'low-risk fix', 'low-risk fixes')}</button></form>`
+    ? `<form method="post" action="${esc(`${review.actionBase}/approve-all`)}"><button type="submit" class="button secondary">${lowWaiting === 1 ? 'Approve the low-risk fix' : `Approve all ${String(lowWaiting)} low-risk fixes`}</button></form>`
     : '';
   const pr = approved
     ? `<form method="post" action="${esc(`${review.actionBase}/export`)}"><button type="submit" class="button primary">Open a pull request with ${plural(approved, 'approved fix', 'approved fixes')}</button></form>`

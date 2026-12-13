@@ -20,5 +20,5 @@ A. B would hide the problems from the one audience the demo is for.
 
 ## Consequences
 
-- **`link-name`, `region` and `landmark-one-main`** keep axe's own titles, because existing tests pin those words. Changing them is the owner's call.
+- **`region` and `landmark-one-main`** keep axe's own titles, because existing tests pin those words. `link-name` got a plain title in D-084, with the owner's approval.
 - **A future fix that changes pixels** (contrast, for one) will need the after shot again, next to this one.

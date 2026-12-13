@@ -149,10 +149,11 @@ const FIXABLE: Record<string, { title: string; refs: string[] }> = {
 
 /**
  * Plain titles for common issues Tenji does not fix yet; others keep the engine's own words.
- * shortcut: link-name, region and landmark-one-main keep axe's words because tests pin them.
+ * shortcut: region and landmark-one-main keep axe's words because tests pin them.
  */
 const PLAIN: Record<string, string> = {
   'color-contrast': 'Text needs more contrast with its background',
+  'link-name': 'Links need words that say where they go',
   'button-name': 'Buttons need words that say what they do',
   'heading-order': 'Headings skip a level',
   'page-has-heading-one': 'The page has no main heading',
