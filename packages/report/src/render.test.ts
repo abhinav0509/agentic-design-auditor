@@ -701,3 +701,72 @@ describe('renderReport: questions from the agent (D-064)', () => {
     expect(render(sample({ fixes: [], pullRequests: [] }))).not.toContain('id="questions"');
   });
 });
+
+describe('renderReport: fixes in the route (D-079)', () => {
+  const fix = (id: string, ruleId: string, title: string, status: string) => ({
+    id,
+    status,
+    title,
+    rationale: 'Why.',
+    ruleId,
+    pageUrl: SITE,
+    file: 'index.html',
+    diff: '-a\n+b\n',
+    risk: 'low',
+    announcedBefore: null,
+    announcedAfter: null,
+    crop: CROP,
+  });
+  const input = sample({
+    issues: [
+      ...sample().issues,
+      {
+        pageUrl: SITE,
+        ruleId: 'label',
+        actionable: true,
+        impact: 'serious',
+        selector: '#email',
+        html: '<input id="email">',
+        help: null,
+        tags: [],
+        crop: CROP,
+      },
+    ],
+    fixes: [
+      fix('p2', 'label', 'Label the email box', 'approved'),
+      fix('p1', 'image-alt', 'Describe the hero photo', 'pending'),
+    ],
+    pullRequests: [],
+  });
+  const html = renderReport(buildReport(input), {
+    siteUrl: SITE,
+    scannedAt: input.scannedAt,
+    expiresAt: '2026-11-29T10:00:00.000Z',
+    cropUrl: (ref) => ref,
+    review: { actionBase: '/review/tok' },
+  });
+  const fixes = html.slice(html.indexOf('id="fixes"'), html.indexOf('id="found"'));
+  const found = html.slice(html.indexOf('id="found"'));
+
+  it('D-079: each fix carries the stop number of its issue, in the same order as the route', () => {
+    expect([...fixes.matchAll(/data-stop="(\d)"/g)].map((m) => m[1])).toEqual(['1', '2']);
+    expect(fixes.indexOf('Describe the hero photo')).toBeLessThan(
+      fixes.indexOf('Label the email box'),
+    );
+  });
+
+  it('D-079: the route says where each fix stands and links to it', () => {
+    expect(html).toMatch(/<a href="#f0">[^]*?<span class="state">Waiting for you<\/span>/);
+    expect(html).toMatch(/<a href="#f1">[^]*?<span class="state">Approved<\/span>/);
+  });
+
+  it('D-079: an issue with a fix points to it, and does not offer one it already has', () => {
+    expect(found).toContain('href="#f0"');
+    expect(found).toContain('href="#f1"');
+    expect(found).not.toContain('Tenji can propose a tested fix');
+  });
+
+  it('D-079: the reviewer page does not claim to be on this computer only', () => {
+    expect(html).not.toContain('this computer only');
+  });
+});
