@@ -4,6 +4,9 @@
 // the work changes (D-086), and CSS shows only the newest one.
 import { causeOf, plainOf, spoken } from '@beacon/report';
 
+/** How many problems these rule hits make: one per cause, as the report counts them (D-089). */
+export const causesOf = (rules: string[]): number => new Set(rules.map(causeOf)).size;
+
 export type DemoPage = {
   url: string;
   problems: number;
@@ -160,7 +163,7 @@ function fixesLog(v: DemoView, stops: Map<string, number>, fresh: (f: DemoFix) =
 
 /** One line for a finished run: what was checked, found and proven. */
 export function sumOf(v: DemoView): string {
-  const problems = v.pages.reduce((n, p) => n + p.problems, 0);
+  const problems = causesOf(v.issues.map((i) => i.rule_id));
   const tested = v.fixes.filter((f) => f.verified).length;
   return `Checked ${plural(v.pages.length, 'page')} and found ${plural(problems, 'problem')}. ${String(tested)} ${tested === 1 ? 'fix' : 'fixes'} tested on a copy of the page; the report explains the rest.`;
 }
@@ -194,7 +197,7 @@ export function frameOf(v: DemoView, o: FrameOptions): string {
   const seen = new Set((o.previous?.fixes ?? []).map((f) => f.title));
   const fresh = (f: DemoFix) => o.previous !== undefined && !seen.has(f.title);
   const latest = v.fixes.at(-1);
-  const problems = v.pages.reduce((n, p) => n + p.problems, 0);
+  const problems = causesOf(v.issues.map((i) => i.rule_id));
   const tested = v.fixes.filter((f) => f.verified).length;
   const style = `--from:${String(Math.floor(v.elapsed))}`;
 

@@ -30,6 +30,7 @@ import {
 } from '@beacon/db';
 import { FONTS, MARK, TOKENS } from '@beacon/report';
 import {
+  causesOf,
   frameOf,
   keyOf,
   STUDIO_CSS,
@@ -908,14 +909,15 @@ async function demoView(
     const empty = { siteUrl, now, pages: [], fixes: [], bench: [], issues: [] };
     if (!shown || phase === 'starting') return { phase, elapsed: 0, ...empty };
     const id = shown.id;
-    const pages = await tx<DemoPage[]>`
+    const rows = await tx<(Omit<DemoPage, 'problems'> & { rules: string[] })[]>`
       select p.url, p.scan_error as error,
         substring(p.served_html from '<title[^>]*>([^<]*)</title>') as title,
-        count(f.id)::int as problems
+        array_remove(array_agg(f.rule_id), null) as rules
       from pages p left join findings f on f.page_id = p.id
       where p.run_id = ${id}
       group by p.id
       order by length(p.url), p.url`;
+    const pages = rows.map(({ rules, ...p }) => ({ ...p, problems: causesOf(rules) }));
     const fixes = await tx<DemoFix[]>`
       select title, verified, created_at, rationale, announced_before, announced_after, crop, rule_id
       from fix_previews where run_id = ${id} order by created_at, id`;
