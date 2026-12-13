@@ -100,6 +100,7 @@ html{scroll-behavior:smooth}
 .issues{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:20px;counter-reset:stop}
 .card{position:relative;background:var(--label);color:var(--ink);border-radius:4px;padding:28px 32px 28px 96px;box-shadow:0 0 0 1px var(--line),0 12px 28px -22px rgba(27,26,23,.35);counter-increment:stop;scroll-margin-top:24px}
 .issues>.card[data-stop]::before{content:attr(data-stop) / ""}
+.issues>.card.same{margin-top:-12px}.issues>.card.same::before{content:none}
 .card:has(h3:target){animation:arrive 1100ms var(--out)}
 @keyframes arrive{from{box-shadow:0 0 0 6px var(--yellow),0 12px 28px -22px rgba(27,26,23,.35)}to{box-shadow:0 0 0 1px var(--line),0 12px 28px -22px rgba(27,26,23,.35)}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card:has(h3:target){animation:none;outline:3px solid var(--yellow);outline-offset:4px}.route a{transition:none}}
@@ -165,7 +166,7 @@ function where(
 ): string {
   const first = instances.find((e) => e.crop);
   return first?.crop
-    ? `<figure class="where"><img src="${esc(cropUrl(first.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow" loading="lazy"><figcaption>On ${pageLink(first.pageUrl)}, outlined in yellow.</figcaption></figure>`
+    ? `<figure class="where"><img src="${esc(cropUrl(first.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow"><figcaption>On ${pageLink(first.pageUrl)}, outlined in yellow.</figcaption></figure>`
     : '';
 }
 
@@ -209,7 +210,7 @@ function group(
     .map(
       (e) => `<li>
 <p class="small">On ${e.pages.map(pageLink).join(', ')}, element <code>${esc(e.selector)}</code></p>
-${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow" loading="lazy">` : ''}
+${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow">` : ''}
 <code class="snippet">${esc(e.html)}</code>
 </li>`,
     )
@@ -288,11 +289,15 @@ function previewsSection(
 ): string {
   const items = previews
     .map(
-      (p, i) => `<li class="card" data-stop="${stopOf(p.rule) > 0 ? String(stopOf(p.rule)) : '•'}">
+      (
+        p,
+        i,
+        all,
+      ) => `<li class="card${i > 0 && all[i - 1]?.rule !== undefined && stopOf(all[i - 1]?.rule ?? '') === stopOf(p.rule) ? ' same' : ''}" data-stop="${stopOf(p.rule) > 0 ? String(stopOf(p.rule)) : '•'}">
 <h3 id="p${String(i)}">${esc(p.title)}</h3>
 <ul class="chips" aria-label="Check"><li class="chip">${p.verified ? 'Checked on a copy of the live page' : 'Did not pass the check'}</li></ul>
 <p>${esc(p.rationale)}</p>
-${p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy"><figcaption>On ${pageLink(p.pageUrl)}, outlined in yellow.</figcaption></figure>` : `<p class="small">On ${pageLink(p.pageUrl)}.</p>`}
+${p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow"><figcaption>On ${pageLink(p.pageUrl)}, outlined in yellow.</figcaption></figure>` : `<p class="small">On ${pageLink(p.pageUrl)}.</p>`}
 ${p.announced ? announcedTable(p.announced) : ''}
 <p class="small">The element now:</p>
 <code class="snippet">${esc(p.before)}</code>
@@ -371,15 +376,16 @@ function fixesSection(
 <button type="submit" class="button secondary">Save and approve<span class="visually-hidden">: ${esc(title)}</span></button>
 </form>`;
   const items = fixes
-    .map((f, i) => {
+    .map((f, i, all) => {
+      const same = i > 0 && stopOf(all[i - 1]?.rule ?? '') === stopOf(f.rule);
       const announced = f.announced ? announcedTable(f.announced) : '';
-      return `<li class="card" id="f${String(i)}" data-stop="${stopOf(f.rule) > 0 ? String(stopOf(f.rule)) : '•'}">
+      return `<li class="card${same ? ' same' : ''}" id="f${String(i)}" data-stop="${stopOf(f.rule) > 0 ? String(stopOf(f.rule)) : '•'}">
 <h3 id="fix${String(i)}">${esc(f.title)}</h3>
 <ul class="chips" aria-label="Status and risk"><li class="chip">${esc(f.statusLabel)}</li>${f.riskLabel ? `<li class="chip">${esc(f.riskLabel)}</li>` : ''}</ul>
 <p class="small">On ${pageLink(f.pageUrl)}, in <code>${esc(f.file)}</code>.${
         f.pr ? ` <a href="${esc(f.pr.url)}">View pull request #${String(f.pr.number)}</a>` : ''
       }</p>
-${f.crop ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy">` : ''}
+${f.crop ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow">` : ''}
 ${announced}
 <p>${esc(f.rationale)}</p>
 ${
@@ -444,7 +450,7 @@ function reviewSection(
 <h3>${esc(f.title)}</h3>
 <ul class="chips" aria-label="Status"><li class="chip">Needs a human to confirm</li></ul>
 <p class="small">On ${pageLink(f.pageUrl)}. ${esc(f.label)} now: <q>${esc(f.current)}</q></p>
-${f.crop ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the image on the page" loading="lazy">` : ''}
+${f.crop ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the image on the page">` : ''}
 <p>${esc(f.reason)}</p>
 <p class="suggestion"><span class="suggestion-label">Suggestion, not tested on your site:</span> ${esc(f.suggestion)}</p>
 </li>`,

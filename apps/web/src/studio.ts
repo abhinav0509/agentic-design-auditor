@@ -94,6 +94,10 @@ function stages(v: DemoView): string {
   }).join('')}</ol>`;
 }
 
+const TICK =
+  '<svg class="mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.5 8.2l2.3 2.3 4.7-5" fill="none" stroke="#0b0b0a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const RING =
+  '<svg class="mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 const pin = (n: number | undefined, size = '') =>
   n === undefined ? '' : `<span class="pin${size}" aria-hidden="true">${String(n)}</span>`;
 
@@ -128,10 +132,10 @@ function treatment(
       : '';
   return `<article class="treatment${fresh ? ' new' : ''}">
 ${plate && f.crop ? `<div class="plate small"><img src="${esc(cropUrl(f.crop))}" alt=""></div>` : ''}
-<header>${pin(stops.get(causeOf(f.rule_id)), ' sm')}<div><p class="label">${fresh ? 'Just repaired' : 'A repair'}</p><h3>${esc(f.title)}</h3></div></header>
+<header>${pin(stops.get(causeOf(f.rule_id)), ' sm')}<h3>${esc(f.title)}</h3></header>
 <p class="note"><span class="label">Tenji’s note</span>${esc(noteOf(f.rationale))}</p>
 ${heard}
-<p class="verdict${f.verified ? ' ok' : ''}">${f.verified ? 'Tested on a copy of the page' : 'Did not pass its test, so it is not offered'}</p>
+<p class="verdict${f.verified ? ' ok' : ''}">${f.verified ? TICK : RING}${f.verified ? 'Tested on a copy of the page' : 'Did not pass its test, so it is not offered'}</p>
 </article>`;
 }
 
@@ -150,7 +154,7 @@ function fixesLog(v: DemoView, stops: Map<string, number>, fresh: (f: DemoFix) =
   if (!v.fixes.length)
     return `<p class="quiet">${v.phase === 'done' ? 'No repairs this time.' : 'Repairs appear here as each one passes its test.'}</p>`;
   const row = (f: DemoFix) =>
-    `<li class="${f.verified ? 'ok' : 'no'}${fresh(f) ? ' new' : ''}">${pin(stops.get(causeOf(f.rule_id)), ' xs') || '<span class="pin xs" aria-hidden="true"></span>'}<span class="what">${esc(f.title)}<small>${f.verified ? 'Tested on a copy of the page' : 'Did not pass its test, so it is not offered'}</small></span></li>`;
+    `<li class="${f.verified ? 'ok' : 'no'}${fresh(f) ? ' new' : ''}">${f.verified ? TICK : RING}<span class="what">${esc(f.title)}<small>${f.verified ? 'Tested on a copy of the page' : 'Did not pass its test, so it is not offered'}</small></span></li>`;
   const newest = [...v.fixes].reverse();
   const shown = v.phase === 'done' ? newest.slice(0, 5) : newest;
   const rest = v.phase === 'done' ? newest.slice(5) : [];
@@ -225,7 +229,7 @@ ${v.phase === 'done' ? `<div class="register"><section aria-labelledby="w-pages"
   const specimen = shot
     ? `<figure class="specimen${changed ? ' new' : ''}">
 <div class="plate"><img src="${esc(o.cropUrl(shot))}" alt=""><span class="lamp" style="${style}" aria-hidden="true"></span>${pin(benchRule ? stops.get(causeOf(benchRule)) : undefined)}</div>
-<figcaption><span class="label">${v.phase === 'fixing' ? 'On the bench now' : 'Just found'}</span><strong>${esc(benchRule ? titleOf(benchRule) : '')}</strong>${benchPage ? `<span>${esc(pageLabel(benchPage.url, v.siteUrl, benchPage.title).name)}</span>` : ''}</figcaption>
+<figcaption><strong>${esc(benchRule ? titleOf(benchRule) : '')}</strong><span>${benchPage ? `${esc(pageLabel(benchPage.url, v.siteUrl, benchPage.title).name)}, ` : ''}${v.phase === 'fixing' ? 'on the bench now' : 'just found'}</span></figcaption>
 </figure>`
     : `<div class="plate empty"><span class="lamp" style="${style}" aria-hidden="true"></span><p>${v.phase === 'starting' ? 'Opening the shop’s first page' : 'Opening each page in a real browser and running the checks'}</p></div>`;
   const others =
@@ -270,20 +274,19 @@ export const STUDIO_CSS = `
 .frame.idle .room{grid-template-columns:1fr}
 .label{display:block;font-size:.8rem;font-weight:700;color:var(--bone-2);margin:0 0 4px}
 .plate{position:relative;border-radius:6px;background:#050505;box-shadow:0 0 0 1px var(--rule),0 30px 60px -30px rgba(0,0,0,.9);isolation:isolate}
-.plate{aspect-ratio:16/10}
-.plate img,.plate .lamp{border-radius:6px}
-.plate img{background:#050505;display:block;width:100%;height:100%;object-fit:contain;filter:brightness(.86) contrast(1.04)}
+.plate{aspect-ratio:16/10;display:grid;place-items:center;padding:18px;background:var(--bench)}
+.plate .lamp{border-radius:6px}
+.plate img{max-width:100%;max-height:100%;width:auto;height:auto;min-height:0;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.4),0 14px 30px -14px rgba(0,0,0,.9);display:block;filter:brightness(.86) contrast(1.04)}
 .plate.small{aspect-ratio:16/8}
 .lamp{position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(100deg,transparent 0 38%,rgba(242,182,48,.05) 44%,rgba(255,214,120,.30) 49.5%,rgba(255,246,220,.55) 50%,rgba(242,182,48,.12) 53%,transparent 60% 100%);background-size:280% 100%;mix-blend-mode:screen;animation:rake 4.2s cubic-bezier(.45,0,.55,1) infinite;animation-delay:calc(var(--from,0) * -1s)}
 @keyframes rake{from{background-position:110% 0}to{background-position:-10% 0}}
-.plate.empty{aspect-ratio:16/10;display:grid;place-items:center;padding:40px;background:radial-gradient(120% 90% at 50% 0%,#1a1916 0%,#0a0a09 70%);text-align:center}
-.plate.empty::before{content:"";position:absolute;inset:24px;border-radius:4px;background-image:radial-gradient(circle,var(--rule-2) 1.2px,transparent 1.6px);background-size:18px 18px;opacity:.55;z-index:0}
+.plate.empty{aspect-ratio:16/10;display:grid;place-items:center;padding:40px;background:var(--bench);text-align:center}
 .plate.empty p{position:relative;z-index:2;max-width:34ch;margin:0;color:var(--bone);font-size:1.1rem}
-.plate.empty .lamp{opacity:.8}
+.plate.empty .lamp{opacity:.35}
 .plate.empty.idle{aspect-ratio:auto;min-height:300px}
 .invite{position:relative;z-index:2;display:grid;justify-items:center;gap:20px}
 .frame .invite .row{margin:0;justify-content:center}
-.pin{position:absolute;z-index:2;left:-12px;top:-12px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--yellow);color:var(--ink);font-weight:800;font-size:1.1rem;box-shadow:0 0 0 4px rgba(12,12,11,.6),0 0 24px rgba(242,182,48,.45)}
+.pin{position:absolute;z-index:2;left:-12px;top:-12px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--yellow);color:var(--ink);font-weight:800;font-size:1.1rem;box-shadow:0 0 0 4px var(--night),0 6px 14px -4px rgba(0,0,0,.6)}
 .pin.sm{position:static;flex:none;width:34px;height:34px;font-size:.95rem;box-shadow:none}
 .pin.xs{position:static;flex:none;width:24px;height:24px;font-size:.78rem;box-shadow:none;margin-top:1px}
 .pin.xs:empty{background:transparent;box-shadow:inset 0 0 0 1.5px var(--rule-2)}
@@ -305,9 +308,7 @@ export const STUDIO_CSS = `
 .heard .after dd{color:#fff;font-weight:700}
 .heard .after dt{color:var(--yellow)}
 .verdict{display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:700;font-size:.9rem;color:var(--bone-2)}
-.verdict::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px currentColor}
 .verdict.ok{color:var(--bone)}
-.verdict.ok::before{content:"\\2713" / "";display:grid;place-items:center;font-size:.7rem;font-weight:800;line-height:1;color:var(--night);background:var(--bone);box-shadow:none}
 .quiet{color:var(--bone-2);margin:0}
 .waiting{margin-top:28px;padding-top:18px;border-top:1px solid var(--rule)}
 .sum{font-size:clamp(1.3rem,2.4vw,1.7rem);line-height:1.3;font-weight:800;letter-spacing:-.01em;max-width:30ch;margin:0 0 28px;color:#fff;text-wrap:pretty}
@@ -333,6 +334,9 @@ export const STUDIO_CSS = `
 .stages .now .word::before{content:"";position:absolute;left:0;top:8px;width:7px;height:7px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 0 rgba(242,182,48,.6);animation:breathe 1.8s var(--out) infinite}
 @keyframes breathe{70%{box-shadow:0 0 0 8px rgba(242,182,48,0)}100%{box-shadow:0 0 0 0 rgba(242,182,48,0)}}
 .log{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.mark{flex:none}
+.log li .mark{margin-top:4px;color:var(--bone-2)}
+.log li.ok .mark{color:var(--yellow)}
 .log li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--rule);font-size:.95rem}
 .log .what{flex:1;font-weight:700;min-width:0;overflow-wrap:anywhere}
 .log small{display:block;font-weight:400;font-size:.85rem;color:var(--bone-2)}
@@ -354,6 +358,6 @@ export const STUDIO_CSS = `
 @keyframes pinned{from{transform:scale(.3);opacity:0}}
 @keyframes reveal{from{clip-path:inset(0 100% 0 0)}}
 .keep{margin-top:28px;padding-top:20px;border-top:1px solid var(--rule)}
-@media (max-width:860px){.room{grid-template-columns:1fr;gap:32px}.frame.live .register{display:contents}.frame.live .clock,.frame.live .stages{order:-1}.frame.live .stages{margin-top:-16px}.pin{left:-6px;top:-6px}.clock .t{font-size:3rem}.heard>div{grid-template-columns:1fr;gap:2px}}
+@media (max-width:860px){.room{grid-template-columns:1fr;gap:32px}.frame.live .register{display:contents}.frame.live .clock{order:-2;display:flex;align-items:baseline;gap:12px;margin:0}.frame.live .bench{order:-1}.frame.live .clock .unit{margin:0}.pin{left:-6px;top:-6px}.clock .t{font-size:2.4rem}.heard>div{grid-template-columns:1fr;gap:2px}}
 @media (prefers-reduced-motion:reduce){.lamp{animation:none;background-position:50% 0;opacity:.6}.stages .now .word::before{animation:none}.new,.specimen.new .plate img,.treatment.new .plate img,.specimen.new .pin,.treatment.new .after dd{animation:none}}
 `;
