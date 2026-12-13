@@ -21,6 +21,7 @@ const listed: string[] = [];
 const started: unknown[] = [];
 let accepting = true;
 let limits: AppDeps['limits'];
+let demo: AppDeps['demo'];
 const orgs: Record<string, string> = {};
 
 function deps(): AppDeps {
@@ -35,6 +36,7 @@ function deps(): AppDeps {
       return accepting;
     },
     ...(limits ? { limits } : {}),
+    ...(demo ? { demo } : {}),
     listRepos: (installationId) => {
       listed.push(installationId);
       return Promise.resolve([
@@ -392,4 +394,98 @@ it('FR-05: a running scan shows which stage it is in and how many pages it has c
   expect(stages).toContain('2 pages checked');
   expect(stages).toMatch(/<li class="now"[^>]*aria-current="step"[^>]*>[^]*?Making fixes/);
   expect(stages).toContain('Checking the fixes');
+});
+
+async function demoSite(): Promise<string> {
+  await asApp(
+    db.sql,
+    orgs['ada'] ?? '',
+    (tx) =>
+      tx`insert into sites (org_id, base_url, ownership_verified_at)
+       values (${orgs['ada'] ?? ''}, 'https://shop.example.test/', ${NOW})
+       on conflict do nothing`,
+  );
+  return siteId('https://shop.example.test/');
+}
+
+it('D-078: without a demo site set, /demo is not a page', async () => {
+  demo = undefined;
+  expect(await call('GET', '/demo', null)).toBeNull();
+  expect(await call('POST', '/demo/scan', null)).toBeNull();
+});
+
+it('FR-05, D-078: anyone can start a scan of the demo site without signing in', async () => {
+  const id = await demoSite();
+  demo = { orgId: orgs['ada'] ?? '', siteId: id };
+  started.length = 0;
+  const page = text(await call('GET', '/demo', null));
+  expect(page).toContain('shop.example.test');
+  expect(page).toContain('action="/demo/scan"');
+
+  const res = await call('POST', '/demo/scan', null);
+  expect(res?.status).toBe(303);
+  expect(res?.headers['location']).toBe('/demo?done=scan_started');
+  expect(started).toEqual([
+    expect.objectContaining({
+      orgId: orgs['ada'],
+      siteId: id,
+      siteUrl: 'https://shop.example.test/',
+    }),
+  ]);
+  demo = undefined;
+});
+
+it('D-078: the demo scans only from the app pages, one at a time, within the day limit', async () => {
+  const id = await demoSite();
+  demo = { orgId: orgs['ada'] ?? '', siteId: id };
+  started.length = 0;
+  expect((await call('POST', '/demo/scan', null, '', 'https://evil.test'))?.status).toBe(403);
+
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${orgs['ada'] ?? ''}, ${id}, 'fixing', 'none', 'none', 'none', 'none', '{}', 'axe', ${NOW})
+    returning id`;
+  const running = text(await call('GET', '/demo', null));
+  expect(running).toContain('aria-current="step"');
+  expect(running).toContain('http-equiv="refresh"');
+  expect(running).not.toContain('action="/demo/scan"');
+  expect((await call('POST', '/demo/scan', null))?.headers['location']).toBe(
+    '/demo?done=scan_running',
+  );
+
+  await db.sql`update scan_runs set status = 'ready' where id = ${run?.id ?? ''}`;
+  limits = { scansPerDay: 0, spendMicrosPerDay: 1 };
+  expect((await call('POST', '/demo/scan', null))?.headers['location']).toBe(
+    '/demo?done=scan_limit',
+  );
+  limits = undefined;
+  expect(started).toEqual([]);
+  demo = undefined;
+});
+
+it('D-078: the latest demo report opens through a short link without signing in', async () => {
+  const id = await demoSite();
+  demo = { orgId: orgs['ada'] ?? '', siteId: id };
+  await db.sql`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${orgs['ada'] ?? ''}, ${id}, 'ready', 'none', 'none', 'none', 'none', '{}', 'axe', ${NOW})`;
+  expect(text(await call('GET', '/demo', null))).toContain('action="/demo/open"');
+  const res = await call('POST', '/demo/open', null);
+  expect(res?.status).toBe(303);
+  const token = (res?.headers['location'] ?? '').replace('/r/', '');
+  expect(token).toMatch(/^[\w-]{43}$/);
+  const [link] = await db.sql<{ can_review: boolean; expires_at: Date }[]>`
+    select can_review, expires_at from report_links order by created_at desc limit 1`;
+  expect(link?.can_review).toBe(false);
+  expect(link?.expires_at.getTime()).toBe(NOW.getTime() + 24 * 60 * 60 * 1000);
+  demo = undefined;
+});
+
+it('D-078: the sign-in page offers the demo when there is one', async () => {
+  demo = { orgId: orgs['ada'] ?? '', siteId: await demoSite() };
+  expect(text(await call('GET', '/', null))).toContain('href="/demo"');
+  demo = undefined;
+  expect(text(await call('GET', '/', null))).not.toContain('href="/demo"');
 });
