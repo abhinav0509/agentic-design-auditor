@@ -498,6 +498,8 @@ export function renderReport(report: Report, options: RenderOptions): string {
       : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl, fixOf(g.rule)?.href ?? null)).join('\n')}\n</ol>`;
   const ready = report.groups.filter((g) => fixOf(g.rule)).length;
   const made = previews.filter((p) => p.verified).length + fixes.length;
+  // Problems Tenji could fix but has not yet: the code is what it needs (FR-32, D-090).
+  const more = report.groups.filter((g) => g.fixable && !fixOf(g.rule)).length;
   const route = report.groups.length
     ? `<ol class="route" aria-label="Every kind of issue, in order">${report.groups
         .map((g, i) => {
@@ -555,6 +557,12 @@ ${options.review?.notice ? `<p class="notice" role="status">${esc(options.review
           ? ' It has already made the fix on a copy of the page and checked that it works.'
           : ' It has already made a fix for every problem below, on a copy of the page, and checked that each one works.'
         : ` It has already made ${plural(made, 'fix', 'fixes')}, each on a copy of the page, and checked that ${made === 1 ? 'it works' : 'each one works'}.`
+  }${
+    more === 0 || options.review
+      ? ''
+      : ready === 0
+        ? ` With access to the site’s code, Tenji can make ${more === 1 ? 'a fix for it' : `fixes for ${String(more)} of them`}.`
+        : ` With access to the site’s code, Tenji can make ${more === 1 ? 'a fix' : 'fixes'} for ${plural(more, 'more problem')}.`
   }</p>${
     report.review
       ? `\n<p>An AI agent also noticed ${plural(report.review.flags.length, 'likely issue')} for a human to confirm.</p>`
@@ -577,6 +585,16 @@ ${issues}
 
 ${report.review ? reviewSection(report.review, options.cropUrl) : ''}
 
+${
+  more === 0 || options.review
+    ? ''
+    : `<section aria-labelledby="next">
+<h2 id="next">Fixing the rest</h2>
+<p>Tenji can make and test a fix for ${more === 1 ? 'one more problem' : `${String(more)} more problems`} once it can read the site’s code. It sends the fixes to your developers as a pull request, and nothing changes until someone approves it.</p>
+<p><a href="/">Connect the site’s code to Tenji</a></p>
+</section>
+`
+}
 <section aria-labelledby="coverage">
 <h2 id="coverage">What this report covers</h2>
 <h3>Checked</h3>

@@ -9,6 +9,10 @@
 //   GET  /demo                 public, no sign-in: one sample site the owner chose (D-078)
 //   POST /demo/scan            start a scan of that site, one at a time, within its day limit
 //   POST /demo/open            its latest report, through a one-day read-only link
+//   GET  /check                public, no sign-in: check any site from its address (FR-32, D-090)
+//   POST /check                url=<address>&consent=yes: a capped scan with three tested fixes
+//   GET  /check/<id>           that check as it happens, then its report
+//   POST /check/<id>/open      its report, through a private 14-day read-only link
 // Every query runs as the session's organisation, so RLS decides what a user can see or touch.
 import type { BlobStore, Clock } from '@beacon/core';
 import {
@@ -63,6 +67,8 @@ export type AppDeps = {
     siteUrl: string;
     requestedBy: string;
     connection: SiteConnection | null;
+    /** Try at most this many fixes, the most severe kinds first (FR-32). */
+    fixes?: number;
   }) => boolean;
   /** Per organisation over the last 24 hours (NFR-05, D-071). Without it nothing is limited. */
   limits?: { scansPerDay: number; spendMicrosPerDay: number };
@@ -73,6 +79,11 @@ export type AppDeps = {
    * their own proven sites; its organisation's limits and spend meter apply.
    */
   demo?: { orgId: string; siteId: string };
+  /**
+   * The organisation every free check runs in (FR-32, D-090). Its daily limits are the free
+   * checks' limits. Without it there is no /check page.
+   */
+  check?: { orgId: string };
   /**
    * How a page follows a running scan (D-086): it looks every `everyMs` (default 1.5 s), at most
    * `steps` times (default 180, about 4.5 minutes, inside Cloud Run's 5-minute request limit).
@@ -94,6 +105,12 @@ type Request = {
 const SITE = /^\/sites\/([0-9a-f-]{36})(?:\/(verify|connect|scan))?$/;
 const RUN = /^\/runs\/([0-9a-f-]{36})\/open$/;
 const LINK_MS = 24 * 60 * 60 * 1000;
+const CHECK = /^\/check\/([0-9a-f-]{36})(\/open)?$/;
+const CHECK_CROP = /^\/check\/([0-9a-f-]{36})\/crops\/(sha256\/[0-9a-f]{64}\.png)$/;
+/** A free check's report link lasts as long as an operator's (D-045), so it can be passed on. */
+const CHECK_LINK_MS = 14 * 24 * 60 * 60 * 1000;
+/** Kinds of issue a free check makes tested fixes for (D-090). */
+const CHECK_FIXES = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FRESH_MS = 30 * 24 * 60 * 60 * 1000;
 const CSP = PRIVATE['content-security-policy'].replace("form-action 'none'", "form-action 'self'");
@@ -108,6 +125,7 @@ const NOTICES: Record<string, string> = {
   scan_limit: 'Your organisation has reached today’s limit of {n} scans. You can scan again later.',
   spend_limit:
     'Your organisation has reached today’s limit for AI fixes. You can scan again within a day.',
+  checked_today: 'This site was checked in the last day, so here is that check.',
   not_proven:
     'We could not find the token on the site yet. DNS changes can take a while; a page or file change shows as soon as it is live.',
 };
@@ -173,6 +191,9 @@ form{margin:0}
 label{display:block;font-weight:700;margin-bottom:4px}
 input[type=url],select{display:block;font:inherit;color:var(--bone);background:var(--night);width:100%;max-width:34rem;padding:10px 12px;margin:0 0 12px;border:1.5px solid var(--rule-2);border-radius:4px}
 input[type=url]::placeholder{color:var(--bone-2)}
+.card.check{margin:28px 0 16px}
+.consent{display:flex;gap:12px;align-items:flex-start;font-weight:400;max-width:34rem;margin:4px 0 20px}
+.consent input{flex:none;width:20px;height:20px;margin:3px 0 0;accent-color:var(--yellow)}
 .button{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;border-radius:99px;padding:11px 24px;cursor:pointer;border:1.5px solid transparent;text-decoration:none;transition:transform 120ms var(--out),background-color 160ms var(--out),border-color 160ms var(--out)}
 .button:active{transform:scale(.97)}
 .button.primary{background:var(--yellow);color:var(--ink)}
@@ -238,7 +259,7 @@ const missing = (session: Session | null): WebResponse =>
     '<h1>Not found</h1><p>That page does not exist, or it is not yours. <a href="/">Back to your sites</a></p>',
   );
 
-const signInPage = (demo: boolean): WebResponse =>
+const signInPage = (demo: boolean, check: boolean): WebResponse =>
   page(
     200,
     'Sign in',
@@ -246,11 +267,16 @@ const signInPage = (demo: boolean): WebResponse =>
     `<h1>Find what stops people using your site, and fix it</h1>
 <p class="lede">Tenji checks the pages of your site, makes each fix on a copy of the page and checks that it works, and changes your code only after you approve.</p>
 <ol class="intro">
-<li><span class="stop" aria-hidden="true">1</span><span><strong>Prove the site is yours</strong><span class="small">A meta tag, a file or a DNS record. Nobody can scan a site that is not theirs.</span></span></li>
-<li><span class="stop" aria-hidden="true">2</span><span><strong>Tenji checks it and makes the fixes</strong><span class="small">Each fix is tried on a copy of the page: the problem must be gone and nothing new may appear.</span></span></li>
+${
+  check
+    ? `<li><span class="stop" aria-hidden="true">1</span><span><strong>Check any site, without an account</strong><span class="small">Paste its address. Tenji lists what stops people using it and tests fixes for the three most serious kinds of problem.</span></span></li>
+<li><span class="stop" aria-hidden="true">2</span><span><strong>Connect the code, and prove the site is yours</strong><span class="small">Sign in, add a meta tag, a file or a DNS record, and pick the repository. Tenji then makes and tests a fix for every problem it can.</span></span></li>`
+    : `<li><span class="stop" aria-hidden="true">1</span><span><strong>Prove the site is yours</strong><span class="small">A meta tag, a file or a DNS record. Nobody can scan a site that is not theirs.</span></span></li>
+<li><span class="stop" aria-hidden="true">2</span><span><strong>Tenji checks it and makes the fixes</strong><span class="small">Each fix is tried on a copy of the page: the problem must be gone and nothing new may appear.</span></span></li>`
+}
 <li><span class="stop" aria-hidden="true">3</span><span><strong>You approve, it arrives as a pull request</strong><span class="small">Nothing reaches your code until you say so, and every fix can be undone.</span></span></li>
 </ol>
-<p class="on-wall row"><a class="button primary" href="/auth/github">Sign in with GitHub</a>${demo ? '<a class="button secondary" href="/demo">Watch Tenji check a sample shop</a>' : ''}</p>
+<p class="on-wall row">${check ? '<a class="button primary" href="/check">Check a site, no account needed</a>' : ''}<a class="button ${check ? 'secondary' : 'primary'}" href="/auth/github">Sign in with GitHub</a>${demo ? '<a class="button secondary" href="/demo">Watch Tenji check a sample shop</a>' : ''}</p>
 <p class="small">We read your GitHub name and primary email address. Nothing is changed in any repository until you connect one and approve a fix.</p>`,
   );
 
@@ -324,8 +350,6 @@ const runsOf = (tx: Tx, siteId: string) => tx<RunRow[]>`
   from scan_runs
   where site_id = ${siteId} and started_at is not null
   order by started_at desc, id limit 10`;
-
-const KEEP_WATCHING = '<a class="button primary" href="/demo">Keep watching</a>';
 
 function proofState(site: SiteRow, now: Date): string {
   const until = site.ownership_verified_at
@@ -538,12 +562,50 @@ ${repository}
 /** Answers an app route, or null when the path is not one. */
 export async function handleAppRequest(deps: AppDeps, req: Request): Promise<WebResponse | null> {
   const [pathname = '', query = ''] = req.path.split('?');
-  if (DEMO_CROP.test(pathname))
-    return deps.demo && req.method === 'GET' ? demoCrop(deps, deps.demo, pathname) : null;
+  const demoCropRef = DEMO_CROP.exec(pathname)?.[1];
+  if (demoCropRef)
+    return deps.demo && req.method === 'GET' ? demoCrop(deps, deps.demo, demoCropRef) : null;
   if (pathname === '/demo' || pathname === '/demo/scan' || pathname === '/demo/open')
     return deps.demo && req.method === (pathname === '/demo' ? 'GET' : 'POST')
-      ? demoRequest(deps, deps.demo, req.method, req.origin, pathname, query)
+      ? demoRequest(
+          deps,
+          { ...deps.demo, path: '/demo', free: false },
+          req.method,
+          req.origin,
+          pathname.slice('/demo'.length),
+          query,
+        )
       : null;
+  if (pathname === '/check')
+    return deps.check && (req.method === 'GET' || req.method === 'POST')
+      ? req.method === 'GET'
+        ? checkForm()
+        : startCheck(deps, deps.check, req)
+      : null;
+  const checkCrop = CHECK_CROP.exec(pathname);
+  if (checkCrop)
+    return deps.check && req.method === 'GET'
+      ? demoCrop(deps, { orgId: deps.check.orgId, siteId: checkCrop[1] ?? '' }, checkCrop[2] ?? '')
+      : null;
+  const checked = CHECK.exec(pathname);
+  if (checked) {
+    const action = checked[2] ?? '';
+    return deps.check && req.method === (action ? 'POST' : 'GET')
+      ? demoRequest(
+          deps,
+          {
+            orgId: deps.check.orgId,
+            siteId: checked[1] ?? '',
+            path: `/check/${checked[1] ?? ''}`,
+            free: true,
+          },
+          req.method,
+          req.origin,
+          action,
+          query,
+        )
+      : null;
+  }
   const site = SITE.exec(pathname);
   const run = req.method === 'POST' ? RUN.exec(pathname)?.[1] : undefined;
   const known =
@@ -558,7 +620,7 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
   const session = await sessionFrom(deps, req.cookie);
   if (!session)
     return req.method === 'GET' && pathname === '/'
-      ? signInPage(!!deps.demo)
+      ? signInPage(!!deps.demo, !!deps.check)
       : { status: 303, headers: { ...PRIVATE, location: '/' }, body: '' };
   const to = (location: string): WebResponse => ({
     status: 303,
@@ -721,13 +783,99 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
 
 const DEMO_CROP = /^\/demo\/crops\/(sha256\/[0-9a-f]{64}\.png)$/;
 
-/** A crop from one of the demo site's own runs (D-087); anything else is a 404. */
+/** The free check's form (FR-32, D-090): any site, no account, the visitor's word for permission. */
+function checkForm(error?: string, status = 400): WebResponse {
+  return page(
+    error ? status : 200,
+    'Check a site',
+    null,
+    `<h1>Check a site for accessibility problems</h1>
+<p class="lede">Paste a site’s address. Tenji opens up to 10 of its pages, finds what stops people using them, and makes and tests fixes for the three most serious kinds of problem. It takes a few minutes and needs no account.</p>
+${error ? `<p class="notice" role="alert">${esc(error)}</p>` : ''}
+<form method="post" action="/check" class="card check">
+<label for="url">Site address</label>
+<input type="url" id="url" name="url" required maxlength="2000" autocomplete="url" aria-describedby="url-help">
+<p class="small" id="url-help">For example https://www.example.com. A site under a path, such as https://you.github.io/shop/, is checked only under that path.</p>
+<label class="consent"><input type="checkbox" name="consent" value="yes" required><span>This is my site, or its owner has said I may check it.</span></label>
+<button type="submit" class="button primary">Check the site</button>
+</form>
+<p class="small">Tenji reads the pages as a visitor’s browser would and changes nothing on the site. The report is private: only people you give its link to can open it.</p>`,
+  );
+}
+
+/** Starts a free check, or sends the visitor to the one that already ran today (FR-32, D-090). */
+async function startCheck(
+  deps: AppDeps,
+  check: { orgId: string },
+  req: Request,
+): Promise<WebResponse> {
+  if (req.origin !== deps.baseUrl)
+    return {
+      status: 403,
+      headers: { ...PRIVATE, 'content-type': 'text/plain; charset=utf-8' },
+      body: 'This action must come from the app.',
+    };
+  const to = (location: string): WebResponse => ({
+    status: 303,
+    headers: { ...PRIVATE, location },
+    body: '',
+  });
+  const form = new URLSearchParams(req.body ?? '');
+  const siteUrl = siteUrlFrom(form.get('url') ?? '');
+  if (!siteUrl) return checkForm('Enter a full web address, such as https://www.example.com.');
+  if (form.get('consent') !== 'yes')
+    return checkForm(
+      'Tick the box to confirm the site is yours or that its owner gave you permission.',
+    );
+  const now = deps.clock.now();
+  const dayAgo = new Date(now.getTime() - DAY_MS);
+  const known = await asApp(deps.sql, check.orgId, async (tx) => {
+    const [row] = await tx<{ id: string; status: string | null }[]>`
+      select s.id, (
+        select r.status from scan_runs r
+        where r.site_id = s.id and r.started_at > ${dayAgo} and r.status <> 'failed'
+        order by r.started_at desc limit 1) as status
+      from sites s where s.base_url = ${siteUrl} and s.deleted_at is null limit 1`;
+    return row;
+  });
+  // One check a site a day: the same site again goes to the check it already has.
+  if (known?.status)
+    return to(
+      `/check/${known.id}?done=${known.status === 'ready' ? 'checked_today' : 'scan_running'}`,
+    );
+  if (deps.limits) {
+    const { limits } = deps;
+    const used = await asApp(deps.sql, check.orgId, (tx) => usageSince(tx, dayAgo));
+    if (used.scans >= limits.scansPerDay || used.costMicros >= limits.spendMicrosPerDay)
+      return checkForm(
+        'Tenji has run as many free checks as it can today. Please try again tomorrow.',
+        429,
+      );
+  }
+  if (!deps.startScan) return checkForm('Checks cannot start on this server.', 503);
+  const id =
+    known?.id ??
+    (await asApp(deps.sql, check.orgId, (tx) =>
+      registerSite(tx, { orgId: check.orgId, baseUrl: siteUrl }),
+    ));
+  const started = deps.startScan({
+    orgId: check.orgId,
+    siteId: id,
+    siteUrl,
+    requestedBy: 'free check',
+    connection: null,
+    fixes: CHECK_FIXES,
+  });
+  return to(`/check/${id}?done=${started ? 'scan_started' : 'scan_running'}`);
+}
+
+/** A crop from one of the site's own runs (D-087); anything else is a 404. */
 async function demoCrop(
   deps: AppDeps,
   demo: { orgId: string; siteId: string },
-  pathname: string,
+  name: string,
 ): Promise<WebResponse> {
-  const ref = `blob://${DEMO_CROP.exec(pathname)?.[1] ?? ''}`;
+  const ref = `blob://${name}`;
   const owned = await asApp(deps.sql, demo.orgId, async (tx) => {
     for (const run of await runsOf(tx, demo.siteId))
       if (await runHasCrop(tx, run.id, ref)) return true;
@@ -747,13 +895,17 @@ async function demoCrop(
   };
 }
 
-/** The public demo (D-078): the owner's sample site, scanned by anyone, one scan at a time. */
+/**
+ * A site anyone may watch being checked: the public demo (D-078), the owner's sample site scanned by
+ * anyone one scan at a time, or a free check (FR-32, D-090), started from /check.
+ * `action` is what follows the place's path: '', '/scan' or '/open'.
+ */
 async function demoRequest(
   deps: AppDeps,
-  demo: { orgId: string; siteId: string },
+  demo: { orgId: string; siteId: string; path: string; free: boolean },
   method: string,
   origin: string | null,
-  pathname: string,
+  action: string,
   query: string,
 ): Promise<WebResponse> {
   const to = (location: string): WebResponse => ({
@@ -790,22 +942,22 @@ async function demoRequest(
   if (!found) return missing(null);
   const latest = found.runs.find((r) => r.status === 'ready');
 
-  if (pathname === '/demo/open') {
-    if (!latest) return to('/demo');
+  if (action === '/open') {
+    if (!latest) return to(demo.path);
     const token = randomBytes(32).toString('base64url');
     await asApp(deps.sql, demo.orgId, (tx) =>
       createReportLink(tx, {
         orgId: demo.orgId,
         runId: latest.id,
         token,
-        expiresAt: new Date(now.getTime() + LINK_MS),
+        expiresAt: new Date(now.getTime() + (demo.free ? CHECK_LINK_MS : LINK_MS)),
         canReview: false,
       }),
     );
     return to(`/r/${token}`);
   }
 
-  if (pathname === '/demo/scan') {
+  if (action === '/scan') {
     if (found.runs.some(running) || !deps.startScan) return to('/demo?done=scan_running');
     if (deps.limits) {
       const used = await asApp(deps.sql, demo.orgId, (tx) =>
@@ -841,26 +993,41 @@ async function demoRequest(
         ? (NOTICES[done] ?? '')
         : '';
   const site = new URL(found.row.base_url);
-  const cropUrl = (ref: string) => `/demo/crops/${ref.slice('blob://'.length)}`;
+  const cropUrl = (ref: string) => `${demo.path}/crops/${ref.slice('blob://'.length)}`;
+  const open = `<form method="post" action="${demo.path}/open"><button type="submit" class="button primary">Open the report</button></form>`;
   const actions = (v: DemoView) =>
-    `${v.phase === 'done' ? '<form method="post" action="/demo/open"><button type="submit" class="button primary">Open the report</button></form>' : ''}<form method="post" action="/demo/scan"><button type="submit" class="button ${v.phase === 'done' ? 'secondary' : 'primary'}">${v.phase === 'done' ? 'Check it again' : 'Start the check'}</button></form>`;
+    demo.free
+      ? `${v.phase === 'done' ? open : ''}<a class="button ${v.phase === 'done' ? 'secondary' : 'primary'}" href="/check">Check another site</a>`
+      : `${v.phase === 'done' ? open : ''}<form method="post" action="/demo/scan"><button type="submit" class="button ${v.phase === 'done' ? 'secondary' : 'primary'}">${v.phase === 'done' ? 'Check it again' : 'Start the check'}</button></form>`;
+  const keepWatching = `<a class="button primary" href="${demo.path}">Keep watching</a>`;
+  const invite = demo.free
+    ? 'Nothing has been checked here yet. Start a check from the free check page.'
+    : undefined;
   const busyPhase = (v: DemoView) =>
     v.phase === 'starting' || v.phase === 'scanning' || v.phase === 'fixing';
 
   const first = await demoView(deps, demo, found.row.base_url, waiting);
   const busy = busyPhase(first);
   const stopped = !busy && found.runs[0]?.status === 'failed';
+  const name = `${site.host}${site.pathname.replace(/\/$/, '')}`;
+  const title = demo.free ? `A free check of ${name}` : 'Watch Tenji check a sample shop';
+  const lede = demo.free
+    ? 'Tenji opens up to 10 pages of the site, finds what stops people using them, and makes and tests fixes for the three most serious kinds of problem. It takes a few minutes. Keep this page’s address to come back to the report.'
+    : 'This shop was built with real accessibility problems. Start a check and watch Tenji open each page, find what stops people using it, write a repair and test it on a copy of the page. It takes about three minutes.';
+  const stoppedNote = demo.free
+    ? 'This check stopped before it finished. You can start it again from the free check page.'
+    : 'The last check stopped before it finished. What you see below is from the check before it.';
   const res = page(
     200,
-    'Watch Tenji check a sample shop',
+    title,
     null,
-    `<h1>Watch Tenji check a sample shop</h1>
-<p class="lede">This shop was built with real accessibility problems. Start a check and watch Tenji open each page, find what stops people using it, write a repair and test it on a copy of the page. It takes about three minutes.</p>
+    `<h1>${esc(title)}</h1>
+<p class="lede">${lede}</p>
 ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
-${stopped ? '<p class="notice" role="status">The last check stopped before it finished. What you see below is from the check before it.</p>' : ''}
+${stopped ? `<p class="notice" role="status">${stoppedNote}</p>` : ''}
 <section class="studio" aria-labelledby="shop">
-<header class="studio-head"><h2 id="shop"><a href="${esc(found.row.base_url)}">${esc(site.host)}${esc(site.pathname.replace(/\/$/, ''))}</a></h2><p class="small">Up to 10 pages. Nothing is changed on the shop itself.</p></header>
-<div class="reel"${busy ? ' aria-live="polite"' : ''}>${frameOf(first, { cropUrl, actions: actions(first), live: busy })}${busy ? '<!--more-->' : ''}</div>
+<header class="studio-head"><h2 id="shop"><a href="${esc(found.row.base_url)}">${esc(name)}</a></h2><p class="small">Up to 10 pages. Nothing is changed on the ${demo.free ? 'site' : 'shop'} itself.</p></header>
+<div class="reel"${busy ? ' aria-live="polite"' : ''}>${frameOf(first, { cropUrl, actions: actions(first), live: busy, ...(invite ? { invite } : {}) })}${busy ? '<!--more-->' : ''}</div>
 </section>`,
   );
   if (!busy) return res;
@@ -878,7 +1045,7 @@ ${stopped ? '<p class="notice" role="status">The last check stopped before it fi
       },
       () =>
         Promise.resolve(
-          frameOf(previous, { cropUrl, actions: KEEP_WATCHING, live: false, previous }),
+          frameOf(previous, { cropUrl, actions: keepWatching, live: false, previous }),
         ),
       tail,
     ),

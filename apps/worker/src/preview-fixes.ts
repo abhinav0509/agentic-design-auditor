@@ -53,16 +53,43 @@ export async function previewFixes(
     limits?: FixerLimits;
     /** Fix jobs at once; the queue's skip-locked claim keeps workers off each other's jobs. */
     concurrency?: number;
+    /**
+     * Try at most this many fixes, one per rule, most severe first (FR-32, D-090). The other jobs
+     * stay queued: they wait for the site's code.
+     */
+    max?: number;
   },
   { orgId, runId }: { orgId: string; runId: string },
 ): Promise<void> {
   const app = <T>(fn: Parameters<typeof asApp<T>>[2]) => asApp(deps.sql, orgId, fn);
+  const max = deps.max;
+  // The first job of each rule, most severe rules first, then in the order the scan found them.
+  const only =
+    max === undefined
+      ? undefined
+      : await asApp(deps.sql, orgId, async (tx) =>
+          (
+            await tx<{ fingerprint: string }[]>`
+              select fingerprint from (
+                select distinct on (f.rule_id) j.fingerprint, f.impact, j.created_at, j.id
+                from fix_jobs j
+                join findings f on f.run_id = j.run_id and f.fingerprint = j.fingerprint
+                where j.run_id = ${runId}
+                order by f.rule_id,
+                  array_position(array['critical', 'serious', 'moderate', 'minor'], f.impact),
+                  j.created_at, j.id
+              ) first_of_each_rule
+              order by array_position(array['critical', 'serious', 'moderate', 'minor'], impact)
+                nulls last, created_at, id
+              limit ${max}`
+          ).map((r) => r.fingerprint),
+        );
   /** Claims and runs jobs until the queue is empty (true) or the org is paused (false). */
   const worker = async (): Promise<boolean> => {
     for (;;) {
       // FR-28: a paused org claims nothing; queued jobs wait for the org to resume.
       if (await app((tx) => agentPaused(tx))) return false;
-      const job = await app((tx) => claimFixJob(tx, { runId }));
+      const job = await app((tx) => claimFixJob(tx, { runId, ...(only ? { only } : {}) }));
       if (!job) return true;
       const attempt = job.attempts;
       try {

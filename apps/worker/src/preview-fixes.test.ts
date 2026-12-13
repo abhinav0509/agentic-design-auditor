@@ -187,3 +187,54 @@ it('FR-29, D-083: a fix shows the element where it sits on the page, the scan sh
   expect(row?.shot).toMatch(/^blob:/);
   expect(row?.crop).toBe(row?.shot);
 }, 120_000);
+
+it('FR-32: with `max`, only that many fixes are tried, one per rule, most severe first; the rest wait for the code', async () => {
+  // Two images with no text (critical), a field with no label (critical), no page language (serious).
+  const mixed = PAGE.replace('<html lang="en-GB">', '<html>')
+    .replace('<label for="news-email">Email address</label>', '')
+    .replace('<img', '<img src="/img/a.jpg"><img');
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  const page = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await page.route('**/*', (route) =>
+    route.request().url() === URL_
+      ? route.fulfill({ contentType: 'text/html', body: mixed })
+      : route.abort(),
+  );
+  await guardContext(page, () => Promise.resolve(['93.184.215.14']));
+  const blobs = new InMemoryBlobStore();
+  await scanRun({ sql: db.sql, context: page, blobs }, { orgId: ORG, runId, urls: [URL_] });
+  await page.close();
+  const ask = toolUse([
+    'submit_proposal',
+    {
+      kind: 'needs_input',
+      title: 'Ask',
+      rationale: 'Unclear purpose.',
+      confidence: 0.4,
+      question: { text: 'What is this for?', options: ['Skip'] },
+    },
+  ]);
+  const llm = { complete: () => Promise.resolve(ask) };
+
+  await previewFixes(
+    { sql: db.sql, browser, llm, clock, ids, blobs, concurrency: 3, max: 2 },
+    { orgId: ORG, runId },
+  );
+
+  const jobs = await db.sql<{ status: string; rule_id: string; impact: string }[]>`
+    select distinct on (j.id) j.status, f.rule_id, f.impact
+    from fix_jobs j join findings f on f.run_id = j.run_id and f.fingerprint = j.fingerprint
+    where j.run_id = ${runId}`;
+  const tried = jobs.filter((j) => j.status !== 'queued');
+  expect(jobs.length).toBeGreaterThanOrEqual(4);
+  expect(tried).toHaveLength(2);
+  expect(new Set(tried.map((j) => j.rule_id)).size).toBe(2);
+  expect(tried.every((j) => j.impact === 'critical')).toBe(true);
+  const [status] = await db.sql`select status from scan_runs where id = ${runId}`;
+  expect(status).toEqual({ status: 'ready' });
+}, 120_000);

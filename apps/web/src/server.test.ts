@@ -76,6 +76,24 @@ it('addendum 2.7: sign-in is rate limited per client address, and the limit rese
   expect((await get('/auth/github', from)).status).toBe(302);
 });
 
+it('FR-32: one address may start at most five free checks a day', async () => {
+  const post = (ip: string) =>
+    fetch(`${base}/check`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'fly-client-ip': ip, 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'url=https%3A%2F%2Fsite.example.test&consent=yes',
+    });
+  for (let i = 0; i < 5; i++) expect((await post('203.0.113.50')).status).not.toBe(429);
+  const over = await post('203.0.113.50');
+  expect(over.status).toBe(429);
+  expect(await over.text()).toContain('tomorrow');
+  expect((await post('203.0.113.51')).status).not.toBe(429);
+
+  now = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  expect((await post('203.0.113.50')).status).not.toBe(429);
+});
+
 it('a request body over the cap is refused', async () => {
   const res = await fetch(`${base}/sites`, {
     method: 'POST',

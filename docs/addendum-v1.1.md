@@ -86,6 +86,8 @@ The alt text and label text must be written in the document's language. For page
 
 **FR-30 (D-041):** for the URL-only report tier only, a verified email on the site's registrable domain (never a free-mail domain) also counts. It unlocks a capped report scan (10 public pages), never fixes, scheduled scans or larger crawls.
 
+**FR-32 (D-090, 2026-12-13):** a free check from a URL needs no proof. Anyone who confirms they own the site or have the owner's permission gets a capped scan (10 public pages, one per site per day) and a private report, with tested fixes for at most three kinds of issue. Proof (FR-04a) is still needed before a full scan with fixes, and before anything reaches a repository.
+
 ### 2.2 SSRF: enforce at the network layer, not just in app code
 
 Playwright loads sub-resources, redirects, iframes and websockets that an app-level URL check never sees.
