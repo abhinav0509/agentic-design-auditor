@@ -197,3 +197,93 @@ describe('buildReport: agent review', () => {
     expect(buildReport(input()).review).toBeNull();
   });
 });
+
+describe('buildReport: one cause, one entry (D-085)', () => {
+  const broken = (ruleId: string, selector: string, pageUrl = SITE) =>
+    issue({ ruleId, selector, pageUrl, impact: 'serious', help: 'axe words', tags: ['wcag131'] });
+
+  it('FR-29: the four rules a badly built menu breaks read as one problem', () => {
+    const r = buildReport(
+      input({
+        issues: [
+          broken('list', 'ul'),
+          { ...broken('aria-required-parent', 'li'), impact: 'critical' },
+          broken('listitem', 'li'),
+          broken('aria-required-children', 'nav > ul'),
+          issue({}),
+        ],
+      }),
+    );
+
+    expect(r.groups).toHaveLength(2);
+    expect(r.groups[0]).toMatchObject({
+      title: 'Menus and lists are not put together properly',
+      impact: 'critical',
+      refs: ['WCAG 1.3.1'],
+      count: 4,
+    });
+  });
+
+  it('FR-29: an element that repeats on other pages is listed once, with its pages', () => {
+    const about = 'https://acme.test/about';
+    const r = buildReport(
+      input({
+        issues: [
+          issue({ selector: 'nav a' }),
+          issue({ selector: 'nav a', pageUrl: about }),
+          issue({ selector: 'footer a' }),
+        ],
+      }),
+    );
+
+    expect(r.groups[0]?.count).toBe(3);
+    expect(r.groups[0]?.elements.map((e) => [e.selector, e.pages])).toEqual([
+      ['nav a', [SITE, about]],
+      ['footer a', [SITE]],
+    ]);
+  });
+
+  it('FR-29: weak contrast is counted by pair of colours, most used first', () => {
+    const faint = (selector: string, bg: string, ratio: number) =>
+      issue({
+        ruleId: 'color-contrast',
+        selector,
+        colors: { text: '#3776ab', background: bg, ratio, needed: 4.5 },
+      });
+    const r = buildReport(
+      input({
+        issues: [
+          faint('p', '#e6e8ea', 3.93),
+          faint('a', '#f2f4f6', 4.38),
+          faint('b', '#f2f4f6', 4.38),
+          issue({ ruleId: 'color-contrast', selector: 'i' }),
+        ],
+      }),
+    );
+
+    expect(r.groups).toHaveLength(1);
+    expect(r.groups[0]?.colors).toEqual([
+      { text: '#3776ab', background: '#f2f4f6', ratio: 4.38, needed: 4.5, count: 2 },
+      { text: '#3776ab', background: '#e6e8ea', ratio: 3.93, needed: 4.5, count: 1 },
+    ]);
+  });
+
+  it('FR-17: a problem says what it means for people; a rule we do not know keeps its own words', () => {
+    const r = buildReport(
+      input({
+        issues: [
+          issue({
+            ruleId: 'tabindex',
+            help: 'Elements should not have tabindex greater than zero',
+          }),
+          issue({ ruleId: 'brand-new-rule', help: 'A rule axe added last week' }),
+        ],
+      }),
+    );
+
+    const by = Object.fromEntries(r.groups.map((g) => [g.rule, g]));
+    expect(by['tabindex']?.title).toBe('The Tab key jumps around the page');
+    expect(by['tabindex']?.why).toMatch(/keyboard/);
+    expect(by['brand-new-rule']).toMatchObject({ title: 'A rule axe added last week', why: null });
+  });
+});
