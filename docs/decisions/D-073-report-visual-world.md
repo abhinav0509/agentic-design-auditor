@@ -1,6 +1,7 @@
 # D-073: The report's visual world is an audio guide
 
 - **Date:** 2026-12-12
+- **Status:** the green wall is replaced by D-087 (dark studio for the app) and D-088 (paper for the report). The stops and plain words stay.
 - **Decision:** the URL-only report, and the reviewer page that shares its renderer, is set as a museum audio guide. A painted gallery wall (deep green) frames the page. Each finding is a white label at a numbered yellow stop. The only values are wall, label, ink and Tenji yellow.
   - **Type:** Atkinson Hyperlegible Next for text and Atkinson Hyperlegible Mono for code. Both were made by the Braille Institute for readers with low vision, and both are under the SIL Open Font License.
   - **Fonts are inlined** as base64 WOFF2 (Latin only, about 60 KB), so a report that is saved, emailed or printed reads the same without fetching anything. The report CSP gains `font-src data:` and nothing else.

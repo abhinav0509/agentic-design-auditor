@@ -8,6 +8,7 @@ import {
   siteConnection,
   startSession,
 } from '@beacon/db';
+import { InMemoryBlobStore } from '@beacon/core/testing';
 import { createTestDb, type TestDb } from '@beacon/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { handleAppRequest, type AppDeps } from './app-route.ts';
@@ -22,6 +23,8 @@ const started: unknown[] = [];
 let accepting = true;
 let limits: AppDeps['limits'];
 let demo: AppDeps['demo'];
+let live: AppDeps['live'];
+const blobs = new InMemoryBlobStore();
 const orgs: Record<string, string> = {};
 
 function deps(): AppDeps {
@@ -37,6 +40,8 @@ function deps(): AppDeps {
     },
     ...(limits ? { limits } : {}),
     ...(demo ? { demo } : {}),
+    ...(live ? { live } : {}),
+    blobs,
     listRepos: (installationId) => {
       listed.push(installationId);
       return Promise.resolve([
@@ -63,6 +68,12 @@ const call = (method: string, path: string, who: string | null, body = '', origi
     body,
   });
 const text = (r: { body: string | Uint8Array } | null) => String(r?.body);
+/** The whole page a streamed response sends, body then every later part. */
+async function whole(r: Awaited<ReturnType<typeof call>>): Promise<string> {
+  let page = String(r?.body);
+  for await (const part of r?.stream ?? []) page += part;
+  return page;
+}
 
 async function siteId(url: string): Promise<string> {
   const [row] = await db.sql<{ id: string }[]>`select id from sites where base_url = ${url}`;
@@ -363,7 +374,7 @@ it('NFR-05: an organisation over its daily scans or model spend cannot start ano
   }
 });
 
-it('FR-05: the site page shows a starting or running scan and refreshes itself until it ends', async () => {
+it('FR-05, D-086: the site page shows a starting or running scan and streams it live until it ends, with no refresh', async () => {
   const path = await provenSite('https://progress.test', 'session-bo');
   const id = path.split('/').at(-1) ?? '';
   const refresh = `<meta http-equiv="refresh" content="5;url=${path}">`;
@@ -371,10 +382,15 @@ it('FR-05: the site page shows a starting or running scan and refreshes itself u
   // Just after the click the run may not be written yet: the page still says a scan is under way.
   const starting = text(await call('GET', `${path}?done=scan_started`, 'session-bo'));
   expect(starting).toContain('Scanning');
-  expect(starting).toContain(refresh);
+  expect(starting).not.toContain(refresh);
+  live = { steps: 0 };
+  expect((await call('GET', `${path}?done=scan_started`, 'session-bo'))?.stream).toBeDefined();
 
   await addRun(id, orgs['bo'] ?? '', 'scanning');
-  expect(text(await call('GET', path, 'session-bo'))).toContain(refresh);
+  const running = await call('GET', path, 'session-bo');
+  expect(text(running)).not.toContain(refresh);
+  expect(running?.stream).toBeDefined();
+  live = undefined;
 
   await db.sql`update scan_runs set status = 'ready' where site_id = ${id}`;
   expect(text(await call('GET', path, 'session-bo'))).not.toContain('http-equiv="refresh"');
@@ -448,7 +464,7 @@ it('D-078: the demo scans only from the app pages, one at a time, within the day
     returning id`;
   const running = text(await call('GET', '/demo', null));
   expect(running).toContain('aria-current="step"');
-  expect(running).toContain('http-equiv="refresh"');
+  expect(running).not.toContain('http-equiv="refresh"');
   expect(running).not.toContain('action="/demo/scan"');
   expect((await call('POST', '/demo/scan', null))?.headers['location']).toBe(
     '/demo?done=scan_running',
@@ -530,4 +546,135 @@ it('D-082: the demo page shows the work as it happens, each page with its proble
   expect(done).toContain('Add alt text to the &lt;logo&gt;');
   await db.sql`update scan_runs set started_at = ${NOW} where id = ${runId}`;
   demo = undefined;
+});
+
+async function liveRun(url: string): Promise<{ site: string; run: string; org: string }> {
+  const org = orgs['ada'] ?? '';
+  await asApp(
+    db.sql,
+    org,
+    (tx) =>
+      tx`insert into sites (org_id, base_url, ownership_verified_at) values (${org}, ${url}, ${NOW})`,
+  );
+  const site = await siteId(url);
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${org}, ${site}, 'fixing', 'none', 'none', 'none', 'none', '{}', 'axe',
+      ${new Date(NOW.getTime() - 102_000)})
+    returning id`;
+  return { site, run: run?.id ?? '', org };
+}
+
+it('D-089: the demo counts problems by cause, as the report does, so the same mistake twice is one problem', async () => {
+  const { site, run, org } = await liveRun('https://causes.example.test/');
+  demo = { orgId: org, siteId: site };
+  const [page] = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url) values (${org}, ${run}, 'https://causes.example.test/')
+    returning id`;
+  await db.sql`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet) values
+      (${org}, ${run}, ${page?.id ?? ''}, 'c1', 'image-alt', 'critical', 'img.a', '<img class="a">'),
+      (${org}, ${run}, ${page?.id ?? ''}, 'c2', 'image-alt', 'critical', 'img.b', '<img class="b">'),
+      (${org}, ${run}, ${page?.id ?? ''}, 'c3', 'list', 'serious', 'ul', '<ul>'),
+      (${org}, ${run}, ${page?.id ?? ''}, 'c4', 'listitem', 'serious', 'li', '<li>')`;
+  await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
+  try {
+    const done = text(await call('GET', '/demo', null));
+    expect(done).toContain('Checked 1 page and found 2 problems');
+    expect(done).toMatch(/Home page[^]*2 problems/);
+  } finally {
+    await db.sql`update scan_runs set started_at = ${NOW} where id = ${run}`;
+    demo = undefined;
+  }
+});
+
+it('D-086: the running demo streams a new view each time the work changes, with no refresh, and ends when the run is ready', async () => {
+  const { site, run, org } = await liveRun('https://stream.example.test/');
+  demo = { orgId: org, siteId: site };
+  const [page] = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url, served_html)
+    values (${org}, ${run}, 'https://stream.example.test/shop.html', '<title>Shop | Fern &amp; Clay</title>')
+    returning id`;
+  const [finding] = await db.sql<{ id: string }[]>`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet)
+    values (${org}, ${run}, ${page?.id ?? ''}, 'f1', 'image-alt', 'critical', 'img', '<img>')
+    returning id`;
+  const ticks = [
+    () => Promise.resolve(), // nothing changed: no new view
+    () =>
+      db.sql`insert into fix_previews (org_id, run_id, finding_id, rule_id, title, rationale,
+          before_html, after_html, announced_before, announced_after, verified)
+        values (${org}, ${run}, ${finding?.id ?? ''}, 'image-alt', 'Add alt text to the mug photo',
+          'I looked at the image. It shows a speckled mug.', '<img>', '<img alt="x">',
+          '- img', '- img "Speckled cream mug"', true)`.then(() => undefined),
+    () => db.sql`update scan_runs set status = 'ready' where id = ${run}`.then(() => undefined),
+  ];
+  live = { steps: 10, wait: () => (ticks.shift() ?? (() => Promise.resolve()))() };
+  try {
+    const res = await call('GET', '/demo', null);
+    expect(text(res)).not.toContain('http-equiv="refresh"');
+    expect(text(res)).toContain('1:42');
+    expect(text(res)).toContain('Shop');
+    const page = await whole(res);
+    expect(page.match(/<div class="frame/g)?.length).toBe(3);
+    expect(page).toContain('I looked at the image. It shows a speckled mug.');
+    expect(page).toContain('Image, with no name');
+    expect(page).toContain('“Speckled cream mug”, image');
+    expect(page).toContain('Checked 1 page and found 1 problem');
+    expect(page).toContain('action="/demo/open"');
+    expect(page.trimEnd().endsWith('</html>')).toBe(true);
+  } finally {
+    live = undefined;
+    demo = undefined;
+    await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
+  }
+});
+
+it('D-086: a stream that reaches its time limit closes the page with a link to keep watching', async () => {
+  const { site, run, org } = await liveRun('https://limit.example.test/');
+  demo = { orgId: org, siteId: site };
+  live = { steps: 2, wait: () => Promise.resolve() };
+  try {
+    const page = await whole(await call('GET', '/demo', null));
+    expect(page).toContain('<a class="button primary" href="/demo">Keep watching</a>');
+    expect(page.trimEnd().endsWith('</html>')).toBe(true);
+  } finally {
+    live = undefined;
+    demo = undefined;
+    await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
+  }
+});
+
+it('D-087: the demo shows the element on the bench from its own run, and serves no other crop', async () => {
+  const { site, run, org } = await liveRun('https://bench.example.test/');
+  demo = { orgId: org, siteId: site };
+  const png = new Uint8Array([137, 80, 78, 71, 1]);
+  const ref = await blobs.put(png, 'image/png');
+  const stranger = await blobs.put(new Uint8Array([137, 80, 78, 71, 2]), 'image/png');
+  const [page] = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url) values (${org}, ${run}, 'https://bench.example.test/')
+    returning id`;
+  await db.sql`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet, evidence)
+    values (${org}, ${run}, ${page?.id ?? ''}, 'f1', 'image-alt', 'critical', 'img', '<img>',
+      ${db.sql.json({ crop: ref })})`;
+  await db.sql`insert into fix_jobs (org_id, run_id, fingerprint, status) values (${org}, ${run}, 'f1', 'running')`;
+  live = { steps: 0 };
+  try {
+    const html = text(await call('GET', '/demo', null));
+    const src = `/demo/crops/${ref.slice('blob://'.length)}`;
+    expect(html).toContain(`src="${src}"`);
+    expect(html).toContain('Images need a text alternative');
+    const img = await call('GET', src, null);
+    expect(img?.headers['content-type']).toBe('image/png');
+    expect(img?.body).toEqual(png);
+    expect(
+      (await call('GET', `/demo/crops/${stranger.slice('blob://'.length)}`, null))?.status,
+    ).toBe(404);
+  } finally {
+    live = undefined;
+    demo = undefined;
+    await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
+  }
 });

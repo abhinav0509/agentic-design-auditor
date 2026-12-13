@@ -193,3 +193,37 @@ it('addendum 2.7, D-078: behind Cloud Run the client is the last forwarded addre
     (await get('/auth/github', { 'x-forwarded-for': '198.51.100.7, 198.51.100.8' })).status,
   ).toBe(302);
 });
+
+it('D-086: a streamed response sends its body at once, then each later part as it comes', async () => {
+  const { writeResponse } = await import('./server.ts');
+  const http = await import('node:http');
+  let release: () => void = () => undefined;
+  const later = new Promise<void>((done) => (release = done));
+  async function* parts() {
+    yield '<p>two</p>';
+    await later;
+    yield '<p>three</p>';
+  }
+  const one = http.createServer((_, res) => {
+    void writeResponse(
+      res,
+      { status: 200, headers: {}, body: '<p>one</p>', stream: parts() },
+      false,
+    );
+  });
+  await new Promise<void>((done) => one.listen(0, '127.0.0.1', done));
+  try {
+    const res = await fetch(`http://127.0.0.1:${String((one.address() as AddressInfo).port)}/`);
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let seen = '';
+    while (!seen.includes('<p>two</p>')) seen += decoder.decode((await reader.read()).value);
+    expect(seen).toBe('<p>one</p><p>two</p>');
+    release();
+    for (let r = await reader.read(); !r.done; r = await reader.read())
+      seen += decoder.decode(r.value);
+    expect(seen).toBe('<p>one</p><p>two</p><p>three</p>');
+  } finally {
+    await new Promise((done) => one.close(done));
+  }
+});
