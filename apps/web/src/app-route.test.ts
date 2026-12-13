@@ -566,6 +566,29 @@ async function liveRun(url: string): Promise<{ site: string; run: string; org: s
   return { site, run: run?.id ?? '', org };
 }
 
+it('D-089: the demo counts problems by cause, as the report does, so the same mistake twice is one problem', async () => {
+  const { site, run, org } = await liveRun('https://causes.example.test/');
+  demo = { orgId: org, siteId: site };
+  const [page] = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url) values (${org}, ${run}, 'https://causes.example.test/')
+    returning id`;
+  await db.sql`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet) values
+      (${org}, ${run}, ${page?.id ?? ''}, 'c1', 'image-alt', 'critical', 'img.a', '<img class="a">'),
+      (${org}, ${run}, ${page?.id ?? ''}, 'c2', 'image-alt', 'critical', 'img.b', '<img class="b">'),
+      (${org}, ${run}, ${page?.id ?? ''}, 'c3', 'list', 'serious', 'ul', '<ul>'),
+      (${org}, ${run}, ${page?.id ?? ''}, 'c4', 'listitem', 'serious', 'li', '<li>')`;
+  await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
+  try {
+    const done = text(await call('GET', '/demo', null));
+    expect(done).toContain('Checked 1 page and found 2 problems');
+    expect(done).toMatch(/Home page[^]*2 problems/);
+  } finally {
+    await db.sql`update scan_runs set started_at = ${NOW} where id = ${run}`;
+    demo = undefined;
+  }
+});
+
 it('D-086: the running demo streams a new view each time the work changes, with no refresh, and ends when the run is ready', async () => {
   const { site, run, org } = await liveRun('https://stream.example.test/');
   demo = { orgId: org, siteId: site };
