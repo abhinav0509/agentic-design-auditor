@@ -100,6 +100,8 @@ export type Report = {
   }[];
   fixes: {
     id: string;
+    /** The rule it fixes, so it shares that issue's stop number (D-079). */
+    rule: string;
     title: string;
     status: string;
     /** What the status means to the reader; a fix in a PR names it. */
@@ -203,6 +205,7 @@ function fixesOf(input: ReportInput): Report['fixes'] {
     const pr = prs.find((p) => p.proposalIds.includes(f.id));
     return {
       id: f.id,
+      rule: f.ruleId,
       title: f.title,
       status: f.status,
       statusLabel:

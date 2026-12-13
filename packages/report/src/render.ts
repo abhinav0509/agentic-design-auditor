@@ -111,7 +111,7 @@ html{scroll-behavior:smooth}
 .chip.critical::before,.chip.serious::before{background:currentColor}
 .chip.moderate::before{border-radius:1px}
 .announced{border-collapse:collapse;margin:18px 0;width:100%;background:var(--tint);border:1px solid #e6d7a8;border-radius:4px}
-.announced caption{text-align:left;font-size:.8rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);padding:0 0 6px}
+.announced caption{text-align:left;font-size:.9rem;font-weight:700;color:var(--ink-2);padding:0 0 6px}
 .announced th,.announced td{padding:10px 14px;text-align:left;vertical-align:top;border-top:1px solid #e6d7a8}
 .announced th{width:7.5rem;font-weight:700;color:var(--ink-2)}
 .announced td code{font:inherit;font-size:1.05rem}
@@ -164,11 +164,19 @@ function where(
     : '';
 }
 
+/** A fix for the code, as the route names it (D-079). A rejected or replaced fix is no fix. */
+const FIX_STATE: Record<string, string> = {
+  pending: 'Waiting for you',
+  approved: 'Approved',
+  applied: 'In a pull request',
+  merged: 'Merged',
+};
+
 function group(
   g: Report['groups'][number],
   i: number,
   cropUrl: (ref: string) => string,
-  fix: number,
+  fix: string | null,
 ): string {
   const refs =
     g.kind === 'best-practice'
@@ -184,17 +192,16 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
     )
     .join('\n');
   // An issue with a fix above points to it, so the reader meets each screenshot once (D-076).
-  const shown =
-    fix >= 0
-      ? `<p class="small">Tenji has a fix ready for this. <a href="#p${String(fix)}">See it at stop ${String(i + 1)}<span class="visually-hidden">: ${esc(g.title)}</span></a>.</p>`
-      : where(g.instances, cropUrl);
+  const shown = fix
+    ? `<p class="small">Tenji has a fix ready for this. <a href="${fix}">See it at stop ${String(i + 1)}<span class="visually-hidden">: ${esc(g.title)}</span></a>.</p>`
+    : where(g.instances, cropUrl);
   return `<li class="card" data-stop="${String(i + 1)}">
 <h3 id="g${String(i)}">${esc(g.title)}</h3>
 <ul class="chips" aria-label="Severity and references">
 <li class="chip ${esc(g.impact)}">${esc(IMPACT_LABEL[g.impact] ?? g.impact)}</li>${refs}
 </ul>
 <p class="small">${plural(g.count, 'element')} flagged.${
-    g.fixable ? ' With access to the site’s code, Tenji can propose a tested fix.' : ''
+    g.fixable && !fix ? ' With access to the site’s code, Tenji can propose a tested fix.' : ''
   }</p>
 ${shown}
 <details>
@@ -303,7 +310,7 @@ ${q.question.options
 </form>`;
   const items = questions
     .map(
-      (q) => `<li class="card">
+      (q) => `<li class="card" data-stop="?">
 <h3>${esc(q.title)}</h3>
 <ul class="chips" aria-label="Status"><li class="chip">Waiting for an answer</li></ul>
 <p class="small">On ${pageLink(q.pageUrl)}, in <code>${esc(q.file)}</code>.</p>
@@ -325,6 +332,7 @@ ${items}
 function fixesSection(
   fixes: Report['fixes'],
   cropUrl: (ref: string) => string,
+  stopOf: (rule: string) => number,
   review?: RenderOptions['review'],
 ): string {
   // Reviewer controls (D-055): plain forms, no script. Only the reviewer page passes `review`.
@@ -340,7 +348,7 @@ function fixesSection(
   const items = fixes
     .map((f, i) => {
       const announced = f.announced ? announcedTable(f.announced) : '';
-      return `<li class="card">
+      return `<li class="card" id="f${String(i)}" data-stop="${stopOf(f.rule) > 0 ? String(stopOf(f.rule)) : '•'}">
 <h3 id="fix${String(i)}">${esc(f.title)}</h3>
 <ul class="chips" aria-label="Status and risk"><li class="chip">${esc(f.statusLabel)}</li>${f.riskLabel ? `<li class="chip">${esc(f.riskLabel)}</li>` : ''}</ul>
 <p class="small">On ${pageLink(f.pageUrl)}, in <code>${esc(f.file)}</code>.${
@@ -436,13 +444,24 @@ export function renderReport(report: Report, options: RenderOptions): string {
   const site = host(options.siteUrl);
   const t = report.totals;
   // One stop number per kind of issue, used by the route, its fix and the issue itself (D-076).
-  const fixOf = (rule: string) => report.previews.findIndex((p) => p.rule === rule && p.verified);
   const stopOf = (rule: string) => report.groups.findIndex((g) => g.rule === rule) + 1;
+  // Fixes in route order, so their stop numbers count up like the route's (D-079).
+  const fixes = [...report.fixes].sort(
+    (a, b) => (stopOf(a.rule) || Infinity) - (stopOf(b.rule) || Infinity),
+  );
+  /** Where an issue's fix is and what state it is in: a checked preview, or a fix for the code. */
+  const fixOf = (rule: string): { href: string; state: string } | null => {
+    const preview = report.previews.findIndex((p) => p.rule === rule && p.verified);
+    if (preview >= 0) return { href: `#p${String(preview)}`, state: 'Fix ready' };
+    const i = fixes.findIndex((f) => f.rule === rule && Object.hasOwn(FIX_STATE, f.status));
+    const fix = fixes[i];
+    return fix ? { href: `#f${String(i)}`, state: FIX_STATE[fix.status] ?? '' } : null;
+  };
   const issues =
     report.groups.length === 0
       ? '<p>No issues were flagged on the scanned pages. That does not mean the pages have no barriers: see what this report does not cover.</p>'
-      : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl, fixOf(g.rule))).join('\n')}\n</ol>`;
-  const ready = report.groups.filter((g) => fixOf(g.rule) >= 0).length;
+      : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl, fixOf(g.rule)?.href ?? null)).join('\n')}\n</ol>`;
+  const ready = report.groups.filter((g) => fixOf(g.rule)).length;
   const route = report.groups.length
     ? `<ol class="route" aria-label="Every kind of issue, in order">${report.groups
         .map((g, i) => {
@@ -452,7 +471,7 @@ export function renderReport(report: Report, options: RenderOptions): string {
             pages.length === 1
               ? pagePath(pages[0] ?? '', options.siteUrl)
               : `${String(pages.length)} pages`;
-          return `<li class="${fix >= 0 ? 'ready' : 'found'}"><a href="#${fix >= 0 ? `p${String(fix)}` : `g${String(i)}`}"><span class="stop" aria-hidden="true">${String(i + 1)}</span><span class="what">${esc(g.title)}<span class="page">${esc(where)}${g.count > 1 ? `, ${plural(g.count, 'element')}` : ''}</span></span><span class="state">${fix >= 0 ? 'Fix ready' : 'Found'}</span></a></li>`;
+          return `<li class="${fix ? 'ready' : 'found'}"><a href="${fix?.href ?? `#g${String(i)}`}"><span class="stop" aria-hidden="true">${String(i + 1)}</span><span class="what">${esc(g.title)}<span class="page">${esc(where)}${g.count > 1 ? `, ${plural(g.count, 'element')}` : ''}</span></span><span class="state">${fix?.state ?? 'Found'}</span></a></li>`;
         })
         .join('')}</ol>`
     : '';
@@ -476,7 +495,7 @@ export function renderReport(report: Report, options: RenderOptions): string {
 <main class="wrap">
 ${
   options.review
-    ? '<p class="reviewer-note">Reviewer view, on this computer only. Nothing changes until you press a button.</p>'
+    ? '<p class="reviewer-note">Reviewer view. Nothing changes until you press a button.</p>'
     : ''
 }
 <h1>${
@@ -509,7 +528,7 @@ ${report.previews.length ? previewsSection(report.previews, options.cropUrl, sto
 
 ${report.questions.length ? questionsSection(report.questions, options.review) : ''}
 
-${report.fixes.length ? fixesSection(report.fixes, options.cropUrl, options.review) : ''}
+${fixes.length ? fixesSection(fixes, options.cropUrl, stopOf, options.review) : ''}
 
 <section aria-labelledby="found">
 <h2 id="found">What the checks found</h2>
