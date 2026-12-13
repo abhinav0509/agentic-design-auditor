@@ -193,3 +193,16 @@ it('NFR-03: two workers claiming at the same moment never get the same job', asy
   expect(jobB?.id).toBeDefined();
   expect(jobB?.id).not.toBe(jobA?.id);
 });
+
+it('FR-32: a claim limited to some findings takes only those, and leaves the rest queued', async () => {
+  const runId = await newRun();
+  for (const fingerprint of ['fp-a', 'fp-b', 'fp-c'])
+    await asApp(db.sql, ORG, (tx) => enqueueFixJob(tx, { orgId: ORG, runId, fingerprint }));
+  const claim = () => asApp(db.sql, ORG, (tx) => claimFixJob(tx, { runId, only: ['fp-c'] }));
+
+  expect((await claim())?.fingerprint).toBe('fp-c');
+  expect(await claim()).toBeNull();
+  const queued = await db.sql`
+    select fingerprint from fix_jobs where run_id = ${runId} and status = 'queued' order by 1`;
+  expect(queued).toEqual([{ fingerprint: 'fp-a' }, { fingerprint: 'fp-b' }]);
+});

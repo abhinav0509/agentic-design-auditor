@@ -23,6 +23,7 @@ const started: unknown[] = [];
 let accepting = true;
 let limits: AppDeps['limits'];
 let demo: AppDeps['demo'];
+let check: AppDeps['check'];
 let live: AppDeps['live'];
 const blobs = new InMemoryBlobStore();
 const orgs: Record<string, string> = {};
@@ -40,6 +41,7 @@ function deps(): AppDeps {
     },
     ...(limits ? { limits } : {}),
     ...(demo ? { demo } : {}),
+    ...(check ? { check } : {}),
     ...(live ? { live } : {}),
     blobs,
     listRepos: (installationId) => {
@@ -677,4 +679,142 @@ it('D-087: the demo shows the element on the bench from its own run, and serves 
     demo = undefined;
     await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
   }
+});
+
+const CHECK_ORG = '00000000-0000-4000-8000-00000000c4ec';
+const form = (url: string, consent = true) =>
+  `url=${encodeURIComponent(url)}${consent ? '&consent=yes' : ''}`;
+async function freeChecks(): Promise<void> {
+  await db.sql`insert into organizations (id, name) values (${CHECK_ORG}, 'Free checks')
+    on conflict do nothing`;
+  check = { orgId: CHECK_ORG };
+}
+
+it('FR-32: without a free-check organisation, /check is not a page', async () => {
+  check = undefined;
+  expect(await call('GET', '/check', null)).toBeNull();
+  expect(await call('POST', '/check', null, form('https://fern.example.test'))).toBeNull();
+});
+
+it('FR-32: anyone can check a site from its address, without signing in or proving it, and gets a capped scan', async () => {
+  await freeChecks();
+  started.length = 0;
+  const page = text(await call('GET', '/check', null));
+  expect(page).toContain('action="/check"');
+  expect(page).toMatch(/<input[^>]*name="url"/);
+  expect(page).toMatch(/<input[^>]*type="checkbox"[^>]*name="consent"[^>]*required/);
+
+  const res = await call(
+    'POST',
+    '/check',
+    null,
+    form('https://Fern.example.test/shop/cart.html?x=1'),
+  );
+  const id = await siteId('https://fern.example.test/shop/');
+  expect(id).not.toBe('');
+  expect(res?.status).toBe(303);
+  expect(res?.headers['location']).toBe(`/check/${id}?done=scan_started`);
+  expect(started).toEqual([
+    {
+      orgId: CHECK_ORG,
+      siteId: id,
+      siteUrl: 'https://fern.example.test/shop/',
+      requestedBy: 'free check',
+      connection: null,
+      fixes: 3,
+    },
+  ]);
+  const watching = text(await call('GET', `/check/${id}?done=scan_started`, null));
+  expect(watching).toContain('fern.example.test/shop');
+  expect(watching).toContain('class="studio"');
+  check = undefined;
+});
+
+it('FR-32: a check needs the permission box, a web address and a post from the app itself', async () => {
+  await freeChecks();
+  started.length = 0;
+  const unticked = await call('POST', '/check', null, form('https://nobox.example.test', false));
+  expect(unticked?.status).toBe(400);
+  expect(text(unticked)).toContain('permission');
+  const bad = await call('POST', '/check', null, form('ftp://files.example.test'));
+  expect(bad?.status).toBe(400);
+  expect(text(bad)).toContain('web address');
+  const forged = await call(
+    'POST',
+    '/check',
+    null,
+    form('https://x.example.test'),
+    'https://evil.test',
+  );
+  expect(forged?.status).toBe(403);
+  expect(started).toEqual([]);
+  expect(await siteId('https://nobox.example.test/')).toBe('');
+  check = undefined;
+});
+
+it('FR-32: a site is checked at most once a day, and all free checks share one daily limit', async () => {
+  await freeChecks();
+  started.length = 0;
+  await call('POST', '/check', null, form('https://daily.example.test'));
+  const id = await siteId('https://daily.example.test/');
+  await db.sql`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${CHECK_ORG}, ${id}, 'ready', 'none', 'none', 'none', 'none', '{}', 'axe',
+      ${new Date(NOW.getTime() - 60 * 60 * 1000)})`;
+  const again = await call('POST', '/check', null, form('https://daily.example.test/about.html'));
+  expect(again?.headers['location']).toBe(`/check/${id}?done=checked_today`);
+  expect(started).toHaveLength(1);
+
+  limits = { scansPerDay: 0, spendMicrosPerDay: 1 };
+  const full = await call('POST', '/check', null, form('https://other.example.test'));
+  expect(full?.status).toBe(429);
+  expect(text(full)).toContain('tomorrow');
+  limits = undefined;
+  expect(started).toHaveLength(1);
+  check = undefined;
+});
+
+it('FR-32: a finished check opens a private 14-day report, and its page shows only its own crops', async () => {
+  await freeChecks();
+  await call('POST', '/check', null, form('https://done.example.test'));
+  const id = await siteId('https://done.example.test/');
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${CHECK_ORG}, ${id}, 'ready', 'none', 'none', 'none', 'none', '{}', 'axe', ${NOW})
+    returning id`;
+  const ref = await blobs.put(new Uint8Array([137, 80, 78, 71, 9]), 'image/png');
+  const [page] = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url) values (${CHECK_ORG}, ${run?.id ?? ''}, 'https://done.example.test/')
+    returning id`;
+  await db.sql`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet, evidence)
+    values (${CHECK_ORG}, ${run?.id ?? ''}, ${page?.id ?? ''}, 'k1', 'image-alt', 'critical', 'img', '<img>',
+      ${db.sql.json({ crop: ref })})`;
+
+  const done = text(await call('GET', `/check/${id}`, null));
+  expect(done).toContain(`action="/check/${id}/open"`);
+  const crop = `/check/${id}/crops/${ref.slice('blob://'.length)}`;
+  expect((await call('GET', crop, null))?.headers['content-type']).toBe('image/png');
+  const res = await call('POST', `/check/${id}/open`, null);
+  expect(res?.status).toBe(303);
+  expect(res?.headers['location']).toMatch(/^\/r\/[\w-]{43}$/);
+  const [link] = await db.sql<{ can_review: boolean; expires_at: Date }[]>`
+    select can_review, expires_at from report_links order by created_at desc limit 1`;
+  expect(link?.can_review).toBe(false);
+  expect(link?.expires_at.getTime()).toBe(NOW.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+  // A signed-in organisation's site is not a free check, whatever its id.
+  const theirs = await siteId('https://acme.test/');
+  expect((await call('GET', `/check/${theirs}`, null))?.status).toBe(404);
+  expect((await call('POST', `/check/${theirs}/open`, null))?.status).toBe(404);
+  check = undefined;
+});
+
+it('FR-32: the sign-in page offers a free check when there is one', async () => {
+  await freeChecks();
+  expect(text(await call('GET', '/', null))).toContain('href="/check"');
+  check = undefined;
+  expect(text(await call('GET', '/', null))).not.toContain('href="/check"');
 });

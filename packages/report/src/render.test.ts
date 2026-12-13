@@ -541,6 +541,32 @@ describe('renderReport: fix previews (URL only)', () => {
     expect(group).not.toContain('class="where"');
   });
 
+  it('FR-32: the report says how many more problems Tenji could fix with the code, and how to get there', () => {
+    const label = {
+      pageUrl: SITE,
+      ruleId: 'label',
+      actionable: true,
+      impact: 'critical',
+      selector: 'input',
+      html: '<input id="q">',
+      help: null,
+      tags: [],
+      crop: null,
+    };
+    const input = withPreviews();
+    const html = render({ ...input, issues: [...input.issues, label] });
+    const lede = /<p class="lede">[^]*?<\/p>/.exec(html)?.[0] ?? '';
+    expect(lede).toContain(
+      'With access to the site’s code, Tenji can make a fix for 1 more problem.',
+    );
+    const next = /<section aria-labelledby="next">[^]*?<\/section>/.exec(html)?.[0] ?? '';
+    expect(next).toContain('href="/"');
+    expect(next).toContain('pull request');
+    expect(complianceClaims(html)).toEqual([]);
+    // With every fixable problem fixed, there is nothing more to offer.
+    expect(render(withPreviews())).not.toContain('aria-labelledby="next"');
+  });
+
   it('NFR-02: before and after are page content, shown as text', () => {
     const html = render(
       withPreviews([
