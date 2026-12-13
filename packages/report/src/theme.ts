@@ -17,6 +17,6 @@ const font = (file: string) =>
 export const FONTS = `@font-face{font-family:"Atkinson Hyperlegible Next";font-weight:200 800;font-display:swap;src:url("data:font/woff2;base64,${font('atkinson-hyperlegible-next-latin.woff2')}")}
 @font-face{font-family:"Atkinson Hyperlegible Mono";font-weight:400;font-display:swap;src:url("data:font/woff2;base64,${font('atkinson-hyperlegible-mono-400-latin.woff2')}")}`;
 
-/** Wall, label, ink and Tenji yellow, plus one ease-out curve for every motion. */
-export const TOKENS = `:root{color-scheme:light;--out:cubic-bezier(.23,1,.32,1);--wall:#1d3a33;--wall-line:#355a50;--on-wall:#f6f3ea;--on-wall-2:#c9d6cf;--label:#fbfaf5;--ink:#1c1f1d;--ink-2:#4a524e;
---line:#ddd8cb;--tint:#f4ecd6;--yellow:#f2b630;--green:#1d5446;--crit:#a3321f}`;
+/** Paper, sheet, ink and Tenji yellow, plus one ease-out curve for every motion (D-088). */
+export const TOKENS = `:root{color-scheme:light;--out:cubic-bezier(.23,1,.32,1);--wall:#f3f1ea;--wall-line:#d8d3c6;--on-wall:#1b1a17;--on-wall-2:#55524a;--label:#fffefa;--ink:#1b1a17;--ink-2:#55524a;
+--line:#e2ddd0;--tint:#faf3de;--yellow:#f2b630;--crit:#a3321f}`;

@@ -59,8 +59,8 @@ const IMPACT_LABEL: Record<string, string> = {
   minor: 'Minor',
 };
 
-// The audio-guide world (D-073): a painted gallery wall frames the report; every finding is a
-// white label at a numbered stop. Wall, label, ink and Tenji yellow are the only values.
+// The condition report (D-088): warm paper, and every finding a white sheet at a numbered
+// yellow stop. Paper, sheet, ink and Tenji yellow are the only values.
 const CSS = `
 ${TOKENS}
 *{box-sizing:border-box}
@@ -68,9 +68,8 @@ html{background:var(--wall)}
 body{margin:0;background:var(--wall);color:var(--on-wall);font:17px/1.6 "Atkinson Hyperlegible Next",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 ::selection{background:var(--yellow);color:var(--ink)}
 a{color:inherit;text-decoration-color:var(--yellow);text-decoration-thickness:2px;text-underline-offset:3px}
-.card a{color:var(--green)}
-:focus-visible{outline:3px solid var(--yellow);outline-offset:3px;border-radius:2px}
-.card :focus-visible{outline-color:var(--ink)}
+.card a{color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:2px}
 .wrap{max-width:880px;margin:0 auto;padding:0 24px}
 header.top{border-bottom:1px solid var(--wall-line)}
 header.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
@@ -78,10 +77,10 @@ header.top p{margin:0;padding:18px 0;display:flex;align-items:center;gap:10px;fo
 header.top p.sender{font-weight:400;color:var(--on-wall-2)}
 header.top svg{flex:none}
 main.wrap{padding-top:64px;padding-bottom:32px}
-h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:0 0 16px;text-wrap:balance;color:#fff}
-h2{font-size:1.6rem;line-height:1.2;font-weight:800;margin:72px 0 10px;letter-spacing:-.01em;color:#fff}
+h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:0 0 16px;text-wrap:balance;overflow-wrap:anywhere;color:var(--ink)}
+h2{font-size:1.6rem;line-height:1.2;font-weight:800;margin:72px 0 10px;letter-spacing:-.01em;color:var(--ink)}
 h3{font-size:1.25rem;line-height:1.3;font-weight:700;margin:0;text-wrap:balance}
-main>section>h3{color:#fff;font-size:1.1rem;margin:28px 0 6px}
+main>section>h3{color:var(--ink);font-size:1.1rem;margin:28px 0 6px}
 .meta,.note,.small{color:var(--on-wall-2)}
 .card .small,.card .note{color:var(--ink-2)}
 .note{max-width:62ch}
@@ -90,18 +89,19 @@ html{scroll-behavior:smooth}
 .lede{font-size:1.2rem;line-height:1.55;max-width:58ch;color:var(--on-wall);margin:20px 0 0}
 .route{list-style:none;margin:36px 0 0;padding:0;border-top:1px solid var(--wall-line)}
 .route a{display:grid;grid-template-columns:44px 1fr auto;gap:16px;align-items:center;padding:14px 12px 14px 0;border-bottom:1px solid var(--wall-line);color:var(--on-wall);text-decoration:none;transition:background-color 160ms var(--out),padding 160ms var(--out)}
-.route a:hover{background:#24453d;padding-left:8px}
+.route a:hover{background:#ebe7dc;padding-left:8px}
 .route .stop{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.1rem;background:var(--yellow);color:var(--ink)}
-.route .found .stop{background:transparent;color:var(--yellow);box-shadow:inset 0 0 0 2px var(--yellow)}
+.route .found .stop{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--yellow)}
 .route .what{font-weight:700;font-size:1.05rem}
 .route .page{display:block;font-weight:400;font-size:.9rem;color:var(--on-wall-2)}
 .route .state{font-size:.85rem;font-weight:700;color:var(--on-wall-2);white-space:nowrap}
-.route .ready .state{color:var(--yellow)}
+.route .ready .state{color:var(--ink)}
+.route .ready .state::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--yellow);margin-right:7px;vertical-align:1px}
 .issues{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:20px;counter-reset:stop}
-.card{position:relative;background:var(--label);color:var(--ink);border-radius:4px;padding:28px 32px 28px 96px;box-shadow:0 18px 40px -24px rgba(0,0,0,.55);counter-increment:stop;scroll-margin-top:24px}
+.card{position:relative;background:var(--label);color:var(--ink);border-radius:4px;padding:28px 32px 28px 96px;box-shadow:0 0 0 1px var(--line),0 12px 28px -22px rgba(27,26,23,.35);counter-increment:stop;scroll-margin-top:24px}
 .issues>.card[data-stop]::before{content:attr(data-stop) / ""}
 .card:has(h3:target){animation:arrive 1100ms var(--out)}
-@keyframes arrive{from{box-shadow:0 0 0 6px var(--yellow),0 18px 40px -24px rgba(0,0,0,.55)}to{box-shadow:0 0 0 0 rgba(242,182,48,0),0 18px 40px -24px rgba(0,0,0,.55)}}
+@keyframes arrive{from{box-shadow:0 0 0 6px var(--yellow),0 12px 28px -22px rgba(27,26,23,.35)}to{box-shadow:0 0 0 1px var(--line),0 12px 28px -22px rgba(27,26,23,.35)}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card:has(h3:target){animation:none;outline:3px solid var(--yellow);outline-offset:4px}.route a{transition:none}}
 .issues>.card::before{content:counter(stop) / "";position:absolute;left:28px;top:24px;width:48px;height:48px;border-radius:50%;background:var(--yellow);color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:1.3rem}
 .card>p{max-width:64ch}
@@ -125,7 +125,7 @@ pre.diff code{font-size:inherit}
 .suggestion-label{font-weight:700}
 q{font-style:normal}
 details{margin-top:14px}
-summary{cursor:pointer;font-weight:700;color:var(--green)}
+summary{cursor:pointer;font-weight:700;color:var(--ink)}
 summary::marker{color:var(--ink-2)}
 .where{margin:16px 0 0}.where img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:2px}.where figcaption{font-size:.85rem;color:var(--ink-2);margin-top:6px}
 .elements{margin:12px 0 0;padding-left:20px;display:grid;gap:18px}
@@ -135,17 +135,18 @@ summary::marker{color:var(--ink-2)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .actions form,.export{margin:0}
 .export{margin:16px 0 8px}
-.button{font:inherit;font-weight:700;border-radius:99px;padding:9px 20px;cursor:pointer;border:2px solid var(--green)}
-.button.primary{background:var(--green);color:#fff}
-.button.secondary{background:transparent;color:var(--green)}
-.export .button.secondary{color:var(--on-wall);border-color:var(--on-wall-2)}
+.button{font:inherit;font-weight:700;border-radius:99px;padding:9px 20px;cursor:pointer;border:2px solid var(--ink);transition:transform 160ms var(--out)}
+.button:active{transform:scale(.97)}
+.button.primary{background:var(--ink);color:var(--label)}
+.button.secondary{background:transparent;color:var(--ink)}
+.export .button.secondary{color:var(--ink);border-color:var(--ink)}
 .export .button.primary{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
 .export .small{color:var(--on-wall-2)}
 .edit{margin-top:16px}
 .edit fieldset{border:1px solid var(--line);border-radius:4px;padding:12px 16px;margin:0 0 12px}
 .edit legend{font-weight:700;padding:0 4px}
 .edit input:not([type=radio]){display:block;font:inherit;color:var(--ink);background:#fff;width:100%;max-width:32rem;padding:8px 12px;margin:4px 0 12px;border:1.5px solid var(--ink-2);border-radius:3px}
-.edit input[type=radio]{margin:6px 8px 6px 0;accent-color:var(--green)}
+.edit input[type=radio]{margin:6px 8px 6px 0;accent-color:var(--ink)}
 .notice{padding:12px 16px;border-radius:4px;background:var(--label);color:var(--ink);border:2px solid var(--yellow);font-weight:700}
 .reviewer-note{margin:0 0 16px;font-size:.9rem;color:var(--on-wall-2)}
 ul.plain{padding-left:20px;color:var(--on-wall-2)}

@@ -204,11 +204,11 @@ export function frameOf(v: DemoView, o: FrameOptions): string {
       [...v.fixes].reverse().find((f) => f.verified);
     const bench =
       v.phase === 'idle'
-        ? `<div class="plate empty"><span class="lamp" aria-hidden="true"></span><p>The shop is on the bench. Start the check and watch Tenji examine it, page by page.</p></div>`
+        ? `<div class="plate empty idle"><span class="lamp" aria-hidden="true"></span><div class="invite"><p>The shop is on the bench. Start the check and watch Tenji examine it, page by page.</p><div class="row">${o.actions}</div></div></div>`
         : `<p class="sum">${esc(sumOf(v))}</p>${featured ? treatment(featured, stops, false, o.cropUrl, true) : ''}`;
     return `<div class="frame ${v.phase}">
 <div class="room">
-<div class="bench">${bench}<div class="row">${o.actions}</div></div>
+<div class="bench">${bench}${v.phase === 'idle' ? '' : `<div class="row">${o.actions}</div>`}</div>
 ${v.phase === 'done' ? `<div class="register"><section aria-labelledby="w-pages"><h3 id="w-pages">Pages</h3>${pagesLog(v)}</section><section aria-labelledby="w-fixes"><h3 id="w-fixes">Repairs</h3>${fixesLog(v, stops, () => false)}</section></div>` : ''}
 </div>
 </div>`;
@@ -277,6 +277,9 @@ export const STUDIO_CSS = `
 .plate.empty::before{content:"";position:absolute;inset:24px;border-radius:4px;background-image:radial-gradient(circle,var(--rule-2) 1.2px,transparent 1.6px);background-size:18px 18px;opacity:.55;z-index:0}
 .plate.empty p{position:relative;z-index:2;max-width:34ch;margin:0;color:var(--bone);font-size:1.1rem}
 .plate.empty .lamp{opacity:.8}
+.plate.empty.idle{aspect-ratio:auto;min-height:300px}
+.invite{position:relative;z-index:2;display:grid;justify-items:center;gap:20px}
+.frame .invite .row{margin:0;justify-content:center}
 .pin{position:absolute;z-index:2;left:-12px;top:-12px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--yellow);color:var(--ink);font-weight:800;font-size:1.1rem;box-shadow:0 0 0 4px rgba(12,12,11,.6),0 0 24px rgba(242,182,48,.45)}
 .pin.sm{position:static;flex:none;width:34px;height:34px;font-size:.95rem;box-shadow:none}
 .pin.xs{position:static;flex:none;width:24px;height:24px;font-size:.78rem;box-shadow:none;margin-top:1px}
