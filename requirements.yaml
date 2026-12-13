@@ -48,6 +48,11 @@ requirements:
       phase: 1,
       text: 'User-facing report text never claims compliance (banned-phrase test)',
     }
+  - {
+      id: FR-32,
+      phase: 1,
+      text: 'Free check from a URL: capped scan, every issue, three tested fixes, private link',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }
