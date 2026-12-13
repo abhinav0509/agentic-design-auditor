@@ -208,7 +208,7 @@ describe('buildReport: one cause, one entry (D-085)', () => {
         issues: [
           broken('list', 'ul'),
           { ...broken('aria-required-parent', 'li'), impact: 'critical' },
-          broken('listitem', 'li'),
+          broken('listitem', 'ol > li'),
           broken('aria-required-children', 'nav > ul'),
           issue({}),
         ],
@@ -222,6 +222,14 @@ describe('buildReport: one cause, one entry (D-085)', () => {
       refs: ['WCAG 1.3.1'],
       count: 4,
     });
+  });
+
+  it('FR-29: an element that breaks two rules of one cause is counted once', () => {
+    const r = buildReport(
+      input({ issues: [broken('listitem', 'li'), broken('aria-required-parent', 'li')] }),
+    );
+
+    expect(r.groups[0]?.count).toBe(1);
   });
 
   it('FR-29: an element that repeats on other pages is listed once, with its pages', () => {

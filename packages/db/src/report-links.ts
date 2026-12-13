@@ -5,6 +5,7 @@ import type { Sql, TransactionSql } from 'postgres';
 import { ProposalSchema } from '@beacon/core';
 import type { FixPreviewRow } from './previews.ts';
 import type { ReviewFlagRow } from './reviews.ts';
+import type { ReportedIssue } from './scans.ts';
 import { asApp } from './session.ts';
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -72,6 +73,8 @@ export type ReportRows = {
     help: string | null;
     tags: string[];
     crop: string | null;
+    /** Weak contrast only (D-085). */
+    colors?: ReportedIssue['colors'];
   }[];
   /** Pages the agent reviewed (D-048); a page missing here had no review or it did not finish. */
   reviewedPages: string[];
@@ -125,9 +128,12 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
   if (!run) throw new Error(`no run ${runId}`);
   const pages = await tx<{ url: string; error: string | null }[]>`
     select url, scan_error as error from pages where run_id = ${runId} order by url`;
-  const issues = await tx<ReportRows['issues']>`
+  const issues = await tx<
+    (Omit<ReportRows['issues'][number], 'colors'> & { colors: ReportedIssue['colors'] | null })[]
+  >`
     select p.url as "pageUrl", f.rule_id as "ruleId", f.actionable, f.impact, f.selector,
-      f.html_snippet as html, f.help, f.tags, f.evidence->>'crop' as crop
+      f.html_snippet as html, f.help, f.tags, f.evidence->>'crop' as crop,
+      f.evidence->'colors' as colors
     from findings f join pages p on p.id = f.page_id
     where f.run_id = ${runId} order by p.url, f.selector, f.rule_id`;
   const reviewed = await tx<{ url: string }[]>`
@@ -173,7 +179,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     siteUrl: run.base_url,
     scannedAt: run.scanned_at.toISOString(),
     pages: [...pages],
-    issues: [...issues],
+    issues: issues.map(({ colors, ...i }) => (colors ? { ...i, colors } : i)),
     reviewedPages: reviewed.map((r) => r.url),
     reviewFlags: [...flags],
     questions: valid.flatMap((p) =>

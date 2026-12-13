@@ -129,7 +129,23 @@ export type ReportedIssue = {
   html: string;
   help: string;
   tags: string[];
+  /** Weak contrast only (D-085): the two colours, their ratio and the ratio the text needs. */
+  colors?: { text: string; background: string; ratio: number; needed: number };
 };
+
+/** What axe measured for weak contrast, when it could tell. Page data, so each part is checked. */
+function colorsOf(data: unknown): Pick<ReportedIssue, 'colors'> {
+  const d = (data ?? {}) as Record<string, unknown>;
+  const needed = parseFloat(String(d['expectedContrastRatio'])); // axe writes "4.5:1"
+  return typeof d['fgColor'] === 'string' &&
+    typeof d['bgColor'] === 'string' &&
+    typeof d['contrastRatio'] === 'number' &&
+    Number.isFinite(needed)
+    ? {
+        colors: { text: d['fgColor'], background: d['bgColor'], ratio: d['contrastRatio'], needed },
+      }
+    : {};
+}
 
 /** A scanned page: the HTML as served (for the mapper), its rendered visible text and its findings. */
 export type PageContent = {
@@ -249,7 +265,15 @@ export async function scanPageContent(
     for (const v of results.violations) {
       const rule = ENGINE_RULES[v.id];
       if (rule) findings.push(...nodesOf(v).map((n) => ({ ...n, rule_id: rule })));
-      else reported.push(...nodesOf(v).map((n) => ({ ...n, help: v.help, tags: v.tags })));
+      else
+        reported.push(
+          ...nodesOf(v).map((n, i) => ({
+            ...n,
+            help: v.help,
+            tags: v.tags,
+            ...(v.id === 'color-contrast' ? colorsOf(v.nodes[i]?.any[0]?.data) : {}),
+          })),
+        );
     }
     const text = await page.evaluate(() => document.body.innerText);
     const targets = [...new Set([...findings, ...reported].map((f) => f.target))];

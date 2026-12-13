@@ -1,3 +1,5 @@
+import { causeOf, plainOf } from './plain.ts';
+
 export type Question = {
   id: string;
   title: string;
@@ -6,6 +8,8 @@ export type Question = {
   file: string;
   question: { text: string; options: string[] };
 };
+
+export type Colors = { text: string; background: string; ratio: number; needed: number };
 
 export type ReportInput = {
   siteUrl: string;
@@ -21,6 +25,8 @@ export type ReportInput = {
     help: string | null;
     tags: string[];
     crop: string | null;
+    /** Weak contrast only: the two colours, their ratio and the ratio the text needs (D-085). */
+    colors?: Colors | undefined;
   }[];
   /** Pages the agent reviewed (D-048); absent or empty when no review ran. */
   reviewedPages?: string[];
@@ -68,16 +74,24 @@ export type ReportInput = {
     crop: string | null;
   }[];
 };
+type Instance = { pageUrl: string; selector: string; html: string; crop: string | null };
 export type Report = {
+  /** One entry per cause (D-085): a rule, or the rules that one mistake sets off together. */
   groups: {
     rule: string;
     title: string;
+    /** What it means for someone using the site; null for a rule we have no words for. */
+    why: string | null;
     impact: string;
     kind: 'wcag' | 'best-practice';
     refs: string[];
     fixable: boolean;
     count: number;
-    instances: { pageUrl: string; selector: string; html: string; crop: string | null }[];
+    instances: Instance[];
+    /** The instances with repeats put together: the same element on several pages is one entry. */
+    elements: (Omit<Instance, 'pageUrl'> & { pages: string[] })[];
+    /** Weak contrast by pair of colours, most used first. */
+    colors: (Colors & { count: number })[];
   }[];
   totals: {
     issues: number;
@@ -140,23 +154,11 @@ const severity = (impact: string) => {
   return i === -1 ? IMPACTS.length : i;
 };
 
-/** The rules Beacon fixes: our own plain titles and references (their rows carry no axe text). */
-const FIXABLE: Record<string, { title: string; refs: string[] }> = {
-  'image-alt': { title: 'Images need a text alternative', refs: ['WCAG 1.1.1'] },
-  label: { title: 'Form fields need a label', refs: ['WCAG 1.3.1', 'WCAG 4.1.2'] },
-  'html-has-lang': { title: 'The page needs to state its language', refs: ['WCAG 3.1.1'] },
-};
-
-/**
- * Plain titles for common issues Tenji does not fix yet; others keep the engine's own words.
- * shortcut: region and landmark-one-main keep axe's words because tests pin them.
- */
-const PLAIN: Record<string, string> = {
-  'color-contrast': 'Text needs more contrast with its background',
-  'link-name': 'Links need words that say where they go',
-  'button-name': 'Buttons need words that say what they do',
-  'heading-order': 'Headings skip a level',
-  'page-has-heading-one': 'The page has no main heading',
+/** The rules Beacon fixes, with their references (their rows carry no axe text or tags). */
+const FIXABLE: Record<string, string[]> = {
+  'image-alt': ['WCAG 1.1.1'],
+  label: ['WCAG 1.3.1', 'WCAG 4.1.2'],
+  'html-has-lang': ['WCAG 3.1.1'],
 };
 
 /** axe tags such as `wcag244` become "WCAG 2.4.4"; references only, never a claim. */
@@ -263,27 +265,70 @@ function reviewOf(input: ReportInput): Report['review'] {
   };
 }
 
+/** The same element (same selector and code) on several pages is one, with all its pages. */
+function elementsOf(instances: Instance[]): Report['groups'][number]['elements'] {
+  const seen = new Map<string, Report['groups'][number]['elements'][number]>();
+  for (const { pageUrl, ...e } of instances) {
+    const key = `${e.selector}\n${e.html}`;
+    const same = seen.get(key);
+    if (!same) seen.set(key, { ...e, pages: [pageUrl] });
+    else {
+      if (!same.pages.includes(pageUrl)) same.pages.push(pageUrl);
+      same.crop ??= e.crop;
+    }
+  }
+  return [...seen.values()];
+}
+
+// The colours come from the scanned page, so anything but a plain hex value is dropped (NFR-02).
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function addColors(pairs: Report['groups'][number]['colors'], c: Colors | undefined) {
+  if (!c || !HEX.test(c.text) || !HEX.test(c.background)) return;
+  const same = pairs.find(
+    (p) => p.text === c.text && p.background === c.background && p.needed === c.needed,
+  );
+  if (same) same.count++;
+  else pairs.push({ ...c, count: 1 });
+}
+
 export function buildReport(input: ReportInput): Report {
   const groups = new Map<string, Report['groups'][number]>();
+  const counted = new Set<string>();
   for (const i of input.issues) {
-    let g = groups.get(i.ruleId);
+    const cause = causeOf(i.ruleId);
+    const refs = (i.actionable ? FIXABLE[i.ruleId] : undefined) ?? refsOf(i.tags);
+    let g = groups.get(cause);
     if (!g) {
-      const fixable = i.actionable ? FIXABLE[i.ruleId] : undefined;
+      const plain = plainOf(cause);
       g = {
-        rule: i.ruleId,
-        title: fixable?.title ?? PLAIN[i.ruleId] ?? i.help ?? i.ruleId,
+        rule: cause,
+        title: plain?.title ?? i.help ?? i.ruleId,
+        why: plain?.why ?? null,
         impact: i.impact,
         kind: i.tags.includes('best-practice') ? 'best-practice' : 'wcag',
-        refs: fixable?.refs ?? refsOf(i.tags),
-        fixable: fixable !== undefined,
+        refs: [],
+        fixable: i.actionable && Object.hasOwn(FIXABLE, i.ruleId),
         count: 0,
         instances: [],
+        elements: [],
+        colors: [],
       };
-      groups.set(i.ruleId, g);
+      groups.set(cause, g);
     }
     if (severity(i.impact) < severity(g.impact)) g.impact = i.impact;
+    for (const ref of refs) if (!g.refs.includes(ref)) g.refs.push(ref);
+    // One element can break several rules of one cause: it is still one element.
+    const key = [cause, i.pageUrl, i.selector, i.html].join('\n');
+    if (counted.has(key)) continue;
+    counted.add(key);
     g.count++;
     g.instances.push({ pageUrl: i.pageUrl, selector: i.selector, html: i.html, crop: i.crop });
+    addColors(g.colors, i.colors);
+  }
+  for (const g of groups.values()) {
+    g.elements = elementsOf(g.instances);
+    g.colors.sort((a, b) => b.count - a.count || a.ratio - b.ratio);
   }
 
   const byImpact = { critical: 0, serious: 0, moderate: 0, minor: 0 };
