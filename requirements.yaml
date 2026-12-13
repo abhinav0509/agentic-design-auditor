@@ -1,7 +1,7 @@
 # Requirement registry. Source: docs (v1.0 §4, §5 and addendum-v1.1).
 # `pnpm trace` fails when a requirement with phase <= current_phase has no passing test
 # whose name contains its ID. Bump current_phase when a phase starts. IDs are never renumbered.
-current_phase: 0
+current_phase: 1
 
 requirements:
   - { id: FR-01, phase: 1, text: 'Sign in and create an organisation' }
