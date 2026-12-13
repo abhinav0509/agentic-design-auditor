@@ -810,7 +810,7 @@ async function demoRequest(
     'Watch Tenji check a sample shop',
     null,
     `<h1>Watch Tenji check a sample shop</h1>
-<p class="lede">This shop was built with real accessibility problems. Start a check and follow each stage as Tenji opens the pages, writes fixes and tries every fix on a copy of the page. It takes about five minutes.</p>
+<p class="lede">This shop was built with real accessibility problems. Start a check and follow each stage as Tenji opens the pages, writes fixes and tries every fix on a copy of the page. It takes about three minutes.</p>
 ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
 <section class="card demo${latest && !busy ? ' done' : ''}" aria-labelledby="shop">
 <h2 id="shop"><a href="${esc(found.row.base_url)}">${esc(host)}${esc(new URL(found.row.base_url).pathname.replace(/\/$/, ''))}</a></h2>

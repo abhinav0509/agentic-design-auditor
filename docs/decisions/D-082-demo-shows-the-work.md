@@ -18,4 +18,4 @@ A. No new table and no script: the page still refreshes itself every five second
 
 - **A finished scan shows five fixes;** the rest fold into "Show N more", so the buttons stay in view.
 - **Motion:** a new row rises 6 px and fades in over 420 ms, and its check mark stamps in after it. Both are off under reduced motion.
-- **The lede** says about five minutes, measured on the six-page demo shop with fixes three at a time (D-081).
+- **The lede** says about three minutes: a full check of the six-page demo shop took 3 min 9 s with fixes three at a time (D-081).
