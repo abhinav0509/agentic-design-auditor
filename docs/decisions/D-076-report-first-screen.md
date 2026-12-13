@@ -6,7 +6,7 @@
     - a title that counts the problems ("3 things on example.com that can stop people using it");
     - one sentence on what Tenji did;
     - the route: every kind of issue as a numbered stop with its page, and whether a fix is ready.
-    The row of counts by severity is gone.
+      The row of counts by severity is gone.
   - **One stop number per kind of issue** is used everywhere: in the route, on its fix and on the issue. A stop with a fix links to the fix. The issue itself then points to the fix and doesn't repeat its screenshot.
   - **What a screen reader says** is written as it is spoken: "“Potter shaping a bowl on a wheel”, image" and "Image, with no name". The accessibility tree it came from stays in a closed "for developers" section.
   - **The sender:**

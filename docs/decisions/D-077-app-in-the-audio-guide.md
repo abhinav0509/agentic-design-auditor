@@ -13,6 +13,7 @@
   - the stage pulse uses transform and opacity only.
 
   All of it stops under reduced motion.
+
 - **Context:** the owner wants the workflow crafted at a senior designer's level, with no generic patterns (2026-12-12). Before this, the app was a plain grey page with stock cards.
 - **Options:** (A) the same world as the report (chosen); (B) a separate product UI look; (C) restyle the old layout only.
 - **Chosen:** A. A site owner and their client see one product, and the numbered stops carry the same meaning in both places.
