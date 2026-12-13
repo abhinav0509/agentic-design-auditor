@@ -1,7 +1,7 @@
 // The URL-only report as one static, accessible HTML page (FR-17, FR-29, D-044). No script runs on
 // it. Page content (snippets, URLs, axe help text) is untrusted and only ever appears as text.
-import { readFileSync } from 'node:fs';
 import type { Report } from './build.ts';
+import { FONTS, MARK, TOKENS } from './theme.ts';
 
 export type RenderOptions = {
   siteUrl: string;
@@ -50,15 +50,6 @@ const pagePath = (url: string, siteUrl: string) => {
 const pageLink = (url: string) =>
   /^https?:\/\//i.test(url) ? `<a href="${esc(url)}">${esc(url)}</a>` : esc(url);
 
-// The Tenji mark: a yellow tile of raised dots, like the tactile paving the name comes from.
-const MARK = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#f2b630"/>${[
-  7, 14, 21,
-]
-  .flatMap((y) =>
-    [7, 14, 21].map((x) => `<circle cx="${String(x)}" cy="${String(y)}" r="2.6" fill="#b47d00"/>`),
-  )
-  .join('')}</svg>`;
-
 const IMPACT_LABEL: Record<string, string> = {
   critical: 'Critical',
   serious: 'Serious',
@@ -66,18 +57,10 @@ const IMPACT_LABEL: Record<string, string> = {
   minor: 'Minor',
 };
 
-// The report's own type (D-073): Atkinson Hyperlegible, made by the Braille Institute for readers
-// with low vision. Inlined, so a saved, emailed or printed copy reads the same with no fetch.
-const font = (file: string) =>
-  readFileSync(new URL(`../fonts/${file}`, import.meta.url)).toString('base64');
-const FONTS = `@font-face{font-family:"Atkinson Hyperlegible Next";font-weight:200 800;font-display:swap;src:url("data:font/woff2;base64,${font('atkinson-hyperlegible-next-latin.woff2')}")}
-@font-face{font-family:"Atkinson Hyperlegible Mono";font-weight:400;font-display:swap;src:url("data:font/woff2;base64,${font('atkinson-hyperlegible-mono-400-latin.woff2')}")}`;
-
 // The audio-guide world (D-073): a painted gallery wall frames the report; every finding is a
 // white label at a numbered stop. Wall, label, ink and Tenji yellow are the only values.
 const CSS = `
-:root{color-scheme:light;--out:cubic-bezier(.23,1,.32,1);--wall:#1d3a33;--wall-line:#355a50;--on-wall:#f6f3ea;--on-wall-2:#c9d6cf;--label:#fbfaf5;--ink:#1c1f1d;--ink-2:#4a524e;
---line:#ddd8cb;--tint:#f4ecd6;--yellow:#f2b630;--green:#1d5446;--crit:#a3321f}
+${TOKENS}
 *{box-sizing:border-box}
 html{background:var(--wall)}
 body{margin:0;background:var(--wall);color:var(--on-wall);font:17px/1.6 "Atkinson Hyperlegible Next",system-ui,sans-serif;font-variant-numeric:tabular-nums}
