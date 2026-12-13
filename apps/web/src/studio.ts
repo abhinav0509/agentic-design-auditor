@@ -193,6 +193,8 @@ export type FrameOptions = {
   /** True while the page is streaming; false for the last frame. */
   live: boolean;
   previous?: DemoView;
+  /** What the empty bench says before any check. */
+  invite?: string;
 };
 
 /** One complete view of the studio. */
@@ -211,7 +213,7 @@ export function frameOf(v: DemoView, o: FrameOptions): string {
       [...v.fixes].reverse().find((f) => f.verified);
     const bench =
       v.phase === 'idle'
-        ? `<div class="plate empty idle"><span class="lamp" aria-hidden="true"></span><div class="invite"><p>The shop is on the bench. Start the check and watch Tenji examine it, page by page.</p><div class="row">${o.actions}</div></div></div>`
+        ? `<div class="plate empty idle"><span class="lamp" aria-hidden="true"></span><div class="invite"><p>${esc(o.invite ?? 'The shop is on the bench. Start the check and watch Tenji examine it, page by page.')}</p><div class="row">${o.actions}</div></div></div>`
         : `<p class="sum">${esc(sumOf(v))}</p>${featured ? treatment(featured, stops, false, o.cropUrl, true) : ''}`;
     return `<div class="frame ${v.phase}">
 <div class="room">
@@ -233,7 +235,7 @@ ${v.phase === 'done' ? `<div class="register"><section aria-labelledby="w-pages"
 <div class="plate">${changed && was ? `<img class="was" src="${esc(o.cropUrl(was))}" alt="">` : ''}<img src="${esc(o.cropUrl(shot))}" alt=""><span class="lamp" style="${style}" aria-hidden="true"></span>${pin(benchRule ? stops.get(causeOf(benchRule)) : undefined)}</div>
 <figcaption><strong>${esc(benchRule ? titleOf(benchRule) : '')}</strong><span>${benchPage ? `${esc(pageLabel(benchPage.url, v.siteUrl, benchPage.title).name)}, ` : ''}${v.phase === 'fixing' ? 'on the bench now' : 'just found'}</span></figcaption>
 </figure>`
-    : `<div class="plate empty"><span class="lamp" style="${style}" aria-hidden="true"></span><p>${v.phase === 'starting' ? 'Opening the shop’s first page' : 'Opening each page in a real browser and running the checks'}</p></div>`;
+    : `<div class="plate empty"><span class="lamp" style="${style}" aria-hidden="true"></span><p>${v.phase === 'starting' ? 'Opening the first page' : 'Opening each page in a real browser and running the checks'}</p></div>`;
   const others =
     v.bench.length > 1
       ? `<p class="also">${plural(v.bench.length - 1, 'more repair')} being written at the same time</p>`

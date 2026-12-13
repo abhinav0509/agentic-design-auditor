@@ -67,12 +67,17 @@ if (!Object.values(limits).every((n) => Number.isFinite(n) && n >= 0)) {
 const demoOrg = process.env['BEACON_DEMO_ORG_ID'];
 const demoSite = process.env['BEACON_DEMO_SITE_ID'];
 const demo = demoOrg && demoSite ? { orgId: demoOrg, siteId: demoSite } : undefined;
+// Free checks from a URL (FR-32, D-090) all run in this organisation, under its daily limits.
+const checkOrg = process.env['BEACON_CHECK_ORG_ID'];
 const baseUrl = (process.env['APP_BASE_URL'] ?? `http://localhost:${String(port)}`).replace(
   /\/$/,
   '',
 );
 const sql: Sql = postgres(dbUrl, { onnotice: () => undefined });
 await migrate(sql);
+if (checkOrg)
+  await sql`insert into organizations (id, name) values (${checkOrg}, 'Free checks')
+    on conflict (id) do nothing`;
 
 const clock = { now: () => new Date() };
 // Scans run in this process (D-070), so any run left unfinished was cut off by the last restart.
@@ -133,6 +138,7 @@ function startScan(job: {
   siteUrl: string;
   requestedBy: string;
   connection: SiteConnection | null;
+  fixes?: number;
 }): boolean {
   // The run row appears only once the sitemap is read; until then this set stops a second click.
   if (starting.has(job.siteId)) return false;
@@ -167,7 +173,13 @@ function startScan(job: {
                 },
               }
             : hasModel
-              ? { preview: { llm: llm(job.orgId), ids } }
+              ? {
+                  preview: {
+                    llm: llm(job.orgId),
+                    ids,
+                    ...(job.fixes === undefined ? {} : { max: job.fixes }),
+                  },
+                }
               : {}),
         },
         {
@@ -222,6 +234,7 @@ createAppServer({
   limits,
   review,
   ...(demo ? { demo } : {}),
+  ...(checkOrg ? { check: { orgId: checkOrg } } : {}),
   ...(appId && privateKey
     ? {
         listRepos: (installationId: string) =>

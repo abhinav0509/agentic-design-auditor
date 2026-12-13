@@ -31,7 +31,10 @@ export type ClaimedFixJob = { id: string; fingerprint: string; attempts: number 
  */
 export async function claimFixJob(
   tx: TransactionSql,
-  { runId }: { runId: string },
+  {
+    runId,
+    only,
+  }: { runId: string; /** Claim only these findings' jobs (FR-32). */ only?: string[] },
 ): Promise<ClaimedFixJob | null> {
   // A job that lost its last lease will never be claimed again; fail it so the run can finish.
   await tx`
@@ -43,6 +46,7 @@ export async function claimFixJob(
       locked_until = now() + ${LEASE}::interval
     where id = (
       select id from fix_jobs where run_id = ${runId}
+        and (${only ?? null}::text[] is null or fingerprint = any(${only ?? null}::text[]))
         and (status = 'queued'
           or (status = 'running' and locked_until < now() and attempts < ${MAX_ATTEMPTS}))
       order by created_at, id limit 1 for update skip locked)
