@@ -154,3 +154,36 @@ it('FR-29, D-081: fixes run up to `concurrency` at a time, and the run is ready 
   const [status] = await db.sql`select status from scan_runs where id = ${runId}`;
   expect(status).toEqual({ status: 'ready' });
 }, 120_000);
+
+it('FR-29, D-083: a fix shows the element where it sits on the page, the scan shot outlined in yellow', async () => {
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  const blobs = new InMemoryBlobStore();
+  await scanRun({ sql: db.sql, context, blobs }, { orgId: ORG, runId, urls: [URL_] });
+  const llm = new FakeLlm([
+    toolUse([
+      'submit_proposal',
+      {
+        kind: 'patch',
+        title: 'Add alt text to the studio photo',
+        rationale: 'The photo shows the studio at work.',
+        confidence: 0.9,
+        ops: [
+          { op: 'set_attr', at: PAGE.indexOf('<img'), name: 'alt', value: 'Potter at a wheel' },
+        ],
+      },
+    ]),
+  ]);
+
+  await previewFixes({ sql: db.sql, browser, llm, clock, ids, blobs }, { orgId: ORG, runId });
+
+  const [row] = await db.sql<{ shot: string | null; crop: string | null }[]>`
+    select f.evidence->>'crop' as shot, p.crop from fix_previews p
+    join findings f on f.id = p.finding_id where p.run_id = ${runId}`;
+  expect(row?.shot).toMatch(/^blob:/);
+  expect(row?.crop).toBe(row?.shot);
+}, 120_000);
