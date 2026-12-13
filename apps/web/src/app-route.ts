@@ -128,7 +128,7 @@ const day = (d: Date) =>
 // app is busy enough for it to matter.
 const CSS = `${FONTS}
 ${TOKENS}
-:root{color-scheme:dark;--night:#0b0b0a;--bench:#141412;--rule:#2a2925;--rule-2:#3e3d38;--bone:#f3f1ea;--bone-2:#aca89e;--alarm:#f0907a}
+:root{color-scheme:dark;--night:#0b0b0a;--bench:#141412;--rule:#2a2925;--rule-2:#3e3d38;--bone:#f3f1ea;--bone-2:#aca89e}
 *{box-sizing:border-box}
 html{background:var(--night)}
 body{margin:0;background:var(--night);color:var(--bone);font:17px/1.6 "Atkinson Hyperlegible Next",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}

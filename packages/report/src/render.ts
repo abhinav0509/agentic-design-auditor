@@ -103,7 +103,7 @@ html{scroll-behavior:smooth}
 .issues>.card.same{margin-top:-12px}.issues>.card.same::before{content:none}
 .card:has(h3:target){animation:arrive 1100ms var(--out)}
 @keyframes arrive{from{box-shadow:0 0 0 6px var(--yellow),0 12px 28px -22px rgba(27,26,23,.35)}to{box-shadow:0 0 0 1px var(--line),0 12px 28px -22px rgba(27,26,23,.35)}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card:has(h3:target){animation:none;outline:3px solid var(--yellow);outline-offset:4px}.route a{transition:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card:has(h3:target){animation:none;outline:3px solid var(--ink);outline-offset:4px}.route a{transition:none}}
 .issues>.card::before{content:counter(stop) / "";position:absolute;left:28px;top:24px;width:48px;height:48px;border-radius:50%;background:var(--yellow);color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:1.3rem}
 .card>p{max-width:64ch}
 .card img{display:block;max-width:100%;height:auto;margin:14px 0;border:1px solid var(--line);border-radius:2px}

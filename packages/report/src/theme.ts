@@ -1,4 +1,4 @@
-// Tenji's shared look (D-073): type, mark and colour tokens for the report and the app.
+// Tenji's shared look (D-073, D-088): type, mark and colour tokens for the report and the app.
 import { readFileSync } from 'node:fs';
 
 // The Tenji mark: a yellow tile of raised dots, like the tactile paving the name comes from.

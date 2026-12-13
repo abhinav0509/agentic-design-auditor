@@ -2,25 +2,42 @@
 name: Tenji
 description: Finds what stops people using a website, fixes it, and asks before anything reaches the code.
 colors:
-  wall: '#1d3a33'
-  wall-line: '#355a50'
-  on-wall: '#f6f3ea'
-  on-wall-quiet: '#c9d6cf'
-  label: '#fbfaf5'
-  ink: '#1c1f1d'
-  ink-quiet: '#4a524e'
-  line: '#ddd8cb'
-  tint: '#f4ecd6'
+  night: '#0b0b0a'
+  bench: '#141412'
+  rule: '#2a2925'
+  rule-strong: '#3e3d38'
+  bone: '#f3f1ea'
+  bone-quiet: '#aca89e'
+  studio-white: '#ffffff'
+  paper: '#f3f1ea'
+  paper-line: '#d8d3c6'
+  sheet: '#fffefa'
+  sheet-line: '#e2ddd0'
+  ink: '#1b1a17'
+  ink-quiet: '#55524a'
+  tint: '#faf3de'
   tenji-yellow: '#f2b630'
-  gallery-green: '#1d5446'
   critical: '#a3321f'
 typography:
-  display:
+  display-studio:
+    fontFamily: 'Atkinson Hyperlegible Next, system-ui, sans-serif'
+    fontSize: 'clamp(2rem, 4.2vw, 3rem)'
+    fontWeight: 800
+    lineHeight: 1.05
+    letterSpacing: '-0.03em'
+  display-report:
     fontFamily: 'Atkinson Hyperlegible Next, system-ui, sans-serif'
     fontSize: 'clamp(2rem, 5vw, 3.25rem)'
     fontWeight: 800
     lineHeight: 1.08
     letterSpacing: '-0.02em'
+  clock:
+    fontFamily: 'Atkinson Hyperlegible Next, system-ui, sans-serif'
+    fontSize: 'clamp(3rem, 6vw, 4.5rem)'
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: '-0.03em'
+    fontFeature: 'tnum'
   headline:
     fontFamily: 'Atkinson Hyperlegible Next, system-ui, sans-serif'
     fontSize: '1.6rem'
@@ -47,175 +64,225 @@ typography:
     fontFamily: 'Atkinson Hyperlegible Mono, ui-monospace, monospace'
     fontSize: '0.9em'
     fontWeight: 400
+    lineHeight: 1.5
 rounded:
-  label: '4px'
   field: '3px'
+  sheet: '4px'
+  panel: '6px'
   pill: '99px'
-  stop: '50%'
+  disc: '50%'
 spacing:
-  wrap: '24px'
+  wrap-studio: '32px'
+  wrap-report: '24px'
   card: '28px 32px'
   card-with-stop: '28px 32px 28px 96px'
-  section: '72px'
+  room-gap: '48px'
+  section-report: '72px'
 components:
-  button-primary:
-    backgroundColor: '{colors.gallery-green}'
-    textColor: '{colors.label}'
-    rounded: '{rounded.pill}'
-    padding: '10px 22px'
-  button-primary-on-wall:
+  button-primary-studio:
     backgroundColor: '{colors.tenji-yellow}'
     textColor: '{colors.ink}'
     rounded: '{rounded.pill}'
-    padding: '10px 22px'
-  button-secondary:
-    textColor: '{colors.gallery-green}'
+    padding: '11px 24px'
+  button-primary-studio-hover:
+    backgroundColor: '#f6c454'
+  button-secondary-studio:
+    textColor: '{colors.bone}'
     rounded: '{rounded.pill}'
-    padding: '10px 22px'
-  label-card:
-    backgroundColor: '{colors.label}'
+    padding: '11px 24px'
+  button-primary-paper:
+    backgroundColor: '{colors.ink}'
+    textColor: '{colors.sheet}'
+    rounded: '{rounded.pill}'
+    padding: '9px 20px'
+  button-secondary-paper:
     textColor: '{colors.ink}'
-    rounded: '{rounded.label}'
-    padding: '{spacing.card-with-stop}'
-  stop:
+    rounded: '{rounded.pill}'
+    padding: '9px 20px'
+  stop-disc:
     backgroundColor: '{colors.tenji-yellow}'
     textColor: '{colors.ink}'
-    rounded: '{rounded.stop}'
+    rounded: '{rounded.disc}'
     size: '48px'
-  state:
+  studio-pin:
+    backgroundColor: '{colors.tenji-yellow}'
     textColor: '{colors.ink}'
+    rounded: '{rounded.disc}'
+    size: '40px'
+  studio-card:
+    backgroundColor: '{colors.bench}'
+    textColor: '{colors.bone}'
+    rounded: '{rounded.panel}'
+    padding: '{spacing.card}'
+  report-sheet:
+    backgroundColor: '{colors.sheet}'
+    textColor: '{colors.ink}'
+    rounded: '{rounded.sheet}'
+    padding: '{spacing.card-with-stop}'
+  state-pill:
+    textColor: '{colors.bone-quiet}'
     typography: '{typography.label}'
     rounded: '{rounded.pill}'
-    padding: '3px 11px'
-  field:
+    padding: '3px 12px'
+  field-studio:
+    backgroundColor: '{colors.night}'
+    textColor: '{colors.bone}'
+    rounded: '{rounded.sheet}'
+    padding: '10px 12px'
+  field-paper:
     backgroundColor: '#ffffff'
     textColor: '{colors.ink}'
     rounded: '{rounded.field}'
-    padding: '10px 12px'
+    padding: '8px 12px'
 ---
 
 # Design System: Tenji
 
 ## Overview
 
-**Creative North Star: "The Audio Guide"**
+**Creative North Star: "The Condition Report"**
 
-A Tenji report, and the app that makes it, is set like a museum audio guide. A painted gallery wall in deep green frames the page. Each thing Tenji found is a white label hung on that wall, at a numbered yellow stop. The reader walks the stops in order. At each one Tenji says, in plain words, what's wrong, what a screen reader says now and what it will say with the fix. The code comes last, folded away for developers. The yellow stop disc comes from tenji, the tactile paving that guides blind people through Japanese stations, and it's the only loud thing on the page.
+Tenji looks at a website the way a conservator looks at a painting under a raking lamp, and hands over a condition report with a before and after for every repair (D-087, D-088). There are two rooms and one light.
 
-The main reader isn't technical. It's the person who decides whether to fix their site, reached through a link the sender shares (PRODUCT.md). Everything serves that reader: one stop number per kind of problem, used the same way from the first screen through the fixes to the findings; states written as words; short sentences.
+The studio is where the work happens: the app, the live demo and the site pages. It is a near-black table with warm white text and grey hairline rules. The element Tenji is working on sits on the bench as a picture of itself in its page, with a yellow band of raking light passing across it and its numbered stop at the corner. Beside it, the register keeps a large clock, the three steps, the pages checked and the repairs, newest first. Each tested repair gets a tick. The page streams new frames as the work changes and never reloads (D-086).
 
-This system rejects the usual audit dashboard on purpose: no score dials, no severity bar charts, no gradient cards, no coloured left borders, no eyebrow labels in spaced capitals, no icon in a rounded square above every heading.
+The report is what the studio hands over: the report page and the reviewer page. It is warm paper with white sheets and dark ink, read slowly, printed and forwarded. Each finding is a sheet with its numbered yellow stop. The audio guide ideas from the old gallery stay: one number per kind of problem, plain words, and what a screen reader says before and after.
+
+The main reader isn't technical (PRODUCT.md). This system rejects the CI job page, the generic dark AI dashboard, score dials, severity charts, gradient cards, coloured side borders and eyebrow labels in spaced capitals.
 
 **Key Characteristics:**
 
-- Two surfaces only: the wall and the label. Nothing floats in between.
-- Numbered yellow stops tie every view of one problem together (D-076, D-079).
+- Two rooms: a dark studio for the work, warm paper for the report. Each surface belongs to one room.
+- One yellow, the same in both rooms, for the light, the stops and what to look at next.
+- Numbered stop discs tie every view of one problem together.
 - A state is always a word plus a mark, never colour alone.
-- One typeface family, made by the Braille Institute for low vision readers.
-- Light only. Print turns the wall white.
+- One type family, made by the Braille Institute for low vision readers.
 
 ## Colors
 
-The palette is a gallery: a dark painted wall, warm white labels, black ink and one yellow.
+Two neutral rooms, night and paper, share one yellow and nothing else.
 
 ### Primary
 
-- **Tenji Yellow** (#f2b630): stop discs, the focus ring on the wall, the link underline, the primary button on the wall, and the outline drawn around a problem in screenshots. Nothing else.
-- **Gallery Green** (#1d5446): primary buttons and links on a label, the "done" mark in a state pill.
+- **Tenji Yellow** (#f2b630): in the studio, the raking light band, stop discs and pins, the current step, primary buttons, ticks on tested repairs, the dots for problems per page, link underlines and focus rings. On paper, stop discs, the dot before "Fix ready", the ring of a found stop, the export button fill and link underlines. Never text on paper.
 
-### Neutral
+### Neutral: the studio
 
-- **Wall** (#1d3a33): the page background. **Wall Line** (#355a50) divides rows on the wall.
-- **On Wall** (#f6f3ea) and **On Wall Quiet** (#c9d6cf): text on the wall, and secondary text and borders there.
-- **Label** (#fbfaf5): every card. **Ink** (#1c1f1d) and **Ink Quiet** (#4a524e): text on a label.
-- **Line** (#ddd8cb): rules and borders inside a label. **Tint** (#f4ecd6): the screen reader table.
-- **Critical** (#a3321f): the critical severity word and its mark, only.
+- **Night** (#0b0b0a): the page. **Bench** (#141412): cards, the specimen plate and the treatment panel.
+- **Rule** (#2a2925) and **Rule Strong** (#3e3d38): hairlines between rows, card edges, field borders and empty rings.
+- **Bone** (#f3f1ea): body text. **Bone Quiet** (#aca89e): secondary text, captions and pending states. **Studio White** (#ffffff): headings, the clock, the summary sentence and the after line a screen reader will say.
+
+### Neutral: the paper
+
+- **Paper** (#f3f1ea): the page. **Paper Line** (#d8d3c6): rules on the page.
+- **Sheet** (#fffefa): every finding card. **Sheet Line** (#e2ddd0): edges and borders on a sheet.
+- **Ink** (#1b1a17) and **Ink Quiet** (#55524a): text, links, buttons, summaries and focus rings on paper.
+- **Tint** (#faf3de): the screen reader table and suggestions.
+- **Critical** (#a3321f): the critical and serious severity chips, only.
 
 ### Named Rules
 
-**The One Yellow Rule.** Yellow marks where to look next: a stop, focus, a problem in a screenshot. It never decorates.
+**The One Light Rule.** Yellow marks where to look next: a stop, the current step, the light on the element, focus in the studio. It never decorates and no second accent joins it.
 
-**The Word First Rule.** A state is text ("Waiting for you", "Approved", "Critical") with a filled dot or a ring. Colour adds to the word and never replaces it.
+**The Ink On Paper Rule.** On paper, yellow is a fill, a dot or a ring, and the words next to it are ink. Focus on paper is a 3px ink ring.
+
+**The Word First Rule.** A state is text ("Waiting for you", "Fix ready", "Approved", "Critical") with a dot, a ring or a tick. Colour adds to the word and never replaces it.
 
 ## Typography
 
-**Text font:** Atkinson Hyperlegible Next (variable, 200 to 800). **Code font:** Atkinson Hyperlegible Mono. Both are inlined as Latin-only WOFF2 data, so a saved, emailed or printed report needs nothing from the network. Both are under the SIL Open Font License (`packages/report/fonts`).
+**Text font:** Atkinson Hyperlegible Next (variable, 200 to 800). **Code font:** Atkinson Hyperlegible Mono, for code, snippets and diffs. Both are inlined as Latin-only WOFF2 data, so a saved, emailed or printed report needs nothing from the network (`packages/report/fonts`, SIL Open Font License). All text uses tabular figures.
 
 ### Hierarchy
 
-- **Display** (800, clamp 2rem to 3.25rem, 1.08, -0.02em, balanced): the report title, which counts the problems: "3 things on example.com that can stop people using it". The app uses clamp 1.9rem to 2.9rem.
-- **Headline** (800, 1.6rem, 1.2): section titles on the wall.
-- **Title** (700, 1.25rem, 1.3): a label's heading.
-- **Body** (400, 17px, 1.6, tabular figures): everything else, at most about 68 characters a line.
-- **Label** (700, 0.85rem): state pills and small captions. Sentence case, never spaced capitals.
+- **Display, studio** (800, clamp 2rem to 3rem, 1.05, -0.03em, balanced, at most 24ch): the page title in the app.
+- **Display, report** (800, clamp 2rem to 3.25rem, 1.08, -0.02em, balanced): the report title, which counts the problems.
+- **Clock** (800, clamp 3rem to 4.5rem, 1, -0.03em, tabular): the elapsed time in the register; 2.4rem on a phone.
+- **Headline** (800, 1.6rem, 1.2): section titles on paper. The studio uses 1.3rem.
+- **Title** (700, 1.25rem, 1.3): a sheet's heading. The treatment heading in the studio is 800 at 1.2rem.
+- **Body** (400, 17px, 1.6): everything else, at most about 62 to 68 characters a line.
+- **Label** (700, 0.8 to 0.85rem): state pills, step words and small captions. Sentence case, never spaced capitals.
 
 ## Layout
 
-- **One column:** at most 880px wide, with 24px gutters. Nothing sits side by side except a row of buttons.
-- **The page opens 56 to 64px below the header.** Sections are 72px apart in the report.
-- **Label cards** have 28px by 32px padding. They leave 96px on the left when they carry a stop disc, and stack with 20px between them.
-- **Below 640px,** a card's stop disc moves above its heading (36px) and the card padding drops to 20px by 18px.
+- **The studio** is at most 1120px wide with 32px gutters (20px below 640px). The live view is a grid of seven columns for the bench and five for the register, 48px apart. Below 860px it is one column: a compact clock, then the specimen, then the steps and lists.
+- **The report** is one column at most 880px wide with 24px gutters. Sections are 72px apart.
+- **Cards** have 28px by 32px padding. A report sheet leaves 96px on the left for its stop disc. Sheets stack 20px apart.
+- **Below 640px,** a card's stop disc moves above its heading (36px) and card padding drops to 20px by 18px.
+- **Registers** are lists with a hairline between each row and no boxes.
 
 ## Elevation & Depth
 
-Labels are hung, not floating. There's one shadow, under labels only: `0 18px 40px -24px rgba(0,0,0,.55)`. It reads as a label's weight against the wall. Nothing else casts a shadow, and nothing is layered on a label.
+Both rooms are flat with hairline edges. A card's edge is a 1px ring shadow (`0 0 0 1px` in Rule or Sheet Line), not a border.
+
+**Shadow Vocabulary:**
+
+- **Specimen plate** (`0 0 0 1px var(--rule), 0 30px 60px -30px rgba(0,0,0,.9)`): the bench, the only lifted thing in the studio.
+- **Picture on the plate** (`0 0 0 1px rgba(0,0,0,.4), 0 14px 30px -14px rgba(0,0,0,.9)`): the element's photo lying on the bench.
+- **Pin halo** (`0 0 0 4px var(--night), 0 6px 14px -4px rgba(0,0,0,.6)`): cuts the numbered pin out of the plate's corner.
+- **Report sheet** (`0 0 0 1px var(--line), 0 12px 28px -22px rgba(27,26,23,.35)`): a sheet's weight on the paper.
 
 ## Shapes
 
-- **Labels:** 4px corners.
-- **Fields:** 3px corners.
+- **Studio panels** (cards, plate, treatment): 6px corners. **Report sheets:** 4px. **Fields:** 3px on paper, 4px in the studio.
 - **Buttons and state pills:** fully round ends.
-- **Stops:** circles. A filled yellow circle means done or found. A ring means still to do.
-- **Screenshots:** sit in a thin Line border with no rounding, as a photograph would on a label.
+- **Stops:** circles. Filled yellow means done or found with a fix. A ring means still to do, or on paper, found with no fix.
+- **Screenshots** on paper sit in a 1px Sheet Line border with 2px corners, like a photograph pasted into a report.
 
 ## Components
 
-**Stop disc.** A 48px circle holding a number, in bold 1.3rem. It's filled yellow when the step is done, and a 2.5px Ink Quiet ring when it's still to do. Each kind of problem gets one number, used by the first-screen route, the fix and the finding. A question from Tenji shows "?".
+**Stop disc.** A circle holding a number in bold, ink on yellow: 48px on a report sheet, 40px in the report route and the studio intro, 44px on a studio step card. Each kind of problem keeps one number everywhere it appears.
 
-**Route.** The report's first screen. Each stop is a row: the number, the problem in plain words, the page path, and where it stands ("Fix ready", "Waiting for you", "Approved", "Found"). Each row links to the fix, or to the finding when there's no fix.
+**Specimen.** The studio's signature. A Bench plate (16 by 10) holding the element's picture, dimmed slightly, under a yellow band of raking light that sweeps across every 4.2s. A 40px yellow pin sits on the top left corner. The caption names the problem and the page.
 
-**Label card.** The Label surface with its stop at the top left. Inside a fix, the order is: the plain reason, what a screen reader says before and after, then "Show the change" folded away.
+**Treatment.** A Bench panel: the stop, the heading, Tenji's note, then a two-row table, "Before treatment" and "After treatment", written as speech. The after label is yellow and the after line is white and bold. A verdict line says whether the repair passed its test.
 
-**Screen reader table.** A Tint panel with Before and After rows, written as speech: “A potter shaping a bowl on the wheel”, image. The raw accessibility tree sits under "for developers".
+**Register.** The right column of the live view: the clock, then the three steps (the current one has a yellow word and a breathing yellow dot), then pages with one yellow dot per problem, then repairs with a yellow tick once tested.
 
-**Buttons.** Fully round, bold, with a 2px border.
+**Route.** The report's first screen. Each stop is a row: the number, the problem in plain words, the page path, and where it stands. "Fix ready" is ink after a yellow dot.
 
-- **Primary:** Gallery Green on a label, Tenji Yellow on the wall.
-- **Secondary:** an outline in the same colours.
-- **Pressing:** a button presses to 97% scale in 120ms.
+**Report sheet.** A Sheet card with its stop at the top left. Inside a fix: the plain reason, the screen reader table in Tint, then "Show the change" folded away.
 
-**State pill.** Label type in a round pill. It has a filled dot when done and a ring when pending.
+**Buttons.** Bold, fully round, 1.5px or 2px border.
 
-**Scan stages.** A vertical line of three stops: checking pages (with a live count), making fixes, checking the fixes. The current stage is marked `aria-current="step"`, with a soft pulse.
+- **Studio primary:** Tenji Yellow with ink text, lighter yellow (#f6c454) on hover. **Studio secondary:** Bone text, Rule Strong outline that brightens to Bone Quiet on hover.
+- **Paper primary:** Ink with Sheet text. **Paper secondary:** ink outline. The export button is the one yellow fill on paper, with ink text.
+- **Pressing:** 97% scale.
 
-**Fields.** White, with a 1.5px Ink Quiet border and 3px corners. The label always sits above the field and is always visible.
+**State pill.** Label type in a round pill with a ring dot when pending; a filled yellow dot when live or done in the studio.
 
-**Focus.** A 3px Tenji Yellow outline, 3px out from the element, on the wall. On a label it's 3px Ink.
+**Fields.** The label always sits above the field. Studio fields are Night with a 1.5px Rule Strong border; paper fields are white with a 1.5px Ink Quiet border.
+
+**Focus.** A 3px outline, 3px out: Tenji Yellow in the studio, Ink on paper.
 
 ## Motion
 
-- **The curve:** everything uses one ease-out curve, `cubic-bezier(.23,1,.32,1)`, and moves only transform and opacity.
+- **The curve:** one ease-out, `cubic-bezier(.23,1,.32,1)`, for every arrival and press. The raking light uses `cubic-bezier(.45,0,.55,1)` so it sweeps evenly.
 - **What moves:**
-  - a button press (120ms);
-  - a list row's background (160ms);
-  - arriving at a stop from the route, where a yellow ring fades out over 1100ms;
-  - the current scan stage's pulse (1600ms).
-- **Reduced motion:** all of it stops.
+  - the raking light across the specimen (4.2s, looping);
+  - the current step's breathing dot (1.8s);
+  - a new item arriving (520ms, 8px rise); a new picture developing out of the dark (1400ms); the pin landing (420ms after 500ms); the after line writing itself in (900ms);
+  - a button press (120ms in the studio, 160ms on paper); a route row's hover (160ms);
+  - on paper, a sheet reached from the route, where a yellow ring fades over 1100ms.
+- **Streamed frames:** each frame starts its animations at the elapsed seconds, so the clock and the light carry on across frames instead of restarting.
+- **Reduced motion:** all of it stops. The light stays still in the middle at 60% strength.
 
 ## Do's and Don'ts
 
 ### Do:
 
+- **Do** put working views in the studio and anything read later, printed or forwarded on paper.
 - **Do** give every kind of problem one stop number and use it everywhere that problem appears.
-- **Do** write states as words with a mark: "Waiting for you", "Approved", "Critical".
-- **Do** lead with what changes for a person, then what a screen reader says, then the code.
-- **Do** keep yellow for stops, focus and the outline around a problem.
+- **Do** write states as words with a mark: "Waiting for you", "Fix ready", "Approved", "Critical". Mark a tested repair with a tick.
+- **Do** show the real element and what a screen reader says before and after, then the code.
+- **Do** keep mono for code, snippets and diffs.
 - **Do** write short, plain sentences in Tenji's voice. Name the page and the thing on it.
 
 ### Don't:
 
-- **Don't** use score dials, percentages, severity charts or traffic-light colour.
-- **Don't** use eyebrow labels in spaced capitals, coloured side borders on cards, or decorative icons.
-- **Don't** use em dashes, or phrases like "seamless", "powerful" or "elevate" in any copy.
+- **Don't** set yellow text on paper. Use ink beside a yellow dot or ring.
+- **Don't** bring back the green wall or add a second accent colour in either room.
+- **Don't** reload a live page; stream a new frame instead.
+- **Don't** use score dials, percentages, severity charts, traffic-light colour or a terminal log of agent steps.
+- **Don't** use eyebrow labels in spaced capitals, coloured side borders on cards, or an icon in a rounded square above a heading.
+- **Don't** use em dashes, or words like "seamless", "powerful" or "elevate" in any copy.
 - **Don't** claim a site is compliant, or that a fix makes it compliant.
-- **Don't** add a dark mode or a second accent colour. The wall is already the dark surface.
