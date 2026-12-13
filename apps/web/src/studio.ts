@@ -226,9 +226,11 @@ ${v.phase === 'done' ? `<div class="register"><section aria-labelledby="w-pages"
   const benchRule = onBench?.rule_id ?? latest?.rule_id;
   const benchPage = onBench ? v.pages.find((p) => p.url === onBench.page_url) : undefined;
   const changed = o.previous !== undefined && o.previous.bench[0]?.crop !== onBench?.crop;
+  // The last picture stays under the new one while it loads, so the plate never goes dark.
+  const was = o.previous?.bench[0]?.crop;
   const specimen = shot
     ? `<figure class="specimen${changed ? ' new' : ''}">
-<div class="plate"><img src="${esc(o.cropUrl(shot))}" alt=""><span class="lamp" style="${style}" aria-hidden="true"></span>${pin(benchRule ? stops.get(causeOf(benchRule)) : undefined)}</div>
+<div class="plate">${changed && was ? `<img class="was" src="${esc(o.cropUrl(was))}" alt="">` : ''}<img src="${esc(o.cropUrl(shot))}" alt=""><span class="lamp" style="${style}" aria-hidden="true"></span>${pin(benchRule ? stops.get(causeOf(benchRule)) : undefined)}</div>
 <figcaption><strong>${esc(benchRule ? titleOf(benchRule) : '')}</strong><span>${benchPage ? `${esc(pageLabel(benchPage.url, v.siteUrl, benchPage.title).name)}, ` : ''}${v.phase === 'fixing' ? 'on the bench now' : 'just found'}</span></figcaption>
 </figure>`
     : `<div class="plate empty"><span class="lamp" style="${style}" aria-hidden="true"></span><p>${v.phase === 'starting' ? 'Opening the shop’s first page' : 'Opening each page in a real browser and running the checks'}</p></div>`;
@@ -354,10 +356,13 @@ export const STUDIO_CSS = `
 .specimen.new .pin{animation:pinned 420ms 500ms var(--out) both}
 .treatment.new .after dd{animation:reveal 900ms 300ms var(--out) both}
 @keyframes arrive{from{opacity:0;transform:translateY(8px)}}
-@keyframes develop{from{filter:brightness(.1) blur(6px) contrast(1.4)}}
+@keyframes develop{from{opacity:0;filter:blur(6px)}}
+@keyframes gone{to{opacity:0;visibility:hidden}}
+.plate>img{grid-area:1/1}
+.plate img.was{animation:gone 400ms var(--out) 1400ms both}
 @keyframes pinned{from{transform:scale(.3);opacity:0}}
 @keyframes reveal{from{clip-path:inset(0 100% 0 0)}}
 .keep{margin-top:28px;padding-top:20px;border-top:1px solid var(--rule)}
 @media (max-width:860px){.room{grid-template-columns:1fr;gap:32px}.frame.live .register{display:contents}.frame.live .clock{order:-2;display:flex;align-items:baseline;gap:12px;margin:0}.frame.live .bench{order:-1}.frame.live .clock .unit{margin:0}.pin{left:-6px;top:-6px}.clock .t{font-size:2.4rem}.heard>div{grid-template-columns:1fr;gap:2px}}
-@media (prefers-reduced-motion:reduce){.lamp{animation:none;background-position:50% 0;opacity:.6}.stages .now .word::before{animation:none}.new,.specimen.new .plate img,.treatment.new .plate img,.specimen.new .pin,.treatment.new .after dd{animation:none}}
+@media (prefers-reduced-motion:reduce){.lamp{animation:none;background-position:50% 0;opacity:.6}.stages .now .word::before{animation:none}.new,.specimen.new .plate img,.treatment.new .plate img,.specimen.new .pin,.treatment.new .after dd{animation:none}.specimen.new .plate img.was{animation:gone 1ms 1400ms both}}
 `;
