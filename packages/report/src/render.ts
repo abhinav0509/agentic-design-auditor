@@ -130,6 +130,8 @@ summary::marker{color:var(--ink-2)}
 .where{margin:16px 0 0}.where img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:2px}.where figcaption{font-size:.85rem;color:var(--ink-2);margin-top:6px}
 .elements{margin:12px 0 0;padding-left:20px;display:grid;gap:18px}
 .elements img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line)}
+.pairs{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}.pairs li{display:flex;gap:14px;align-items:center}
+.swatch{flex:none;width:56px;height:44px;border:1px solid var(--line);border-radius:3px;display:grid;place-items:center}.swatch span{width:28px;height:6px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .actions form,.export{margin:0}
 .export{margin:16px 0 8px}
@@ -174,6 +176,23 @@ const FIX_STATE: Record<string, string> = {
   merged: 'Merged',
 };
 
+const MAX_PAIRS = 6;
+
+/** The pairs of colours behind weak contrast (D-085), drawn as swatches and named in words. */
+function colorPairs(pairs: Report['groups'][number]['colors']): string {
+  if (!pairs.length) return '';
+  const rest = pairs.length - MAX_PAIRS;
+  return `<ul class="pairs" aria-label="The colours">${pairs
+    .slice(0, MAX_PAIRS)
+    .map(
+      (p) =>
+        `<li><span class="swatch" aria-hidden="true" style="background:${esc(p.background)}"><span style="background:${esc(p.text)}"></span></span><span><code>${esc(p.text)}</code> on <code>${esc(p.background)}</code><br>${plural(p.count, 'element')}, at ${String(p.ratio)} to 1. It needs ${String(p.needed)} to 1.</span></li>`,
+    )
+    .join(
+      '',
+    )}</ul>${rest > 0 ? `<p class="small">And ${plural(rest, 'other pair')} of colours.</p>` : ''}`;
+}
+
 function group(
   g: Report['groups'][number],
   i: number,
@@ -184,10 +203,11 @@ function group(
     g.kind === 'best-practice'
       ? '<li class="chip">Best practice, not a WCAG requirement</li>'
       : g.refs.map((r) => `<li class="chip">${esc(r)}</li>`).join('');
-  const elements = g.instances
+  const different = g.elements.length;
+  const elements = g.elements
     .map(
       (e) => `<li>
-<p class="small">On ${pageLink(e.pageUrl)}, element <code>${esc(e.selector)}</code></p>
+<p class="small">On ${e.pages.map(pageLink).join(', ')}, element <code>${esc(e.selector)}</code></p>
 ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow" loading="lazy">` : ''}
 <code class="snippet">${esc(e.html)}</code>
 </li>`,
@@ -202,12 +222,14 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
 <ul class="chips" aria-label="Severity and references">
 <li class="chip ${esc(g.impact)}">${esc(IMPACT_LABEL[g.impact] ?? g.impact)}</li>${refs}
 </ul>
-<p class="small">${plural(g.count, 'element')} flagged.${
+${g.why ? `<p>${esc(g.why)}</p>` : ''}
+<p class="small">${plural(g.count, 'element')} flagged${different < g.count ? `, ${String(different)} of them different. The rest repeat on other pages, so one change may fix several` : ''}.${
     g.fixable && !fix ? ' With access to the site’s code, Tenji can propose a tested fix.' : ''
   }</p>
+${colorPairs(g.colors)}
 ${shown}
 <details>
-<summary>Show ${g.count === 1 ? 'the element' : `the ${plural(g.count, 'element')}`}<span class="visually-hidden"> for ${esc(g.title)}</span></summary>
+<summary>Show ${different === 1 ? 'the element' : `the ${String(different)}${different < g.count ? ' different' : ''} elements`}<span class="visually-hidden"> for ${esc(g.title)}</span></summary>
 <ol class="elements">
 ${elements}
 </ol>
@@ -445,6 +467,7 @@ ${notReviewed}
 export function renderReport(report: Report, options: RenderOptions): string {
   const site = host(options.siteUrl);
   const t = report.totals;
+  const flagged = report.groups.reduce((n, g) => n + g.count, 0);
   // One stop number per kind of issue, used by the route, its fix and the issue itself (D-076).
   const stopOf = (rule: string) => report.groups.findIndex((g) => g.rule === rule) + 1;
   // Fixes in route order, so their stop numbers count up like the route's (D-079).
@@ -507,13 +530,17 @@ ${
 <h1>${
     t.issues === 0
       ? `Automated checks found nothing on ${esc(site)}`
-      : `${plural(t.issues, 'thing')} on ${esc(site)} that can stop people using it`
+      : `${plural(report.groups.length, 'thing')} on ${esc(site)} that can stop people using it`
   }</h1>
 ${options.review?.notice ? `<p class="notice" role="status">${esc(options.review.notice)}</p>` : ''}
 <p class="meta">Scanned ${day(options.scannedAt)}, ${plural(t.pagesScanned, 'page')}. This link expires on ${day(options.expiresAt)}.</p>
 
 <section aria-label="Summary" class="opening">
 <p class="lede">Tenji opened ${plural(t.pagesScanned, 'page')} of the site and ran automated checks on each${report.review ? ' and an AI reviewer' : ''}.${
+    flagged > report.groups.length
+      ? ` The checks flagged ${String(flagged)} elements, which come down to the ${plural(report.groups.length, 'problem')} below.`
+      : ''
+  }${
     ready === 0
       ? ''
       : ready === report.groups.length

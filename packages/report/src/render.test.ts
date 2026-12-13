@@ -875,3 +875,73 @@ it('D-084: an image the fix marks as decoration is said to be skipped, not left 
   );
   expect(html).toContain('<th scope="row">After</th><td>Skipped, as decoration</td>');
 });
+
+describe('renderReport: one cause, one entry (D-085)', () => {
+  const about = 'https://acme.test/about';
+  const faint = (selector: string, pageUrl = SITE) => ({
+    pageUrl,
+    ruleId: 'color-contrast',
+    actionable: false,
+    impact: 'serious',
+    selector,
+    html: `<${selector}>`,
+    help: null,
+    tags: ['wcag143'],
+    crop: null,
+    colors: { text: '#3776ab', background: '#f2f4f6', ratio: 4.38, needed: 4.5 },
+  });
+  const input = sample({
+    pages: [
+      { url: SITE, error: null },
+      { url: about, error: null },
+    ],
+    issues: [faint('a'), faint('a', about), faint('p')],
+  });
+
+  it('FR-17: the title counts causes, and the opening says how many elements they cover', () => {
+    const html = render(input);
+    expect(html).toContain('1 thing on acme.test that can stop people using it');
+    expect(html).toContain('flagged 3 elements, which come down to the 1 problem below');
+  });
+
+  it('FR-29: weak contrast names its colours and how far off they are', () => {
+    expect(render(input)).toMatch(
+      /#3776ab<\/code> on <code>#f2f4f6<\/code>[^]*?3 elements, at 4\.38 to 1\. It needs 4\.5 to 1\./,
+    );
+  });
+
+  it('FR-29: a repeated element is shown once, with every page it is on', () => {
+    const html = render(input);
+    expect(html).toContain(
+      '3 elements flagged, 2 of them different. The rest repeat on other pages',
+    );
+    expect(html.match(/element <code>a<\/code>/g)).toHaveLength(1);
+    expect(html).toContain('Show the 2 different elements');
+  });
+
+  it('NFR-02: a colour that is not a plain hex value never reaches the page', () => {
+    const colors = { text: 'red;}</style><script>', background: '#fff', ratio: 1, needed: 4.5 };
+    const html = render(sample({ issues: [{ ...faint('a'), colors }] }));
+    expect(html).not.toContain('red;}');
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'NFR-06: the report with colour pairs has no axe violations (%s)',
+    { timeout: 60_000 },
+    async (colorScheme) => {
+      const context = await browser.newContext({ colorScheme });
+      try {
+        const url = 'https://report.test/r/tok';
+        const html = render(input);
+        await context.route('**/*', (route) =>
+          route.fulfill({ contentType: 'text/html', body: html }),
+        );
+        await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+        const { findings, reported } = await scanPageContent(context, url);
+        expect([...findings, ...reported].map((f) => `${f.engine_rule} ${f.target}`)).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    },
+  );
+});

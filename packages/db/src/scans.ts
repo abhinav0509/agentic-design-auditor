@@ -27,6 +27,8 @@ export type ReportedIssue = {
   html: string;
   help: string;
   tags: string[];
+  /** Weak contrast only (D-085). */
+  colors?: { text: string; background: string; ratio: number; needed: number };
 };
 
 /**
@@ -66,7 +68,8 @@ export async function savePageScan(tx: TransactionSql, scan: PageScan): Promise<
       insert into findings (org_id, run_id, page_id, fingerprint, rule_id, engine_rule, impact,
         selector, html_snippet, actionable, help, tags, evidence)
       values (${orgId}, ${runId}, ${page.id}, ${fp}, ${r.engine_rule}, ${r.engine_rule}, ${r.impact},
-        ${r.target}, ${r.html}, false, ${r.help}, ${r.tags}, ${tx.json(evidence(r.target))})
+        ${r.target}, ${r.html}, false, ${r.help}, ${r.tags},
+        ${tx.json({ ...evidence(r.target), ...(r.colors ? { colors: r.colors } : {}) })})
       on conflict (run_id, fingerprint, page_id) do nothing`;
   }
 }

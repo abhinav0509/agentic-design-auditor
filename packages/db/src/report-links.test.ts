@@ -169,6 +169,38 @@ it('FR-29: loads a run as report input: site, pages with errors, and every issue
   ).toBe(false);
 });
 
+it('FR-29: the colours of weak contrast are stored and read back for the report (D-085)', async () => {
+  const runId = seed['run'] ?? '';
+  const url = 'https://example.test/faint';
+  const colors = { text: '#eeeeee', background: '#ffffff', ratio: 1.16, needed: 4.5 };
+  await asApp(db.sql, ORG, (tx) =>
+    savePageScan(tx, {
+      orgId: ORG,
+      runId,
+      url,
+      served: '<html></html>',
+      text: '',
+      findings: [],
+      reported: [
+        {
+          page_url: url,
+          engine_rule: 'color-contrast',
+          impact: 'serious',
+          target: 'p',
+          html: '<p>faint</p>',
+          help: 'Elements must meet minimum color contrast ratio thresholds',
+          tags: ['wcag143'],
+          colors,
+        },
+      ],
+    }),
+  );
+
+  const { issues } = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+
+  expect(issues.find((i) => i.pageUrl === url)?.colors).toEqual(colors);
+});
+
 it('FR-11: a reviewer link resolves for review; a plain share link never does', async () => {
   const reviewer = 'tok_reviewer_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
   await asApp(db.sql, ORG, (tx) =>

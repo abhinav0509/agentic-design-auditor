@@ -168,6 +168,18 @@ describe('scanPageContent', { timeout: 60_000 }, () => {
     });
   });
 
+  it('FR-29: weak contrast keeps its two colours, its ratio and the ratio it needs (D-085)', async () => {
+    const { reported } = await scanPageContent(context, url('other-problems'));
+
+    const faint = reported.find((r) => r.engine_rule === 'color-contrast');
+    expect(faint?.colors).toEqual({
+      text: '#eeeeee',
+      background: '#ffffff',
+      ratio: 1.16,
+      needed: 4.5,
+    });
+  });
+
   it('FR-29: an MVP rule is a finding, never also a reported item', async () => {
     const result = await scanPageContent(context, url('two-images'));
 
