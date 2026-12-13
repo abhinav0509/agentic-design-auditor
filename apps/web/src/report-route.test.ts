@@ -75,7 +75,7 @@ describe('handleReportRequest', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
-    expect(String(res.body)).toContain('Links must have discernible text');
+    expect(String(res.body)).toContain('Links need words that say where they go');
     expect(String(res.body)).toContain(`src="${cropPath(crop)}"`);
     expect(res.headers).toMatchObject({
       'referrer-policy': 'no-referrer',
@@ -85,6 +85,11 @@ describe('handleReportRequest', () => {
     });
     expect(res.headers['content-security-policy']).toContain("default-src 'none'");
     expect(res.headers['content-security-policy']).not.toContain('script-src');
+  });
+
+  it('NFR-06: the report may use the fonts it carries inline, and no others', async () => {
+    const res = await handleReportRequest(deps, `/r/${TOKEN}`);
+    expect(res.headers['content-security-policy']).toContain('font-src data:');
   });
 
   it('FR-27: an expired or revoked link is a 404 that shows no report data', async () => {

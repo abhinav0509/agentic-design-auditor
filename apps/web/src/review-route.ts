@@ -83,18 +83,18 @@ const NOTICES: Record<string, string> = {
   not_exported: 'No pull request was opened: nothing approved was ready to export.',
   conflict: 'That fix was already decided, so nothing changed.',
   undone: 'Fix undone. The pull request no longer contains it, or a revert pull request is open.',
-  undo_failed: 'That fix could not be undone: it is no longer in the code as Beacon made it.',
+  undo_failed: 'That fix could not be undone: it is no longer in the code as Tenji made it.',
   edited: 'Your edit passed the checks again and is approved.',
   edit_blocked:
     'Your edit was not approved: it changes more than a value may, so the fix is unchanged.',
   edit_failed:
     'Your edit was not approved: the problem was still there when it was checked, so the fix is unchanged.',
   stale: 'That fix is out of date: the file changed since it was made, so nothing changed.',
-  answered: 'Beacon used your answer and proposed a fix. It is waiting for approval below.',
-  asked_again: 'Beacon used your answer and has another question.',
+  answered: 'Tenji used your answer and proposed a fix. It is waiting for approval below.',
+  asked_again: 'Tenji used your answer and has another question.',
   answer_no_fix:
-    'Beacon used your answer but has no fix that passes its checks, so there is nothing to approve.',
-  answer_failed: 'Beacon could not try again just now. The question is still open.',
+    'Tenji used your answer but has no fix that passes its checks, so there is nothing to approve.',
+  answer_failed: 'Tenji could not try again just now. The question is still open.',
   paused:
     'Agent work is paused for this organisation, so nothing was exported. Resume it to export.',
 };

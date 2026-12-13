@@ -49,7 +49,7 @@ describe('buildReport', () => {
       ['region', 1],
     ]);
     expect(r.groups[0]).toMatchObject({
-      title: 'Links must have discernible text',
+      title: 'Links need words that say where they go',
       impact: 'serious',
       kind: 'wcag',
       refs: ['WCAG 2.4.4', 'WCAG 4.1.2'],

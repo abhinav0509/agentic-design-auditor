@@ -82,6 +82,8 @@ export async function runReport(
         clock: deps.clock,
         ids: deps.preview.ids,
         blobs: deps.blobs,
+        // Three at once fits 1 vCPU and 2 GiB on Cloud Run (D-081); one at a time took ~40 s a fix.
+        concurrency: 3,
       },
       { orgId, runId },
     );

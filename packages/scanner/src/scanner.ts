@@ -49,6 +49,73 @@ async function cropsOf(page: Page, targets: string[]): Promise<PageContent['crop
   return crops;
 }
 
+// Room around a flagged element in its screenshot, so a reader sees where on the page it is.
+const SURROUNDINGS_PX = 120;
+
+/**
+ * Where each target is on the page (FR-29, D-074): a screenshot of the element with the page
+ * around it, outlined in yellow. A page-wide target (html, body) is the page's first screen, and
+ * an element bigger than the screen is shown from its top-left corner, one screen in size.
+ */
+async function whereOf(page: Page, targets: string[]): Promise<PageContent['crops']> {
+  const screen = page.viewportSize() ?? { width: 1280, height: 720 };
+  const shots: PageContent['crops'] = [];
+  for (const target of targets) {
+    if (shots.length >= MAX_CROPS) break;
+    if (target === 'html' || target === 'body') {
+      await page.evaluate(() => {
+        window.scrollTo(0, 0);
+      });
+      const png = await page
+        .screenshot({ animations: 'disabled', timeout: 5_000 })
+        .catch(() => null);
+      if (png) shots.push({ target, png: new Uint8Array(png) });
+      continue;
+    }
+    const el = page.locator(`css=${target}`).first();
+    // Draws the outline in the page itself and returns the element's box in page coordinates.
+    const box = await el
+      .evaluate((node) => {
+        const r = node.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) return null;
+        const mark = document.createElement('div');
+        mark.setAttribute('data-tenji-mark', '');
+        mark.style.cssText = `position:absolute;left:${String(r.left + scrollX - 6)}px;top:${String(r.top + scrollY - 6)}px;width:${String(r.width + 12)}px;height:${String(r.height + 12)}px;border:3px solid #f2b630;box-shadow:0 0 0 2px #1c1f1d;border-radius:4px;pointer-events:none;z-index:2147483647;box-sizing:border-box`;
+        document.body.append(mark);
+        const doc = document.documentElement;
+        return {
+          x: r.left + scrollX,
+          y: r.top + scrollY,
+          width: r.width,
+          height: r.height,
+          pageWidth: doc.scrollWidth,
+          pageHeight: doc.scrollHeight,
+        };
+      })
+      .catch(() => null);
+    if (!box) continue;
+    const width = Math.min(box.width + 2 * SURROUNDINGS_PX, screen.width, box.pageWidth);
+    const height = Math.min(box.height + 2 * SURROUNDINGS_PX, screen.height, box.pageHeight);
+    const x = Math.max(0, Math.min(box.x - SURROUNDINGS_PX, box.pageWidth - width));
+    const y = Math.max(0, Math.min(box.y - SURROUNDINGS_PX, box.pageHeight - height));
+    const png = await page
+      .screenshot({
+        fullPage: true,
+        clip: { x, y, width, height },
+        animations: 'disabled',
+        timeout: 5_000,
+      })
+      .catch(() => null);
+    await page.evaluate(() => {
+      document.querySelectorAll('[data-tenji-mark]').forEach((m) => {
+        m.remove();
+      });
+    });
+    if (png) shots.push({ target, png: new Uint8Array(png) });
+  }
+  return shots;
+}
+
 export async function scanPage(context: BrowserContext, rawUrl: string): Promise<Finding[]> {
   return (await scanPageContent(context, rawUrl)).findings;
 }
@@ -186,7 +253,7 @@ export async function scanPageContent(
     }
     const text = await page.evaluate(() => document.body.innerText);
     const targets = [...new Set([...findings, ...reported].map((f) => f.target))];
-    const crops = options.crops ? await cropsOf(page, targets) : [];
+    const crops = options.crops ? await whereOf(page, targets) : [];
     const review = options.review ? await reviewOf(page) : { candidates: [], images: [] };
     return { served, text, findings, reported, crops, review };
   } finally {

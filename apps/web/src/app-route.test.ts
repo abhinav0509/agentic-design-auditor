@@ -21,6 +21,7 @@ const listed: string[] = [];
 const started: unknown[] = [];
 let accepting = true;
 let limits: AppDeps['limits'];
+let demo: AppDeps['demo'];
 const orgs: Record<string, string> = {};
 
 function deps(): AppDeps {
@@ -35,6 +36,7 @@ function deps(): AppDeps {
       return accepting;
     },
     ...(limits ? { limits } : {}),
+    ...(demo ? { demo } : {}),
     listRepos: (installationId) => {
       listed.push(installationId);
       return Promise.resolve([
@@ -97,6 +99,14 @@ it('a visitor who is not signed in sees the sign-in page, and cannot post', asyn
 
   expect((await call('POST', '/sites', null, 'url=https://acme.test'))?.status).toBe(303);
   expect(await siteId('https://acme.test/')).toBe('');
+});
+
+it('D-075: the app calls the product Tenji, signed in or not', async () => {
+  for (const who of [null, 'session-ada']) {
+    const page = text(await call('GET', '/', who));
+    expect(page).toContain('Tenji');
+    expect(page).not.toContain('Beacon');
+  }
 });
 
 it('FR-03: a signed-in user adds a site and sees how to prove control of it', async () => {
@@ -368,4 +378,156 @@ it('FR-05: the site page shows a starting or running scan and refreshes itself u
 
   await db.sql`update scan_runs set status = 'ready' where site_id = ${id}`;
   expect(text(await call('GET', path, 'session-bo'))).not.toContain('http-equiv="refresh"');
+});
+
+it('FR-05: a running scan shows which stage it is in and how many pages it has checked so far', async () => {
+  const path = await provenSite('https://stages.test', 'session-bo');
+  const id = path.split('/').at(-1) ?? '';
+  const bo = orgs['bo'] ?? '';
+  const run = await addRun(id, bo, 'fixing');
+  for (const url of ['https://stages.test/', 'https://stages.test/about'])
+    await db.sql`insert into pages (org_id, run_id, url) values (${bo}, ${run}, ${url})`;
+
+  const html = text(await call('GET', path, 'session-bo'));
+  const stages = /<ol class="stages"[^]*?<\/ol>/.exec(html)?.[0] ?? '';
+  expect(stages).toContain('Checking pages');
+  expect(stages).toContain('2 pages checked');
+  expect(stages).toMatch(/<li class="now"[^>]*aria-current="step"[^>]*>[^]*?Making fixes/);
+  expect(stages).toContain('Checking the fixes');
+});
+
+async function demoSite(): Promise<string> {
+  await asApp(
+    db.sql,
+    orgs['ada'] ?? '',
+    (tx) =>
+      tx`insert into sites (org_id, base_url, ownership_verified_at)
+       values (${orgs['ada'] ?? ''}, 'https://shop.example.test/', ${NOW})
+       on conflict do nothing`,
+  );
+  return siteId('https://shop.example.test/');
+}
+
+it('D-078: without a demo site set, /demo is not a page', async () => {
+  demo = undefined;
+  expect(await call('GET', '/demo', null)).toBeNull();
+  expect(await call('POST', '/demo/scan', null)).toBeNull();
+});
+
+it('FR-05, D-078: anyone can start a scan of the demo site without signing in', async () => {
+  const id = await demoSite();
+  demo = { orgId: orgs['ada'] ?? '', siteId: id };
+  started.length = 0;
+  const page = text(await call('GET', '/demo', null));
+  expect(page).toContain('shop.example.test');
+  expect(page).toContain('action="/demo/scan"');
+
+  const res = await call('POST', '/demo/scan', null);
+  expect(res?.status).toBe(303);
+  expect(res?.headers['location']).toBe('/demo?done=scan_started');
+  expect(started).toEqual([
+    expect.objectContaining({
+      orgId: orgs['ada'],
+      siteId: id,
+      siteUrl: 'https://shop.example.test/',
+    }),
+  ]);
+  demo = undefined;
+});
+
+it('D-078: the demo scans only from the app pages, one at a time, within the day limit', async () => {
+  const id = await demoSite();
+  demo = { orgId: orgs['ada'] ?? '', siteId: id };
+  started.length = 0;
+  expect((await call('POST', '/demo/scan', null, '', 'https://evil.test'))?.status).toBe(403);
+
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${orgs['ada'] ?? ''}, ${id}, 'fixing', 'none', 'none', 'none', 'none', '{}', 'axe', ${NOW})
+    returning id`;
+  const running = text(await call('GET', '/demo', null));
+  expect(running).toContain('aria-current="step"');
+  expect(running).toContain('http-equiv="refresh"');
+  expect(running).not.toContain('action="/demo/scan"');
+  expect((await call('POST', '/demo/scan', null))?.headers['location']).toBe(
+    '/demo?done=scan_running',
+  );
+
+  await db.sql`update scan_runs set status = 'ready' where id = ${run?.id ?? ''}`;
+  limits = { scansPerDay: 0, spendMicrosPerDay: 1 };
+  expect((await call('POST', '/demo/scan', null))?.headers['location']).toBe(
+    '/demo?done=scan_limit',
+  );
+  limits = undefined;
+  expect(started).toEqual([]);
+  demo = undefined;
+});
+
+it('D-078: the latest demo report opens through a short link without signing in', async () => {
+  const id = await demoSite();
+  demo = { orgId: orgs['ada'] ?? '', siteId: id };
+  await db.sql`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${orgs['ada'] ?? ''}, ${id}, 'ready', 'none', 'none', 'none', 'none', '{}', 'axe', ${NOW})`;
+  expect(text(await call('GET', '/demo', null))).toContain('action="/demo/open"');
+  const res = await call('POST', '/demo/open', null);
+  expect(res?.status).toBe(303);
+  const token = (res?.headers['location'] ?? '').replace('/r/', '');
+  expect(token).toMatch(/^[\w-]{43}$/);
+  const [link] = await db.sql<{ can_review: boolean; expires_at: Date }[]>`
+    select can_review, expires_at from report_links order by created_at desc limit 1`;
+  expect(link?.can_review).toBe(false);
+  expect(link?.expires_at.getTime()).toBe(NOW.getTime() + 24 * 60 * 60 * 1000);
+  demo = undefined;
+});
+
+it('D-078: the sign-in page offers the demo when there is one', async () => {
+  demo = { orgId: orgs['ada'] ?? '', siteId: await demoSite() };
+  expect(text(await call('GET', '/', null))).toContain('href="/demo"');
+  demo = undefined;
+  expect(text(await call('GET', '/', null))).not.toContain('href="/demo"');
+});
+
+it('D-082: the demo page shows the work as it happens, each page with its problems and each fix with its test, then sums it up', async () => {
+  const id = await demoSite();
+  const org = orgs['ada'] ?? '';
+  demo = { orgId: org, siteId: id };
+  const later = new Date(NOW.getTime() + 60_000);
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version, started_at)
+    values (${org}, ${id}, 'fixing', 'none', 'none', 'none', 'none', '{}', 'axe', ${later})
+    returning id`;
+  const runId = run?.id ?? '';
+  const pages = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url) values
+      (${org}, ${runId}, 'https://shop.example.test/'),
+      (${org}, ${runId}, 'https://shop.example.test/shop.html')
+    returning id`;
+  const [home, shop] = pages.map((p) => p.id);
+  const found = await db.sql<{ id: string }[]>`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet) values
+      (${org}, ${runId}, ${home ?? ''}, 'f1', 'image-alt', 'critical', 'img', '<img>'),
+      (${org}, ${runId}, ${home ?? ''}, 'f2', 'html-has-lang', 'serious', 'html', '<html>'),
+      (${org}, ${runId}, ${shop ?? ''}, 'f3', 'label', 'critical', 'input', '<input>')
+    returning id`;
+  await db.sql`
+    insert into fix_previews (org_id, run_id, finding_id, rule_id, title, rationale, before_html, after_html, verified)
+    values (${org}, ${runId}, ${found[0]?.id ?? ''}, 'image-alt', 'Add alt text to the <logo>', 'r', '<img>', '<img alt="x">', true)`;
+
+  const busy = text(await call('GET', '/demo', null));
+  expect(busy).toContain('Home page');
+  expect(busy).toMatch(/Home page[^]*2 problems[^]*shop\.html[^]*1 problem\b/);
+  expect(busy).toContain('Add alt text to the &lt;logo&gt;');
+  expect(busy).toContain('Tested on a copy of the page');
+
+  await db.sql`update scan_runs set status = 'ready' where id = ${runId}`;
+  const done = text(await call('GET', '/demo', null));
+  expect(done).toContain('Checked 2 pages and found 3 problems');
+  expect(done).toContain('1 fix tested');
+  expect(done).toContain('Add alt text to the &lt;logo&gt;');
+  await db.sql`update scan_runs set started_at = ${NOW} where id = ${runId}`;
+  demo = undefined;
 });

@@ -1,0 +1,20 @@
+# What `gcloud run deploy --source .` leaves out of the upload to Cloud Build (D-078). Without this
+# file gcloud would use .gitignore, which does not list private keys. Secrets live in Secret Manager.
+.gcloudignore
+.env*
+!.env.example
+*.pem
+.git
+.github
+node_modules/
+.cache/
+.data/
+.agents/
+.impeccable/
+shots/
+shots-real/
+reports/
+coverage/
+docs/
+*.tsbuildinfo
+.DS_Store

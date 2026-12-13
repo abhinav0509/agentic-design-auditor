@@ -81,7 +81,7 @@ export async function undoProposal(
       head: branch,
       base,
       title: `Revert: ${p.title}`,
-      body: `This undoes one Beacon fix from pull request #${String(pr.number)} at a reviewer's request.\n\nThe commit carries a \`Beacon-Revert\` trailer naming the fix.`,
+      body: `This undoes one Tenji fix from pull request #${String(pr.number)} at a reviewer's request.\n\nThe commit carries a \`Beacon-Revert\` trailer naming the fix.`,
     }));
   return { status: 'revert_pr_open', branch, pr: opened };
 }

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   createReportLink,
   loadReportInput,
+  reportSender,
   resolveReportLink,
   resolveReviewLink,
   revokeReportLink,
@@ -190,4 +191,25 @@ it('FR-11: a reviewer link resolves for review; a plain share link never does', 
     orgId: ORG,
     runId: seed['run'],
   });
+});
+
+it('D-076: a report names the member who asked for the scan, and never anyone outside the org', async () => {
+  const run = seed['run'] ?? '';
+  const emailOf = async (org: string) => {
+    const [u] = await db.sql<{ email: string }[]>`
+      select u.email from users u join memberships m on m.user_id = u.id where m.org_id = ${org}`;
+    return u?.email ?? '';
+  };
+  const sender = () => asApp(db.sql, ORG, (tx) => reportSender(tx, run));
+  const asker = await emailOf(ORG);
+  await db.sql`update scan_runs set requested_by = ${asker} where id = ${run}`;
+
+  expect(await sender()).toBeNull(); // the member has no name yet
+  await db.sql`update users set name = 'Ada Lovelace' where email = ${asker}`;
+  expect(await sender()).toBe('Ada Lovelace');
+
+  const outsider = await emailOf(OTHER);
+  await db.sql`update users set name = 'Bo Outsider' where email = ${outsider}`;
+  await db.sql`update scan_runs set requested_by = ${outsider} where id = ${run}`;
+  expect(await sender()).toBeNull();
 });

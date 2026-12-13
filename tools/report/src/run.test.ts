@@ -70,7 +70,7 @@ it(
     );
     expect(page.status).toBe(200);
     expect(String(page.body)).toContain('Images need a text alternative');
-    expect(String(page.body)).toContain('Links must have discernible text');
+    expect(String(page.body)).toContain('Links need words that say where they go');
     expect(blobs.blobs.size).toBeGreaterThan(0);
   },
 );
@@ -157,7 +157,7 @@ it(
     const html = String(
       (await handleReportRequest({ sql: db.sql, blobs, clock: { now: () => NOW } }, path)).body,
     );
-    expect(html).toContain('Fixes Beacon would make');
+    expect(html).toContain('Fixes Tenji would make');
     expect(html).toContain('Stoneware mugs on a shelf');
   },
 );

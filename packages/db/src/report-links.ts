@@ -108,6 +108,16 @@ export type ReportRows = {
 };
 
 /** A run as the report reads it, under the caller's org (asApp with the link's org). */
+/**
+ * The name of the member who asked for the run, shown as the report's sender (D-076). Users are
+ * visible only through a membership in the current org, so an outsider's name never shows.
+ */
+export async function reportSender(tx: TransactionSql, runId: string): Promise<string | null> {
+  const [row] = await tx<{ name: string | null }[]>`
+    select u.name from scan_runs r join users u on u.email = r.requested_by where r.id = ${runId}`;
+  return row?.name ?? null;
+}
+
 export async function loadReportInput(tx: TransactionSql, runId: string): Promise<ReportRows> {
   const [run] = await tx<{ base_url: string; scanned_at: Date }[]>`
     select s.base_url, coalesce(r.started_at, r.created_at) as scanned_at

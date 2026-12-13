@@ -88,6 +88,7 @@ export type Report = {
   notScanned: { url: string; reason: string }[];
   coverage: { summary: string; checked: string[]; notChecked: string[] };
   previews: {
+    rule: string;
     pageUrl: string;
     title: string;
     rationale: string;
@@ -99,6 +100,8 @@ export type Report = {
   }[];
   fixes: {
     id: string;
+    /** The rule it fixes, so it shares that issue's stop number (D-079). */
+    rule: string;
     title: string;
     status: string;
     /** What the status means to the reader; a fix in a PR names it. */
@@ -142,6 +145,18 @@ const FIXABLE: Record<string, { title: string; refs: string[] }> = {
   'image-alt': { title: 'Images need a text alternative', refs: ['WCAG 1.1.1'] },
   label: { title: 'Form fields need a label', refs: ['WCAG 1.3.1', 'WCAG 4.1.2'] },
   'html-has-lang': { title: 'The page needs to state its language', refs: ['WCAG 3.1.1'] },
+};
+
+/**
+ * Plain titles for common issues Tenji does not fix yet; others keep the engine's own words.
+ * shortcut: region and landmark-one-main keep axe's words because tests pin them.
+ */
+const PLAIN: Record<string, string> = {
+  'color-contrast': 'Text needs more contrast with its background',
+  'link-name': 'Links need words that say where they go',
+  'button-name': 'Buttons need words that say what they do',
+  'heading-order': 'Headings skip a level',
+  'page-has-heading-one': 'The page has no main heading',
 };
 
 /** axe tags such as `wcag244` become "WCAG 2.4.4"; references only, never a claim. */
@@ -202,6 +217,7 @@ function fixesOf(input: ReportInput): Report['fixes'] {
     const pr = prs.find((p) => p.proposalIds.includes(f.id));
     return {
       id: f.id,
+      rule: f.ruleId,
       title: f.title,
       status: f.status,
       statusLabel:
@@ -255,7 +271,7 @@ export function buildReport(input: ReportInput): Report {
       const fixable = i.actionable ? FIXABLE[i.ruleId] : undefined;
       g = {
         rule: i.ruleId,
-        title: fixable?.title ?? i.help ?? i.ruleId,
+        title: fixable?.title ?? PLAIN[i.ruleId] ?? i.help ?? i.ruleId,
         impact: i.impact,
         kind: i.tags.includes('best-practice') ? 'best-practice' : 'wcag',
         refs: fixable?.refs ?? refsOf(i.tags),
@@ -292,6 +308,7 @@ export function buildReport(input: ReportInput): Report {
     })),
     coverage: COVERAGE,
     previews: (input.previews ?? []).map((p) => ({
+      rule: p.ruleId,
       pageUrl: p.pageUrl,
       title: p.title,
       rationale: p.rationale,

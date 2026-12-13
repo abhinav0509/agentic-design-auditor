@@ -183,3 +183,13 @@ it('FR-02: the signed-in home page offers the GitHub connection when the app has
   expect(home).toContain('href="/auth/github/install"');
   expect(home).not.toContain('not set up on this server');
 });
+
+it('addendum 2.7, D-078: behind Cloud Run the client is the last forwarded address, not one it sent', async () => {
+  // Google's front end appends the address it saw; anything before it came from the client.
+  const from = (sent: number) => ({ 'x-forwarded-for': `10.0.0.${String(sent)}, 198.51.100.7` });
+  for (let i = 0; i < 20; i++) expect((await get('/auth/github', from(i))).status).toBe(302);
+  expect((await get('/auth/github', from(99))).status).toBe(429);
+  expect(
+    (await get('/auth/github', { 'x-forwarded-for': '198.51.100.7, 198.51.100.8' })).status,
+  ).toBe(302);
+});

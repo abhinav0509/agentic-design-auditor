@@ -8,7 +8,7 @@ This is a personal project by [Abhinav Raj](https://www.abhinavraj.design), a pr
 
 **[See it in action on my portfolio](https://www.abhinavraj.design/work/tenji)**, where you can replay a real check and make the decisions yourself.
 
-![The summary page of a Tenji report on my portfolio: 59 elements flagged, 56 of them serious, with a note that automated checks find only part of the barriers.](docs/images/report.webp)
+![The first screen of a Tenji report on a sample shop: three things that can stop people using it, each a numbered stop with its page and "Fix ready", and a note that automated checks find only part of the barriers.](docs/images/report.webp)
 
 ## What it does
 
@@ -32,7 +32,10 @@ The other decisions are written down in [docs/decisions](docs/decisions).
 
 ## Where it is now
 
-It works from start to finish on a small shop I set up for testing. On real sites it can check pages and suggest fixes. It isn't open to the public yet.
+It works from start to finish on a small shop I set up for testing. On real sites it can check pages and suggest fixes.
+
+- From a site's address alone, it makes a report to share: each problem with a screenshot of where it is, what a screen reader says now, and the fix already tried on a copy of the page.
+- A hosted app lets people sign in with GitHub, prove a site is theirs and watch a scan run. A public page lets anyone watch it check the test shop. It goes online next.
 
 - It can fix three kinds of problem: missing image descriptions, missing form labels and a missing page language. It reports the rest, such as weak contrast, without fixing them.
 - It can only send fixes to sites made of plain HTML files.

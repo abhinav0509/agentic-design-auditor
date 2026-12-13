@@ -51,70 +51,78 @@ export async function previewFixes(
     ids: IdGen;
     blobs: BlobStore;
     limits?: FixerLimits;
+    /** Fix jobs at once; the queue's skip-locked claim keeps workers off each other's jobs. */
+    concurrency?: number;
   },
   { orgId, runId }: { orgId: string; runId: string },
 ): Promise<void> {
   const app = <T>(fn: Parameters<typeof asApp<T>>[2]) => asApp(deps.sql, orgId, fn);
-  for (;;) {
-    // FR-28: a paused org claims nothing; queued jobs wait for the org to resume.
-    if (await app((tx) => agentPaused(tx))) return;
-    const job = await app((tx) => claimFixJob(tx, { runId }));
-    if (!job) break;
-    const attempt = job.attempts;
-    try {
-      const input = await app((tx) => loadFixJob(tx, { runId, fingerprint: job.fingerprint }));
-      const [stored] = await app(
-        (tx) =>
-          tx<{ crop: string | null }[]>`
+  /** Claims and runs jobs until the queue is empty (true) or the org is paused (false). */
+  const worker = async (): Promise<boolean> => {
+    for (;;) {
+      // FR-28: a paused org claims nothing; queued jobs wait for the org to resume.
+      if (await app((tx) => agentPaused(tx))) return false;
+      const job = await app((tx) => claimFixJob(tx, { runId }));
+      if (!job) return true;
+      const attempt = job.attempts;
+      try {
+        const input = await app((tx) => loadFixJob(tx, { runId, fingerprint: job.fingerprint }));
+        const [stored] = await app(
+          (tx) =>
+            tx<{ crop: string | null }[]>`
           select evidence->>'crop' as crop from findings where id = ${input.findingId}`,
-      );
-      const files: SiteFiles = { [pageFile(input.page.url)]: input.page.served };
-      // The fixer sees an image through the scan's crop of it on the live page.
-      const src = /\ssrc="([^"]*)"/.exec(input.finding.html)?.[1]?.replaceAll('&amp;', '&');
-      const crop = stored?.crop ? await deps.blobs.get(stored.crop) : null;
-      const imagePath = src === undefined ? undefined : repoPathOf(new URL(src, input.page.url));
-      if (crop && imagePath) files[imagePath] = crop;
+        );
+        const files: SiteFiles = { [pageFile(input.page.url)]: input.page.served };
+        // The fixer sees an image through the scan's crop of it on the live page.
+        const src = /\ssrc="([^"]*)"/.exec(input.finding.html)?.[1]?.replaceAll('&amp;', '&');
+        const crop = stored?.crop ? await deps.blobs.get(stored.crop) : null;
+        const imagePath = src === undefined ? undefined : repoPathOf(new URL(src, input.page.url));
+        if (crop && imagePath) files[imagePath] = crop;
 
-      const result = await runFixJob(deps, {
-        runId,
-        // The served HTML's hash stands in for a commit: the content the fix was made against.
-        site: {
-          files,
-          commitSha: createHash('sha1').update(input.page.served).digest('hex'),
-        },
-        page: input.page,
-        finding: input.finding as Finding,
-      });
-      await app(async (tx) => {
-        if (result.kind === 'proposal' && result.proposal.change) {
-          const p = result.proposal;
-          await savePreview(tx, {
-            orgId,
-            runId,
-            findingId: input.findingId,
-            preview: {
-              ruleId: p.rule.id,
-              title: p.title,
-              rationale: p.rationale,
-              ...beforeAfter(p.change.diff),
-              announcedBefore: result.announced?.before ?? null,
-              announcedAfter: result.announced?.after ?? null,
-              verified: result.status === 'pending',
-              crop: p.evidence.after_screenshot,
-            },
-          });
-        }
-        await finishFixJob(tx, {
-          id: job.id,
-          attempt,
-          outcome: transient(result) ? 'error' : 'done',
+        const result = await runFixJob(deps, {
+          runId,
+          // The served HTML's hash stands in for a commit: the content the fix was made against.
+          site: {
+            files,
+            commitSha: createHash('sha1').update(input.page.served).digest('hex'),
+          },
+          page: input.page,
+          finding: input.finding as Finding,
         });
-      });
-    } catch (e) {
-      // shortcut: the error itself is not stored yet (D-039); the job is retried once, then failed.
-      console.error(e);
-      await app((tx) => finishFixJob(tx, { id: job.id, attempt, outcome: 'error' }));
+        await app(async (tx) => {
+          if (result.kind === 'proposal' && result.proposal.change) {
+            const p = result.proposal;
+            await savePreview(tx, {
+              orgId,
+              runId,
+              findingId: input.findingId,
+              preview: {
+                ruleId: p.rule.id,
+                title: p.title,
+                rationale: p.rationale,
+                ...beforeAfter(p.change.diff),
+                announcedBefore: result.announced?.before ?? null,
+                announcedAfter: result.announced?.after ?? null,
+                verified: result.status === 'pending',
+                // The scan's shot shows the element in its page; the fix itself changes no pixels (D-083).
+                crop: stored?.crop ?? p.evidence.after_screenshot,
+              },
+            });
+          }
+          await finishFixJob(tx, {
+            id: job.id,
+            attempt,
+            outcome: transient(result) ? 'error' : 'done',
+          });
+        });
+      } catch (e) {
+        // shortcut: the error itself is not stored yet (D-039); the job is retried once, then failed.
+        console.error(e);
+        await app((tx) => finishFixJob(tx, { id: job.id, attempt, outcome: 'error' }));
+      }
     }
-  }
+  };
+  const finished = await Promise.all(Array.from({ length: deps.concurrency ?? 1 }, worker));
+  if (finished.includes(false)) return; // a paused run stays unfinished until the org resumes
   await app((tx) => tx`update scan_runs set status = 'ready' where id = ${runId}`);
 }

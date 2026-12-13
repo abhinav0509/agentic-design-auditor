@@ -39,3 +39,6 @@ verified fix previews, the gated agent review, real-model evals, the reviewer pa
 - 2026-12-11 M2: scans start from the site page, results open as a reviewer page for signed-in members, and `pnpm app` runs the whole hosted app (D-070).
 - 2026-12-12 M2: daily scan and model-spend limits per organisation, a metered model, recovery of scans a restart cut off, and a Dockerfile and Fly config, not yet deployed (D-071).
 - 2026-12-12 M2: a site may live under a path, such as a GitHub Pages project; its proof and scan stay inside that folder (D-072).
+- 2026-12-12 Report: the audio guide look, screenshots of where each problem is, a first screen of numbered stops, the sender's name, and the user-facing name Tenji (D-073 to D-076).
+- 2026-12-13 M2: the app in the same look, with live scan stages (D-077); a public demo page and Cloud Run hosting in place of Fly, not yet deployed (D-078); Supabase's API roles locked out (D-080).
+- 2026-12-13 Reviewer page: each fix keeps its issue's stop number, and the route says where it stands (D-079).

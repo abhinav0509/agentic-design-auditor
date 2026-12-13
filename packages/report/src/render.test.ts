@@ -3,7 +3,7 @@ import { guardContext, scanPageContent } from '@beacon/scanner';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildReport, type ReportInput } from './build.ts';
-import { renderReport } from './render.ts';
+import { renderReport, spoken } from './render.ts';
 
 const SITE = 'https://acme.test/';
 const CROP = `blob://sha256/${'b'.repeat(64)}.png`;
@@ -61,6 +61,38 @@ describe('renderReport', () => {
     expect(complianceClaims(render())).toEqual([]);
   });
 
+  it('D-075: the report calls the product Tenji, never by its internal name', () => {
+    const full = render(sample({ fixes: [], pullRequests: [] }));
+    expect(full).toContain('Tenji');
+    expect(full).not.toContain('Beacon');
+  });
+
+  it('D-076: the title says how many things on the site can stop people using it', () => {
+    expect(render()).toContain('2 things on acme.test that can stop people using it');
+    expect(render(sample({ issues: [] }))).toContain('Automated checks found nothing on acme.test');
+  });
+
+  it('D-076: the report names the person who prepared it, when there is one', () => {
+    const input = sample();
+    const html = (sender?: string) =>
+      renderReport(buildReport(input), {
+        siteUrl: input.siteUrl,
+        scannedAt: input.scannedAt,
+        expiresAt: '2026-11-29T10:00:00.000Z',
+        cropUrl: (ref) => ref,
+        ...(sender ? { sender } : {}),
+      });
+    expect(html('Abhinav <Raj>')).toContain('Prepared by Abhinav &lt;Raj&gt;');
+    expect(html()).not.toContain('Prepared by');
+  });
+
+  it('NFR-06: the report carries its own fonts, so a saved, emailed or printed copy reads the same', () => {
+    const html = render();
+    expect(html).toContain('font-family:"Atkinson Hyperlegible Next"');
+    expect(html.match(/src:url\("data:font\/woff2;base64,[A-Za-z0-9+/=]+"\)/g)).toHaveLength(2);
+    expect(html).not.toMatch(/https?:\/\/[^"'\s]*font/i);
+  });
+
   it('FR-17: shows totals, each issue group with its references, crops, unscanned pages and what was not checked', () => {
     const html = render();
 
@@ -71,6 +103,14 @@ describe('renderReport', () => {
     expect(html).toContain('https://acme.test/admin');
     expect(html).toMatch(/keyboard/i);
     expect(html).toMatch(/expires/i);
+  });
+
+  it('FR-29: each kind of issue shows where it is on the page without opening anything (D-074)', () => {
+    const html = render();
+    const shot = html.indexOf(`src="/r/tok/crops/${CROP.slice(-68)}"`);
+    expect(shot).toBeGreaterThan(-1);
+    expect(shot).toBeLessThan(html.indexOf('<details>'));
+    expect(html).toContain('outlined in yellow');
   });
 
   it('NFR-02: page content is shown as text, never as markup', () => {
@@ -242,7 +282,7 @@ describe('renderReport: proposed fixes', () => {
       ),
     );
 
-    expect(html).toContain('Fixes Beacon proposes');
+    expect(html).toContain('Fixes Tenji proposes');
     expect(html).toContain('Waiting for approval');
     expect(html).toContain('Medium risk');
     expect(html).toContain('What a screen reader announces');
@@ -357,7 +397,7 @@ describe('renderReport: reviewer controls', () => {
     const html = reviewer();
 
     expect(html).toContain('action="/review/tok/approve-all"');
-    expect(html).toContain('Approve all 1 low-risk fix');
+    expect(html).toContain('Approve the low-risk fix');
     expect(html).toContain(
       '1 fix is still waiting. Decide it first to keep everything in one pull request.',
     );
@@ -465,7 +505,7 @@ describe('renderReport: fix previews (URL only)', () => {
       withPreviews([PREVIEW, { ...PREVIEW, title: 'Label the field', verified: false }]),
     );
 
-    expect(html).toContain('Fixes Beacon would make');
+    expect(html).toContain('Fixes Tenji would make');
     expect(html).toContain('Checked on a copy of the live page');
     expect(html).toContain('Did not pass the check');
     expect(html).toContain('What a screen reader announces');
@@ -474,6 +514,31 @@ describe('renderReport: fix previews (URL only)', () => {
       '&lt;img src=&quot;img/studio.jpg&quot; alt=&quot;Potter shaping a bowl on a wheel&quot;&gt;',
     );
     expect(complianceClaims(html)).toEqual([]);
+  });
+
+  it('D-076: the first screen lists each kind of issue as a numbered stop, linked to its fix when one is ready', () => {
+    const html = render(withPreviews());
+    const route = /<ol class="route"[^]*?<\/ol>/.exec(html)?.[0] ?? '';
+    expect(route).toContain('Images need a text alternative');
+    expect(route).toContain('href="#p0"');
+    expect(route).toContain('Fix ready');
+    // The best-practice item has no fix, so its stop links to the issue itself.
+    expect(route).toMatch(/href="#g\d"/);
+    expect(html.indexOf('class="route"')).toBeLessThan(html.indexOf('id="previews"'));
+  });
+
+  it('D-076: what a screen reader says is written as it is spoken, with the exact tree kept for developers', () => {
+    const html = render(withPreviews());
+    expect(html).toContain('<td>Image, with no name</td>');
+    expect(html).toContain('<td>“Potter shaping a bowl on a wheel”, image</td>');
+    expect(html).toContain('- img &quot;Potter shaping a bowl on a wheel&quot;');
+  });
+
+  it('D-076: an issue that already has a fix above points to it instead of repeating it', () => {
+    const html = render(withPreviews());
+    const group = /id="g0">[^]*?<\/details>/.exec(html)?.[0] ?? '';
+    expect(group).toContain('href="#p0"');
+    expect(group).not.toContain('class="where"');
   });
 
   it('NFR-02: before and after are page content, shown as text', () => {
@@ -635,4 +700,178 @@ describe('renderReport: questions from the agent (D-064)', () => {
   it('a report without questions has no questions section', () => {
     expect(render(sample({ fixes: [], pullRequests: [] }))).not.toContain('id="questions"');
   });
+});
+
+describe('renderReport: fixes in the route (D-079)', () => {
+  const fix = (id: string, ruleId: string, title: string, status: string) => ({
+    id,
+    status,
+    title,
+    rationale: 'Why.',
+    ruleId,
+    pageUrl: SITE,
+    file: 'index.html',
+    diff: '-a\n+b\n',
+    risk: 'low',
+    announcedBefore: null,
+    announcedAfter: null,
+    crop: CROP,
+  });
+  const input = sample({
+    issues: [
+      ...sample().issues,
+      {
+        pageUrl: SITE,
+        ruleId: 'label',
+        actionable: true,
+        impact: 'serious',
+        selector: '#email',
+        html: '<input id="email">',
+        help: null,
+        tags: [],
+        crop: CROP,
+      },
+    ],
+    fixes: [
+      fix('p2', 'label', 'Label the email box', 'approved'),
+      fix('p1', 'image-alt', 'Describe the hero photo', 'pending'),
+    ],
+    pullRequests: [],
+  });
+  const html = renderReport(buildReport(input), {
+    siteUrl: SITE,
+    scannedAt: input.scannedAt,
+    expiresAt: '2026-11-29T10:00:00.000Z',
+    cropUrl: (ref) => ref,
+    review: { actionBase: '/review/tok' },
+  });
+  const fixes = html.slice(html.indexOf('id="fixes"'), html.indexOf('id="found"'));
+  const found = html.slice(html.indexOf('id="found"'));
+
+  it('D-079: each fix carries the stop number of its issue, in the same order as the route', () => {
+    expect([...fixes.matchAll(/data-stop="(\d)"/g)].map((m) => m[1])).toEqual(['1', '2']);
+    expect(fixes.indexOf('Describe the hero photo')).toBeLessThan(
+      fixes.indexOf('Label the email box'),
+    );
+  });
+
+  it('D-079: the route says where each fix stands and links to it', () => {
+    expect(html).toMatch(/<a href="#f0">[^]*?<span class="state">Waiting for you<\/span>/);
+    expect(html).toMatch(/<a href="#f1">[^]*?<span class="state">Approved<\/span>/);
+  });
+
+  it('D-079: an issue with a fix points to it, and does not offer one it already has', () => {
+    expect(found).toContain('href="#f0"');
+    expect(found).toContain('href="#f1"');
+    expect(found).not.toContain('Tenji can propose a tested fix');
+  });
+
+  it('D-079: the reviewer page does not claim to be on this computer only', () => {
+    expect(html).not.toContain('this computer only');
+  });
+});
+
+describe('renderReport: a six-page shop (D-083)', () => {
+  const preview = (ruleId: string, title: string) => ({
+    pageUrl: SITE,
+    ruleId,
+    title,
+    rationale: 'Why.',
+    before: '<x>',
+    after: '<x y>',
+    announcedBefore: null,
+    announcedAfter: null,
+    verified: true,
+    crop: null,
+  });
+  const issue = (ruleId: string, impact: string, help: string | null, actionable = false) => ({
+    pageUrl: SITE,
+    ruleId,
+    actionable,
+    impact,
+    selector: ruleId,
+    html: `<${ruleId}>`,
+    help,
+    tags: [],
+    crop: null,
+  });
+  const input = sample({
+    issues: [
+      ...sample().issues,
+      issue('label', 'serious', null, true),
+      issue(
+        'color-contrast',
+        'serious',
+        'Elements must meet minimum color contrast ratio thresholds',
+      ),
+      issue('link-name', 'serious', 'Links must have discernible text'),
+    ],
+    previews: [
+      preview('label', 'Name the email field'),
+      preview('image-alt', 'Describe the hero photo'),
+      preview('image-alt', 'Describe the logo'),
+    ],
+  });
+
+  it('FR-29, D-083: fixes follow the route, and each issue links to its own fix', () => {
+    const html = render(input);
+    const hero = html.indexOf('Describe the hero photo');
+    expect(hero).toBeGreaterThan(-1);
+    expect(hero).toBeLessThan(html.indexOf('Name the email field'));
+    expect(html).toMatch(/<h3 id="p0">Describe the hero photo<\/h3>/);
+    expect(html).toMatch(/<h3 id="p2">Name the email field<\/h3>/);
+  });
+
+  it('FR-29, D-083: the lede counts the fixes made, not the kinds of issue', () => {
+    expect(render(input)).toContain('It has already made 3 fixes, each on a copy of the page');
+  });
+
+  it('D-083: common issues Tenji does not fix yet read in plain words too', () => {
+    const html = render(input);
+    expect(html).toContain('Text needs more contrast with its background');
+    expect(html).not.toContain('Elements must meet minimum color contrast ratio thresholds');
+  });
+
+  it('D-072, D-083: a site under a path is named with its path', () => {
+    const shop = 'https://jo.github.io/shop/';
+    const html = render(
+      sample({
+        siteUrl: shop,
+        pages: [{ url: shop, error: null }],
+        issues: [{ ...issue('label', 'serious', null, true), pageUrl: shop }],
+      }),
+    );
+    expect(html).toContain('1 thing on jo.github.io/shop that can stop people using it');
+  });
+});
+
+it('D-084: an image the fix marks as decoration is said to be skipped, not left blank', () => {
+  expect(spoken('')).toBe('');
+  const html = renderReport(
+    buildReport(
+      sample({
+        previews: [
+          {
+            pageUrl: SITE,
+            ruleId: 'image-alt',
+            title: 'Mark the divider as decoration',
+            rationale: 'A wavy line.',
+            before: '<img src="d.png">',
+            after: '<img src="d.png" alt="">',
+            announcedBefore: '- img',
+            announcedAfter: '',
+            verified: true,
+            crop: null,
+          },
+        ],
+      }),
+    ),
+    {
+      siteUrl: SITE,
+      scannedAt: sample().scannedAt,
+      expiresAt: '2026-11-29T10:00:00.000Z',
+      cropUrl: (r) => r,
+    },
+  );
+  expect(html).toContain('<th scope="row">After</th><td>Skipped, as decoration</td>');
 });
