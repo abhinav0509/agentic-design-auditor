@@ -191,6 +191,7 @@ form{margin:0}
 label{display:block;font-weight:700;margin-bottom:4px}
 input[type=url],select{display:block;font:inherit;color:var(--bone);background:var(--night);width:100%;max-width:34rem;padding:10px 12px;margin:0 0 12px;border:1.5px solid var(--rule-2);border-radius:4px}
 input[type=url]::placeholder{color:var(--bone-2)}
+.card.check{margin:28px 0 16px}
 .consent{display:flex;gap:12px;align-items:flex-start;font-weight:400;max-width:34rem;margin:4px 0 20px}
 .consent input{flex:none;width:20px;height:20px;margin:3px 0 0;accent-color:var(--yellow)}
 .button{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;border-radius:99px;padding:11px 24px;cursor:pointer;border:1.5px solid transparent;text-decoration:none;transition:transform 120ms var(--out),background-color 160ms var(--out),border-color 160ms var(--out)}
@@ -266,8 +267,13 @@ const signInPage = (demo: boolean, check: boolean): WebResponse =>
     `<h1>Find what stops people using your site, and fix it</h1>
 <p class="lede">Tenji checks the pages of your site, makes each fix on a copy of the page and checks that it works, and changes your code only after you approve.</p>
 <ol class="intro">
-<li><span class="stop" aria-hidden="true">1</span><span><strong>Prove the site is yours</strong><span class="small">A meta tag, a file or a DNS record. Nobody can fix a site that is not theirs.</span></span></li>
-<li><span class="stop" aria-hidden="true">2</span><span><strong>Tenji checks it and makes the fixes</strong><span class="small">Each fix is tried on a copy of the page: the problem must be gone and nothing new may appear.</span></span></li>
+${
+  check
+    ? `<li><span class="stop" aria-hidden="true">1</span><span><strong>Check any site, without an account</strong><span class="small">Paste its address. Tenji lists what stops people using it and tests fixes for the three most serious kinds of problem.</span></span></li>
+<li><span class="stop" aria-hidden="true">2</span><span><strong>Connect the code, and prove the site is yours</strong><span class="small">Sign in, add a meta tag, a file or a DNS record, and pick the repository. Tenji then makes and tests a fix for every problem it can.</span></span></li>`
+    : `<li><span class="stop" aria-hidden="true">1</span><span><strong>Prove the site is yours</strong><span class="small">A meta tag, a file or a DNS record. Nobody can scan a site that is not theirs.</span></span></li>
+<li><span class="stop" aria-hidden="true">2</span><span><strong>Tenji checks it and makes the fixes</strong><span class="small">Each fix is tried on a copy of the page: the problem must be gone and nothing new may appear.</span></span></li>`
+}
 <li><span class="stop" aria-hidden="true">3</span><span><strong>You approve, it arrives as a pull request</strong><span class="small">Nothing reaches your code until you say so, and every fix can be undone.</span></span></li>
 </ol>
 <p class="on-wall row">${check ? '<a class="button primary" href="/check">Check a site, no account needed</a>' : ''}<a class="button ${check ? 'secondary' : 'primary'}" href="/auth/github">Sign in with GitHub</a>${demo ? '<a class="button secondary" href="/demo">Watch Tenji check a sample shop</a>' : ''}</p>
@@ -786,7 +792,7 @@ function checkForm(error?: string, status = 400): WebResponse {
     `<h1>Check a site for accessibility problems</h1>
 <p class="lede">Paste a site’s address. Tenji opens up to 10 of its pages, finds what stops people using them, and makes and tests fixes for the three most serious kinds of problem. It takes a few minutes and needs no account.</p>
 ${error ? `<p class="notice" role="alert">${esc(error)}</p>` : ''}
-<form method="post" action="/check" class="card">
+<form method="post" action="/check" class="card check">
 <label for="url">Site address</label>
 <input type="url" id="url" name="url" required maxlength="2000" autocomplete="url" aria-describedby="url-help">
 <p class="small" id="url-help">For example https://www.example.com. A site under a path, such as https://you.github.io/shop/, is checked only under that path.</p>
@@ -1004,7 +1010,7 @@ async function demoRequest(
   const busy = busyPhase(first);
   const stopped = !busy && found.runs[0]?.status === 'failed';
   const name = `${site.host}${site.pathname.replace(/\/$/, '')}`;
-  const title = demo.free ? `Tenji is checking ${name}` : 'Watch Tenji check a sample shop';
+  const title = demo.free ? `A free check of ${name}` : 'Watch Tenji check a sample shop';
   const lede = demo.free
     ? 'Tenji opens up to 10 pages of the site, finds what stops people using them, and makes and tests fixes for the three most serious kinds of problem. It takes a few minutes. Keep this page’s address to come back to the report.'
     : 'This shop was built with real accessibility problems. Start a check and watch Tenji open each page, find what stops people using it, write a repair and test it on a copy of the page. It takes about three minutes.';

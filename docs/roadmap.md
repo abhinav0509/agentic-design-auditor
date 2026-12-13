@@ -42,3 +42,7 @@ verified fix previews, the gated agent review, real-model evals, the reviewer pa
 - 2026-12-12 Report: the audio guide look, screenshots of where each problem is, a first screen of numbered stops, the sender's name, and the user-facing name Tenji (D-073 to D-076).
 - 2026-12-13 M2: the app in the same look, with live scan stages (D-077); a public demo page and Cloud Run hosting in place of Fly, not yet deployed (D-078); Supabase's API roles locked out (D-080).
 - 2026-12-13 Reviewer page: each fix keeps its issue's stop number, and the route says where it stands (D-079).
+- 2026-12-13 M2 deployed on Cloud Run with the public demo; Supabase's API roles locked out (D-078, D-080). Fix previews run three at a time (D-081).
+- 2026-12-13 Demo and report polish: the demo shows the work as it happens, the report reads right for a six-page shop, one entry per cause (D-082 to D-085).
+- 2026-12-13 The live demo streams without reloading and is a conservator's studio; the report is on paper; the demo counts problems by cause (D-086 to D-089).
+- 2026-12-13 FR-32 free check: anyone can check a site from its address at /check, without an account or proof. Every issue is shown; fixes are tested for the three most serious kinds; the report says how many more Tenji could fix with the code (D-090).

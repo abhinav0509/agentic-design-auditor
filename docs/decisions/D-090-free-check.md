@@ -25,6 +25,7 @@ B. (C) hides what any free tool shows, and that costs trust before the conversat
 - **The person checking must confirm** they own the site or have the owner's permission. The form will not send without it.
 - **The scan stays small and harmless:** 10 public pages, the same sandbox and egress proxy, and no private or internal addresses (NFR-09). It reads the pages as a browser would.
 - **A site is checked at most once a day.** A second request within 24 hours goes to the existing check.
+- **One address may start five checks a day.**
 - **All free checks share one organisation,** named by the operator in `BEACON_CHECK_ORG_ID`. Its daily scan and spend limits (D-071) cap the total cost of free checks.
 - **The report is private:** an unguessable 14-day link, read-only, marked noindex, and never listed anywhere.
 - **No fix reaches anyone's code from a free check.** Connecting a repository still needs the site's proof and sign-in.
@@ -33,5 +34,5 @@ B. (C) hides what any free tool shows, and that costs trust before the conversat
 
 - **FR-04 changes in the addendum:** proof is needed before a full scan with fixes, not before a capped free check. FR-32 records the free check.
 - **A free check page is reachable by its site id**, a random UUID. Two people who check the same site within a day see the same check.
-- **No per-person limit yet:** there is no sign-in, so the only limits are the shared organisation's daily limits and one check per site per day. shortcut: add a per-address limit if one person starts using up the day's checks.
+- **Limits without sign-in:** one address may start five free checks a day, counted in the server's memory, so the count resets when the server restarts. Then come the shared organisation's daily limits and one check per site per day.
 - **"Most severe" means** the finding's axe impact, then the order the scan found it, one fix per rule.
