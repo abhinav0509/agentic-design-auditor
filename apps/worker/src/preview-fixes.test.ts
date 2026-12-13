@@ -98,3 +98,59 @@ it('FR-29: with only the URL, a finding gets the fix Beacon would make, verified
   const [status] = await db.sql`select status from scan_runs where id = ${runId}`;
   expect(status).toEqual({ status: 'ready' });
 }, 120_000);
+
+it('FR-29, D-081: fixes run up to `concurrency` at a time, and the run is ready once all are done', async () => {
+  const many = PAGE.replace(
+    '<img',
+    ['a', 'b', 'c', 'd'].map((n) => `<img src="/img/${n}.jpg">`).join('') + '<img',
+  );
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  const page = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await page.route('**/*', (route) =>
+    route.request().url() === URL_
+      ? route.fulfill({ contentType: 'text/html', body: many })
+      : route.abort(),
+  );
+  await guardContext(page, () => Promise.resolve(['93.184.215.14']));
+  const blobs = new InMemoryBlobStore();
+  await scanRun({ sql: db.sql, context: page, blobs }, { orgId: ORG, runId, urls: [URL_] });
+  await page.close();
+
+  // Every call waits until three are in flight (or a moment passes), then asks a question.
+  let inFlight = 0;
+  let most = 0;
+  const llm = {
+    async complete() {
+      most = Math.max(most, ++inFlight);
+      for (let i = 0; i < 50 && inFlight < 3; i++) await new Promise((r) => setTimeout(r, 10));
+      inFlight--;
+      return toolUse([
+        'submit_proposal',
+        {
+          kind: 'needs_input',
+          title: 'Ask',
+          rationale: 'Unclear purpose.',
+          confidence: 0.4,
+          question: { text: 'What does this image show?', options: ['Skip'] },
+        },
+      ]);
+    },
+  };
+
+  await previewFixes(
+    { sql: db.sql, browser, llm, clock, ids, blobs, concurrency: 3 },
+    { orgId: ORG, runId },
+  );
+
+  expect(most).toBe(3);
+  const jobs = await db.sql`select status from fix_jobs where run_id = ${runId}`;
+  expect(jobs.length).toBeGreaterThanOrEqual(5);
+  expect(jobs.every((j) => j['status'] === 'done')).toBe(true);
+  const [status] = await db.sql`select status from scan_runs where id = ${runId}`;
+  expect(status).toEqual({ status: 'ready' });
+}, 120_000);
