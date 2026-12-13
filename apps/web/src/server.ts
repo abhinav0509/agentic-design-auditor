@@ -49,6 +49,28 @@ function readBody(req: http.IncomingMessage): Promise<string | null> {
   });
 }
 
+/**
+ * Sends a response: the body at once, then any stream part by part (D-086). A client that goes away
+ * stops the stream at its next part.
+ */
+export async function writeResponse(
+  res: http.ServerResponse,
+  r: WebResponse,
+  head: boolean,
+): Promise<void> {
+  res.writeHead(r.status, r.headers);
+  if (head || !r.stream) {
+    res.end(head ? undefined : r.body);
+    return;
+  }
+  res.write(r.body);
+  for await (const part of r.stream) {
+    if (res.destroyed) return;
+    res.write(part);
+  }
+  res.end();
+}
+
 export function createAppServer(o: AppServerOptions): http.Server {
   const log = o.log ?? console.error;
   // shortcut: counts live in this process, move them to the database when there is a second machine
@@ -122,8 +144,7 @@ export function createAppServer(o: AppServerOptions): http.Server {
         const hsts = o.baseUrl.startsWith('https://')
           ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' }
           : {};
-        res.writeHead(r.status, { ...r.headers, ...hsts });
-        res.end(req.method === 'HEAD' ? undefined : r.body);
+        return writeResponse(res, { ...r, headers: { ...r.headers, ...hsts } }, req.method === 'HEAD');
       })
       .catch(log);
   });

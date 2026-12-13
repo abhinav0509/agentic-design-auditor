@@ -17,6 +17,8 @@ export type WebResponse = {
   status: number;
   headers: Record<string, string>;
   body: string | Uint8Array;
+  /** Sent after the body as each part arrives, for a page that grows while it is open (D-086). */
+  stream?: AsyncIterable<string>;
 };
 
 const TOKEN = '[A-Za-z0-9_-]{32,128}';
