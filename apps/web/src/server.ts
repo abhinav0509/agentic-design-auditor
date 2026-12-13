@@ -84,8 +84,15 @@ export function createAppServer(o: AppServerOptions): http.Server {
     };
 
     if (url.pathname.startsWith('/auth/')) {
-      // Behind Fly's proxy the socket is the proxy; it sets this header itself.
-      const ip = String(req.headers['fly-client-ip'] ?? req.socket.remoteAddress ?? '');
+      // Behind a proxy the socket is the proxy. Fly sets its own header; Cloud Run's front end
+      // appends the address it saw to x-forwarded-for, after any the client sent itself.
+      const forwarded = String(req.headers['x-forwarded-for'] ?? '')
+        .split(',')
+        .pop()
+        ?.trim();
+      const ip = String(
+        req.headers['fly-client-ip'] ?? (forwarded || req.socket.remoteAddress) ?? '',
+      );
       if (limited(ip))
         return plain(429, 'Too many sign-in attempts. Try again in a minute.', {
           'retry-after': '60',
