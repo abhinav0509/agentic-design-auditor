@@ -770,3 +770,78 @@ describe('renderReport: fixes in the route (D-079)', () => {
     expect(html).not.toContain('this computer only');
   });
 });
+
+describe('renderReport: a six-page shop (D-083)', () => {
+  const preview = (ruleId: string, title: string) => ({
+    pageUrl: SITE,
+    ruleId,
+    title,
+    rationale: 'Why.',
+    before: '<x>',
+    after: '<x y>',
+    announcedBefore: null,
+    announcedAfter: null,
+    verified: true,
+    crop: null,
+  });
+  const issue = (ruleId: string, impact: string, help: string | null, actionable = false) => ({
+    pageUrl: SITE,
+    ruleId,
+    actionable,
+    impact,
+    selector: ruleId,
+    html: `<${ruleId}>`,
+    help,
+    tags: [],
+    crop: null,
+  });
+  const input = sample({
+    issues: [
+      ...sample().issues,
+      issue('label', 'serious', null, true),
+      issue(
+        'color-contrast',
+        'serious',
+        'Elements must meet minimum color contrast ratio thresholds',
+      ),
+      issue('link-name', 'serious', 'Links must have discernible text'),
+    ],
+    previews: [
+      preview('label', 'Name the email field'),
+      preview('image-alt', 'Describe the hero photo'),
+      preview('image-alt', 'Describe the logo'),
+    ],
+  });
+
+  it('FR-29, D-083: fixes follow the route, and each issue links to its own fix', () => {
+    const html = render(input);
+    const hero = html.indexOf('Describe the hero photo');
+    expect(hero).toBeGreaterThan(-1);
+    expect(hero).toBeLessThan(html.indexOf('Name the email field'));
+    expect(html).toMatch(/<h3 id="p0">Describe the hero photo<\/h3>/);
+    expect(html).toMatch(/<h3 id="p2">Name the email field<\/h3>/);
+  });
+
+  it('FR-29, D-083: the lede counts the fixes made, not the kinds of issue', () => {
+    expect(render(input)).toContain('It has already made 3 fixes, each on a copy of the page');
+  });
+
+  it('D-083: common issues Tenji does not fix yet read in plain words too', () => {
+    const html = render(input);
+    expect(html).toContain('Text needs more contrast with its background');
+    expect(html).toContain('Links need words that say where they go');
+    expect(html).not.toContain('Elements must meet minimum color contrast ratio thresholds');
+  });
+
+  it('D-072, D-083: a site under a path is named with its path', () => {
+    const shop = 'https://jo.github.io/shop/';
+    const html = render(
+      sample({
+        siteUrl: shop,
+        pages: [{ url: shop, error: null }],
+        issues: [{ ...issue('label', 'serious', null, true), pageUrl: shop }],
+      }),
+    );
+    expect(html).toContain('1 thing on jo.github.io/shop that can stop people using it');
+  });
+});
