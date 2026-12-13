@@ -181,6 +181,25 @@ header .button.secondary{color:var(--on-wall);border-color:var(--wall-line);padd
 .stages .now .pulse{position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;border:2px solid var(--yellow);animation:pulse 1600ms var(--out) infinite}
 @keyframes pulse{from{transform:scale(.6);opacity:1}to{transform:scale(1.6);opacity:0}}
 .stages .count{display:block;font-weight:400;font-size:.9rem;color:var(--ink-2)}
+.work{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:28px;margin:8px 0 24px}
+.work h3{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:0 0 6px}
+.log{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.log li{display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.log .what{font-weight:700;overflow-wrap:anywhere}
+.log .n{color:var(--ink-2);font-size:.9rem;white-space:nowrap}
+.fixes li{justify-content:flex-start;align-items:flex-start}
+.fixes .how{display:block;color:var(--ink-2);font-size:.85rem}
+.fixes .mark{flex:none;width:18px;height:18px;margin-top:3px;border-radius:50%;background:var(--green);position:relative}
+.fixes .mark::after{content:"";position:absolute;left:6px;top:3px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.fixes .no .mark{background:transparent;box-shadow:inset 0 0 0 2px var(--ink-2)}
+.fixes .no .mark::after{display:none}
+.fixes .new{animation:arrive 420ms var(--out) both}
+.fixes .new .mark{animation:stamp 380ms 160ms var(--out) both}
+@keyframes arrive{from{opacity:0;transform:translateY(6px)}}
+@keyframes stamp{from{transform:scale(.4);opacity:0}}
+.more summary{cursor:pointer;font-weight:700;color:var(--green);padding:10px 0}
+.sum{font-size:1.1rem;font-weight:700;max-width:52ch;margin:0 0 18px}
+@media (max-width:720px){.work{grid-template-columns:1fr}}
 .history{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
 .history li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
 .history form{margin:0}
@@ -191,7 +210,7 @@ header .button.secondary{color:var(--on-wall);border-color:var(--wall-line);padd
 .intro span.small{display:block}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (max-width:640px){h1.address{font-size:1.55rem}.card,.steps>.card{padding:20px 18px 22px}.steps>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:36px}}
-@media (prefers-reduced-motion:reduce){.stages .now .pulse{animation:none;opacity:.5}.button,.sites a{transition:none}.button:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.stages .now .pulse{animation:none;opacity:.5}.fixes .new,.fixes .new .mark{animation:none}.button,.sites a{transition:none}.button:active{transform:none}}
 `;
 
 function page(
@@ -330,6 +349,59 @@ function stagesOf(active: RunRow | undefined, starting: boolean): string {
         : '';
     return `<li class="${state}"${state === 'now' ? ' aria-current="step"' : ''}>${state === 'now' ? '<span class="pulse" aria-hidden="true"></span>' : ''}${name}${count}</li>`;
   }).join('')}</ol>`;
+}
+
+type WorkPage = { url: string; problems: number };
+type WorkFix = { title: string; verified: boolean; created_at: Date };
+
+/** A page as the report names it: "Home page" for the site's own address, else its path. */
+const pageName = (url: string, siteUrl: string) => {
+  const path = new URL(url).pathname.slice(new URL(siteUrl).pathname.length);
+  return path === '' || path === 'index.html' ? 'Home page' : path;
+};
+
+/**
+ * What the agent has done on one run (D-082): each page with its problems, each fix with its test.
+ * A fix written since the last refresh slides in, so a visitor sees the work arrive.
+ */
+function workOf(
+  pages: WorkPage[],
+  fixes: WorkFix[],
+  siteUrl: string,
+  now: Date,
+  done: boolean,
+): string {
+  if (pages.length === 0) return '';
+  const fixRow = (f: WorkFix) =>
+    `<li class="${f.verified ? 'ok' : 'no'}${!done && now.getTime() - f.created_at.getTime() < 6_000 ? ' new' : ''}"><span class="mark" aria-hidden="true"></span><span><span class="what">${esc(f.title)}</span><span class="how">${f.verified ? 'Tested on a copy of the page' : 'Did not pass its test, so it is not offered'}</span></span></li>`;
+  const shown = done ? fixes.slice(0, 5) : fixes;
+  const rest = done ? fixes.slice(5) : [];
+  return `<div class="work">
+<section aria-labelledby="w-pages"><h3 id="w-pages">Pages</h3>
+<ol class="log pages">${pages
+    .map(
+      (p) =>
+        `<li><span class="what">${esc(pageName(p.url, siteUrl))}</span><span class="n">${p.problems === 0 ? 'No problems' : plural(p.problems, 'problem')}</span></li>`,
+    )
+    .join('')}</ol></section>
+${
+  fixes.length
+    ? `<section aria-labelledby="w-fixes"><h3 id="w-fixes">Fixes</h3>
+<ol class="log fixes">${shown.map(fixRow).join('')}</ol>${
+        rest.length
+          ? `<details class="more"><summary>Show ${String(rest.length)} more</summary><ol class="log fixes" start="${String(shown.length + 1)}">${rest.map(fixRow).join('')}</ol></details>`
+          : ''
+      }</section>`
+    : ''
+}
+</div>`;
+}
+
+/** One line for a finished run: what was checked, found and proven. */
+function sumOf(pages: WorkPage[], fixes: WorkFix[]): string {
+  const problems = pages.reduce((n, p) => n + p.problems, 0);
+  const tested = fixes.filter((f) => f.verified).length;
+  return `<p class="sum">Checked ${plural(pages.length, 'page')} and found ${plural(problems, 'problem')}. ${String(tested)} ${tested === 1 ? 'fix' : 'fixes'} tested on a copy of the page; the report explains the rest.</p>`;
 }
 
 function sitePage(
@@ -718,18 +790,35 @@ async function demoRequest(
         ? (NOTICES[done] ?? '')
         : '';
   const host = new URL(found.row.base_url).host;
+  const shown = found.runs.find(running) ?? latest;
+  const work = shown
+    ? await asApp(deps.sql, demo.orgId, async (tx) => ({
+        pages: await tx<WorkPage[]>`
+          select p.url, count(f.id)::int as problems
+          from pages p left join findings f on f.page_id = p.id
+          where p.run_id = ${shown.id}
+          group by p.id, p.url
+          order by length(p.url), p.url`,
+        fixes: await tx<WorkFix[]>`
+          select title, verified, created_at from fix_previews
+          where run_id = ${shown.id} order by created_at, id`,
+      }))
+    : { pages: [], fixes: [] };
+  const finished = !busy && shown !== undefined;
   return page(
     200,
     'Watch Tenji check a sample shop',
     null,
     `<h1>Watch Tenji check a sample shop</h1>
-<p class="lede">This shop was built with real accessibility problems. Start a check and follow each stage as Tenji opens the pages, writes fixes and tries every fix on a copy of the page. It takes about two minutes.</p>
+<p class="lede">This shop was built with real accessibility problems. Start a check and follow each stage as Tenji opens the pages, writes fixes and tries every fix on a copy of the page. It takes about five minutes.</p>
 ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
 <section class="card demo${latest && !busy ? ' done' : ''}" aria-labelledby="shop">
 <h2 id="shop"><a href="${esc(found.row.base_url)}">${esc(host)}${esc(new URL(found.row.base_url).pathname.replace(/\/$/, ''))}</a></h2>
 <p class="state">${busy ? 'Scanning' : latest ? 'Results ready' : 'Not scanned yet'}</p>
 ${busy ? stagesOf(found.runs.find(running), starting) : ''}
-<div class="row">${busy ? '' : '<form method="post" action="/demo/scan"><button type="submit" class="button primary">Start the check</button></form>'}${latest ? `<form method="post" action="/demo/open"><button type="submit" class="button secondary">Open the latest report</button></form>` : ''}</div>
+${finished ? sumOf(work.pages, work.fixes) : ''}
+${starting ? '' : workOf(work.pages, work.fixes, found.row.base_url, now, finished)}
+<div class="row">${latest ? `<form method="post" action="/demo/open"><button type="submit" class="button ${busy ? 'secondary' : 'primary'}">Open the latest report</button></form>` : ''}${busy ? '' : `<form method="post" action="/demo/scan"><button type="submit" class="button ${latest ? 'secondary' : 'primary'}">${latest ? 'Check it again' : 'Start the check'}</button></form>`}</div>
 <p class="small">${busy ? 'This page updates by itself.' : `Up to 10 pages. Nothing is changed on the shop itself.${latest ? ` Last checked ${esc(day(latest.started_at))}.` : ''}`}</p>
 </section>`,
     busy ? '<meta http-equiv="refresh" content="5;url=/demo">' : '',
