@@ -144,7 +144,11 @@ export function createAppServer(o: AppServerOptions): http.Server {
         const hsts = o.baseUrl.startsWith('https://')
           ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' }
           : {};
-        return writeResponse(res, { ...r, headers: { ...r.headers, ...hsts } }, req.method === 'HEAD');
+        return writeResponse(
+          res,
+          { ...r, headers: { ...r.headers, ...hsts } },
+          req.method === 'HEAD',
+        );
       })
       .catch(log);
   });

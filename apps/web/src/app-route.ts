@@ -10,7 +10,7 @@
 //   POST /demo/scan            start a scan of that site, one at a time, within its day limit
 //   POST /demo/open            its latest report, through a one-day read-only link
 // Every query runs as the session's organisation, so RLS decides what a user can see or touch.
-import type { Clock } from '@beacon/core';
+import type { BlobStore, Clock } from '@beacon/core';
 import {
   asApp,
   connectSite,
@@ -20,6 +20,7 @@ import {
   ownershipFresh,
   recordOwnershipProof,
   registerSite,
+  runHasCrop,
   siteConnection,
   usageSince,
   type Installation,
@@ -28,9 +29,19 @@ import {
   type Sql,
 } from '@beacon/db';
 import { FONTS, MARK, TOKENS } from '@beacon/report';
+import {
+  frameOf,
+  keyOf,
+  STUDIO_CSS,
+  type DemoBench,
+  type DemoFix,
+  type DemoIssue,
+  type DemoPage,
+  type DemoView,
+} from './studio.ts';
 import { randomBytes } from 'node:crypto';
 import { sessionFrom } from './auth-route.ts';
-import { PRIVATE, type WebResponse } from './report-route.ts';
+import { notFound, PRIVATE, type WebResponse } from './report-route.ts';
 
 export type AppDeps = {
   sql: Sql;
@@ -61,6 +72,13 @@ export type AppDeps = {
    * their own proven sites; its organisation's limits and spend meter apply.
    */
   demo?: { orgId: string; siteId: string };
+  /**
+   * How a page follows a running scan (D-086): it looks every `everyMs` (default 1.5 s), at most
+   * `steps` times (default 180, about 4.5 minutes, inside Cloud Run's 5-minute request limit).
+   */
+  live?: { everyMs?: number; steps?: number; wait?: (ms: number) => Promise<void> };
+  /** Where the demo's element crops are kept (D-087). Without it the demo shows no crops. */
+  blobs?: BlobStore;
 };
 
 type Request = {
@@ -103,114 +121,83 @@ const esc = (s: string) =>
 const day = (d: Date) =>
   new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(d);
 
-// The app in Tenji's audio-guide world (D-073, D-077): the wall frames every page; the work
-// happens on white labels at numbered stops, the same way the report reads.
+// The app as Tenji's studio (D-087): near-black, warm white text, hairline registers, and one yellow
+// light for stops, focus and where to look. The report a client reads stays on white paper.
 // shortcut: fonts are inlined on every page (about 60 KB); serve them as a cached file once the
 // app is busy enough for it to matter.
 const CSS = `${FONTS}
 ${TOKENS}
+:root{color-scheme:dark;--night:#0b0b0a;--bench:#141412;--rule:#2a2925;--rule-2:#3e3d38;--bone:#f3f1ea;--bone-2:#aca89e;--alarm:#f0907a}
 *{box-sizing:border-box}
-html{background:var(--wall)}
-body{margin:0;background:var(--wall);color:var(--on-wall);font:17px/1.6 "Atkinson Hyperlegible Next",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+html{background:var(--night)}
+body{margin:0;background:var(--night);color:var(--bone);font:17px/1.6 "Atkinson Hyperlegible Next",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 ::selection{background:var(--yellow);color:var(--ink)}
 a{color:inherit;text-decoration-color:var(--yellow);text-decoration-thickness:2px;text-underline-offset:3px}
-.card a{color:var(--green)}
 :focus-visible{outline:3px solid var(--yellow);outline-offset:3px;border-radius:2px}
-.card :focus-visible{outline-color:var(--ink)}
-.wrap{max-width:880px;margin:0 auto;padding:0 24px}
-header.top{border-bottom:1px solid var(--wall-line)}
-header.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:14px;padding-bottom:14px;flex-wrap:wrap}
+.wrap{max-width:1120px;margin:0 auto;padding:0 32px}
+header.top{border-bottom:1px solid var(--rule)}
+header.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:16px;padding-bottom:16px;flex-wrap:wrap}
 header.top form{margin:0;display:flex;align-items:center;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
-main.wrap{padding-top:56px;padding-bottom:96px}
-h1{font-size:clamp(1.9rem,4.5vw,2.9rem);line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:0 0 14px;color:#fff;text-wrap:balance;overflow-wrap:anywhere}
-h2{font-size:1.3rem;line-height:1.25;font-weight:800;margin:0 0 8px;color:inherit}
-main>h2{color:#fff;margin:56px 0 12px}
+main.wrap{padding-top:52px;padding-bottom:112px}
+h1{font-size:clamp(2rem,4.2vw,3rem);line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:0 0 14px;color:#fff;text-wrap:balance;overflow-wrap:anywhere;max-width:24ch}
+h2{font-size:1.3rem;line-height:1.25;font-weight:800;margin:0 0 8px;color:#fff}
+main>h2{margin:64px 0 12px}
 p{margin:0 0 12px}
-.lede{font-size:1.15rem;max-width:56ch;color:var(--on-wall)}
-.small{font-size:.9rem;color:var(--on-wall-2);max-width:68ch}
-h1 .scheme{color:var(--on-wall-2);font-weight:700}
-h1 .path{color:var(--on-wall-2)}
+.lede{font-size:1.12rem;line-height:1.55;max-width:56ch;color:var(--bone);text-wrap:pretty}
+.small{font-size:.9rem;color:var(--bone-2);max-width:68ch}
+h1 .scheme,h1 .path{color:var(--bone-2);font-weight:700}
 details.again{margin:0 0 16px}
-details.again summary{cursor:pointer;font-weight:700;color:var(--green);margin-bottom:8px}
-.card .small{color:var(--ink-2)}
+details.again summary{cursor:pointer;font-weight:700;margin-bottom:8px;text-decoration:underline;text-decoration-color:var(--yellow);text-underline-offset:3px}
 .back{margin-bottom:28px;font-size:.95rem}
-.back a{color:var(--on-wall-2)}
-.notice{padding:12px 16px;border-radius:4px;background:var(--label);color:var(--ink);border:2px solid var(--yellow);font-weight:700;margin:20px 0}
-.steps{list-style:none;margin:32px 0 0;padding:0;display:grid;gap:20px}
-.demo{margin-top:32px}
-.card{position:relative;background:var(--label);color:var(--ink);border-radius:4px;padding:28px 32px;box-shadow:0 18px 40px -24px rgba(0,0,0,.55)}
-.steps>.card{padding-left:96px}
-.steps>.card::before{content:attr(data-stop) / "";position:absolute;left:28px;top:24px;width:48px;height:48px;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 2.5px var(--ink-2);color:var(--ink-2);display:grid;place-items:center;font-weight:800;font-size:1.3rem}
+.back a{color:var(--bone-2)}
+.notice{padding:12px 16px;border-radius:4px;background:var(--bench);color:var(--bone);box-shadow:0 0 0 1px var(--rule-2);font-weight:700;margin:20px 0;max-width:68ch;display:flex;gap:10px;align-items:baseline}
+.notice::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--yellow);transform:translateY(-1px)}
+.steps{list-style:none;margin:36px 0 0;padding:0;display:grid;gap:16px}
+.card{position:relative;background:var(--bench);color:var(--bone);border-radius:6px;padding:28px 32px;box-shadow:0 0 0 1px var(--rule)}
+.steps>.card{padding-left:100px}
+.steps>.card::before{content:attr(data-stop) / "";position:absolute;left:30px;top:26px;width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--rule-2);color:var(--bone-2);display:grid;place-items:center;font-weight:800;font-size:1.2rem}
 .steps>.card.done::before{background:var(--yellow);box-shadow:none;color:var(--ink)}
-.state{display:inline-flex;align-items:center;gap:7px;font-size:.85rem;font-weight:700;padding:3px 11px;border-radius:99px;border:1.5px solid var(--ink-2);margin:0 0 14px}
-.state::before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid currentColor}
-.done .state{border-color:var(--green);color:var(--green)}
+.state{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;font-weight:700;padding:3px 12px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--rule-2);color:var(--bone-2);margin:0 0 14px}
+.state::before{content:"";width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 2px currentColor}
+.done .state,.state.live{color:var(--bone);box-shadow:inset 0 0 0 1.5px var(--bone-2)}
 .done .state::before{background:currentColor}
+.state.live::before{background:var(--yellow);box-shadow:none}
 .ways{margin:8px 0 18px;padding:0;list-style:none;display:grid;gap:10px}
-.ways li{padding:12px 14px;border:1px solid var(--line);border-radius:3px;background:#fff}
+.ways li{padding:12px 14px;border-radius:4px;background:var(--night);box-shadow:0 0 0 1px var(--rule)}
 .ways strong{display:block}
 code{font:.88em/1.5 "Atkinson Hyperlegible Mono",ui-monospace,monospace;overflow-wrap:anywhere}
-.ways code{display:block;margin-top:4px;padding:6px 8px;background:#f1eee5;border-radius:2px;user-select:all}
+.ways code{display:block;margin-top:4px;padding:6px 8px;background:#1d1c19;border-radius:3px;user-select:all}
 form{margin:0}
 label{display:block;font-weight:700;margin-bottom:4px}
-input[type=url],select{display:block;font:inherit;color:var(--ink);background:#fff;width:100%;max-width:34rem;padding:10px 12px;margin:0 0 12px;border:1.5px solid var(--ink-2);border-radius:3px}
-.button{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;border-radius:99px;padding:10px 22px;cursor:pointer;border:2px solid var(--green);text-decoration:none;transition:transform 120ms var(--out),background-color 160ms var(--out)}
+input[type=url],select{display:block;font:inherit;color:var(--bone);background:var(--night);width:100%;max-width:34rem;padding:10px 12px;margin:0 0 12px;border:1.5px solid var(--rule-2);border-radius:4px}
+input[type=url]::placeholder{color:var(--bone-2)}
+.button{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;border-radius:99px;padding:11px 24px;cursor:pointer;border:1.5px solid transparent;text-decoration:none;transition:transform 120ms var(--out),background-color 160ms var(--out),border-color 160ms var(--out)}
 .button:active{transform:scale(.97)}
-.button.primary{background:var(--green);color:#fff}
-.button.secondary{background:transparent;color:var(--green)}
-.on-wall .button.primary,header .button.primary{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
-.on-wall .button.secondary{color:var(--on-wall);border-color:var(--on-wall-2)}
-header .button.secondary{color:var(--on-wall);border-color:var(--wall-line);padding:6px 16px}
+.button.primary{background:var(--yellow);color:var(--ink)}
+.button.primary:hover{background:#f6c454}
+.button.secondary{background:transparent;color:var(--bone);border-color:var(--rule-2)}
+.button.secondary:hover{border-color:var(--bone-2)}
+header .button.secondary{padding:6px 16px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 12px}
-.sites{list-style:none;margin:28px 0 0;padding:0;border-top:1px solid var(--wall-line)}
-.sites a{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;padding:16px 12px 16px 0;border-bottom:1px solid var(--wall-line);text-decoration:none;transition:background-color 160ms var(--out),padding 160ms var(--out)}
-.sites a:hover{background:#24453d;padding-left:8px}
+.sites{list-style:none;margin:28px 0 0;padding:0;border-top:1px solid var(--rule)}
+.sites a{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;padding:16px 12px 16px 0;border-bottom:1px solid var(--rule);text-decoration:none;transition:background-color 160ms var(--out),padding 160ms var(--out)}
+.sites a:hover{background:var(--bench);padding-left:10px}
 .sites .url{font-weight:700;font-size:1.05rem;overflow-wrap:anywhere}
-.sites .proof{font-size:.9rem;color:var(--on-wall-2)}
+.sites .proof{font-size:.9rem;color:var(--bone-2)}
 .sites .go{color:var(--yellow);font-weight:700;font-size:.9rem}
-.stages{list-style:none;margin:18px 0 20px;padding:0;position:relative}
-.stages li{position:relative;padding:0 0 16px 30px;color:var(--ink-2)}
-.stages li::before{content:"";position:absolute;left:4px;top:7px;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);background:#fff}
-.stages li:not(:last-child)::after{content:"";position:absolute;left:9px;top:22px;bottom:2px;width:2px;background:var(--line)}
-.stages .done{color:var(--ink)}
-.stages .done::before{background:var(--green);box-shadow:none}
-.stages .done:not(:last-child)::after{background:var(--green)}
-.stages .now{color:var(--ink);font-weight:700}
-.stages .now::before{background:var(--yellow);box-shadow:0 0 0 2px var(--ink)}
-.stages .now .pulse{position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;border:2px solid var(--yellow);animation:pulse 1600ms var(--out) infinite}
-@keyframes pulse{from{transform:scale(.6);opacity:1}to{transform:scale(1.6);opacity:0}}
-.stages .count{display:block;font-weight:400;font-size:.9rem;color:var(--ink-2)}
-.work{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:28px;margin:8px 0 24px}
-.work h3{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:0 0 6px}
-.log{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-.log li{display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:.95rem}
-.log .what{font-weight:700;overflow-wrap:anywhere}
-.log .n{color:var(--ink-2);font-size:.9rem;white-space:nowrap}
-.fixes li{justify-content:flex-start;align-items:flex-start}
-.fixes .how{display:block;color:var(--ink-2);font-size:.85rem}
-.fixes .mark{flex:none;width:18px;height:18px;margin-top:3px;border-radius:50%;background:var(--green);position:relative}
-.fixes .mark::after{content:"";position:absolute;left:6px;top:3px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.fixes .no .mark{background:transparent;box-shadow:inset 0 0 0 2px var(--ink-2)}
-.fixes .no .mark::after{display:none}
-.fixes .new{animation:arrive 420ms var(--out) both}
-.fixes .new .mark{animation:stamp 380ms 160ms var(--out) both}
-@keyframes arrive{from{opacity:0;transform:translateY(6px)}}
-@keyframes stamp{from{transform:scale(.4);opacity:0}}
-.more summary{cursor:pointer;font-weight:700;color:var(--green);padding:10px 0}
-.sum{font-size:1.1rem;font-weight:700;max-width:52ch;margin:0 0 18px}
-@media (max-width:720px){.work{grid-template-columns:1fr}}
-.history{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
-.history li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
-.history form{margin:0}
-.intro{list-style:none;margin:40px 0 36px;padding:0;border-top:1px solid var(--wall-line);max-width:640px}
-.intro li{display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:start;padding:16px 0;border-bottom:1px solid var(--wall-line)}
+.history{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--rule)}
+.history li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.intro{list-style:none;margin:40px 0 36px;padding:0;border-top:1px solid var(--rule);max-width:640px}
+.intro li{display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:start;padding:16px 0;border-bottom:1px solid var(--rule)}
 .intro .stop{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--yellow);color:var(--ink)}
 .intro strong{display:block;color:#fff}
 .intro span.small{display:block}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (max-width:640px){h1.address{font-size:1.55rem}.card,.steps>.card{padding:20px 18px 22px}.steps>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:36px}}
-@media (prefers-reduced-motion:reduce){.stages .now .pulse{animation:none;opacity:.5}.fixes .new,.fixes .new .mark{animation:none}.button,.sites a{transition:none}.button:active{transform:none}}
+.stages .count{display:block;font-weight:400;font-size:.88rem;color:var(--bone-2)}
+${STUDIO_CSS}
+@media (max-width:640px){.wrap{padding:0 20px}h1.address{font-size:1.55rem}.card,.steps>.card{padding:20px 18px 22px}.steps>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:40px}}
+@media (prefers-reduced-motion:reduce){.button,.sites a{transition:none}.button:active{transform:none}}
 `;
 
 function page(
@@ -286,6 +273,59 @@ const running = (r: RunRow) =>
   r.status !== 'ready' && r.status !== 'failed' && r.status !== 'canceled';
 type SiteRow = { id: string; base_url: string; ownership_verified_at: Date | null };
 
+const sleep = (ms: number) =>
+  new Promise<void>((done) => {
+    setTimeout(done, ms);
+  });
+
+/**
+ * The rest of a page that follows a running scan (D-086). It looks again every so often and sends
+ * a new frame only when the work changed; CSS shows the newest frame. It ends with the page's
+ * closing tags once the work is over, or when time is up, after a way to keep watching. No refresh,
+ * so nothing reloads under a screen reader (WCAG 2.2.1).
+ */
+async function* follow(
+  deps: AppDeps,
+  firstKey: string,
+  look: () => Promise<{ key: string; frame: string; over: boolean }>,
+  timeUp: () => Promise<string>,
+  tail: string,
+): AsyncGenerator<string> {
+  const wait = deps.live?.wait ?? sleep;
+  let last = firstKey;
+  for (let i = 0; i < (deps.live?.steps ?? 180); i++) {
+    await wait(deps.live?.everyMs ?? 1_500);
+    const seen = await look();
+    if (seen.key !== last) {
+      last = seen.key;
+      yield seen.frame;
+    }
+    if (seen.over) {
+      yield tail;
+      return;
+    }
+  }
+  yield await timeUp();
+  yield tail;
+}
+
+/** A page whose body stops at `<!--more-->`, the rest sent by `rest` as it comes (D-086). */
+function streamed(res: WebResponse, rest: (tail: string) => AsyncIterable<string>): WebResponse {
+  const [head = '', tail = ''] = String(res.body).split('<!--more-->');
+  return { ...res, body: head, stream: rest(tail) };
+}
+
+type Tx = Parameters<Parameters<typeof asApp>[2]>[0];
+/** A site's latest runs, newest first, with how many pages each has checked. */
+const runsOf = (tx: Tx, siteId: string) => tx<RunRow[]>`
+  select id, status, started_at,
+    (select count(*)::int from pages p where p.run_id = scan_runs.id) as pages
+  from scan_runs
+  where site_id = ${siteId} and started_at is not null
+  order by started_at desc, id limit 10`;
+
+const KEEP_WATCHING = '<a class="button primary" href="/demo">Keep watching</a>';
+
 function proofState(site: SiteRow, now: Date): string {
   const until = site.ownership_verified_at
     ? new Date(site.ownership_verified_at.getTime() + FRESH_MS)
@@ -347,61 +387,9 @@ function stagesOf(active: RunRow | undefined, starting: boolean): string {
       i === 0 && active && active.pages > 0
         ? `<span class="count">${plural(active.pages, 'page')} checked${stage === 0 ? ' so far' : ''}</span>`
         : '';
-    return `<li class="${state}"${state === 'now' ? ' aria-current="step"' : ''}>${state === 'now' ? '<span class="pulse" aria-hidden="true"></span>' : ''}${name}${count}</li>`;
+    const word = state === 'done' ? 'Done' : state === 'now' ? 'Now' : 'Next';
+    return `<li class="${state}"${state === 'now' ? ' aria-current="step"' : ''}><span class="word">${word}</span><span>${name}${count}</span></li>`;
   }).join('')}</ol>`;
-}
-
-type WorkPage = { url: string; problems: number };
-type WorkFix = { title: string; verified: boolean; created_at: Date };
-
-/** A page as the report names it: "Home page" for the site's own address, else its path. */
-const pageName = (url: string, siteUrl: string) => {
-  const path = new URL(url).pathname.slice(new URL(siteUrl).pathname.length);
-  return path === '' || path === 'index.html' ? 'Home page' : path;
-};
-
-/**
- * What the agent has done on one run (D-082): each page with its problems, each fix with its test.
- * A fix written since the last refresh slides in, so a visitor sees the work arrive.
- */
-function workOf(
-  pages: WorkPage[],
-  fixes: WorkFix[],
-  siteUrl: string,
-  now: Date,
-  done: boolean,
-): string {
-  if (pages.length === 0) return '';
-  const fixRow = (f: WorkFix) =>
-    `<li class="${f.verified ? 'ok' : 'no'}${!done && now.getTime() - f.created_at.getTime() < 6_000 ? ' new' : ''}"><span class="mark" aria-hidden="true"></span><span><span class="what">${esc(f.title)}</span><span class="how">${f.verified ? 'Tested on a copy of the page' : 'Did not pass its test, so it is not offered'}</span></span></li>`;
-  const shown = done ? fixes.slice(0, 5) : fixes;
-  const rest = done ? fixes.slice(5) : [];
-  return `<div class="work">
-<section aria-labelledby="w-pages"><h3 id="w-pages">Pages</h3>
-<ol class="log pages">${pages
-    .map(
-      (p) =>
-        `<li><span class="what">${esc(pageName(p.url, siteUrl))}</span><span class="n">${p.problems === 0 ? 'No problems' : plural(p.problems, 'problem')}</span></li>`,
-    )
-    .join('')}</ol></section>
-${
-  fixes.length
-    ? `<section aria-labelledby="w-fixes"><h3 id="w-fixes">Fixes</h3>
-<ol class="log fixes">${shown.map(fixRow).join('')}</ol>${
-        rest.length
-          ? `<details class="more"><summary>Show ${String(rest.length)} more</summary><ol class="log fixes" start="${String(shown.length + 1)}">${rest.map(fixRow).join('')}</ol></details>`
-          : ''
-      }</section>`
-    : ''
-}
-</div>`;
-}
-
-/** One line for a finished run: what was checked, found and proven. */
-function sumOf(pages: WorkPage[], fixes: WorkFix[]): string {
-  const problems = pages.reduce((n, p) => n + p.problems, 0);
-  const tested = fixes.filter((f) => f.verified).length;
-  return `<p class="sum">Checked ${plural(pages.length, 'page')} and found ${plural(problems, 'problem')}. ${String(tested)} ${tested === 1 ? 'fix' : 'fixes'} tested on a copy of the page; the report explains the rest.</p>`;
 }
 
 function sitePage(
@@ -417,24 +405,26 @@ function sitePage(
   },
   runs: RunRow[],
   scansPerDay = 0,
+  live?: AppDeps,
 ): WebResponse {
   // The run row is written a moment after the click, so the notice alone also counts as running.
   const starting = done === 'scan_started' && !runs.some(running);
   const busy = starting || runs.some(running);
   const proven = proofState(site, now).startsWith('Proven');
-  const active = runs.find(running);
-  const progress = busy ? stagesOf(active, starting) : '';
-  const history = runs.filter((r) => r !== active);
   const scanned = runs.some((r) => r.status === 'ready');
-  const scans = `<li class="card${scanned ? ' done' : ''}" data-stop="2">
-<h2>Scan</h2>
-<p class="state">${busy ? 'Scanning' : scanned ? 'Results ready' : 'Not scanned yet'}</p>
-${progress}
-${busy ? '' : `<div class="row"><form method="post" action="/sites/${site.id}/scan"><button type="submit" class="button primary">Scan now</button></form></div>`}
+  /** The scan's live part (D-086): its state, its stages while running, else the button. */
+  const scanFrame = (rows: RunRow[], starting: boolean) => {
+    const active = rows.find(running);
+    const busy = starting || active !== undefined;
+    const ready = rows.some((r) => r.status === 'ready');
+    const past = rows.filter((r) => r !== active);
+    return `<div class="frame">
+<p class="state${busy ? ' live' : ''}">${busy ? 'Scanning' : ready ? 'Results ready' : 'Not scanned yet'}</p>
+${busy ? stagesOf(active, starting) : `<div class="row"><form method="post" action="/sites/${site.id}/scan"><button type="submit" class="button primary">Scan now</button></form></div>`}
 <p class="small">Up to 10 pages, found from the site's sitemap.${busy ? ' This page updates by itself.' : ''}</p>
 ${
-  history.length
-    ? `<ul class="history">${history
+  past.length
+    ? `<ul class="history">${past
         .map((r) => {
           const label =
             r.status === 'ready' ? 'Ready' : r.status === 'failed' ? 'Failed' : 'Scanning';
@@ -449,6 +439,12 @@ ${
       ? ''
       : '<p>No scans yet.</p>'
 }
+
+</div>`;
+  };
+  const scans = `<li class="card${scanned ? ' done' : ''}" data-stop="2">
+<h2>Scan</h2>
+<div class="reel"${busy ? ' aria-live="polite"' : ''}>${scanFrame(runs, starting)}${busy && live ? '<!--more-->' : ''}</div>
 </li>`;
   const host = new URL(site.base_url).hostname;
   const action = repo.connection ? 'Change repository' : 'Connect repository';
@@ -478,7 +474,7 @@ ${picker}
   const notice = Object.hasOwn(NOTICES, done)
     ? `<p class="notice" role="status">${esc((NOTICES[done] ?? '').replace('{n}', String(scansPerDay)))}</p>`
     : '';
-  return page(
+  const res = page(
     repo.error ? 400 : 200,
     site.base_url,
     session,
@@ -510,13 +506,39 @@ ${proven ? '</details>' : ''}
 ${scans}
 ${repository}
 </ol>`,
-    busy ? `<meta http-equiv="refresh" content="5;url=/sites/${site.id}">` : '',
+  );
+  if (!busy || !live) return res;
+  const orgId = session.orgId;
+  const keyOf = (rows: RunRow[]) =>
+    JSON.stringify(rows.map((r) => [r.id, r.status, r.pages]).slice(0, 2));
+  let waiting = starting;
+  return streamed(res, (tail) =>
+    follow(
+      live,
+      keyOf(runs),
+      async () => {
+        const rows = await asApp(live.sql, orgId, (tx) => runsOf(tx, site.id));
+        if (rows.some(running)) waiting = false;
+        return {
+          key: keyOf(rows),
+          frame: scanFrame(rows, waiting),
+          over: !waiting && !rows.some(running),
+        };
+      },
+      () =>
+        Promise.resolve(
+          `<div class="frame"><p class="state live">Scanning</p><p class="small">This page stopped following the scan. It is still running.</p><p><a class="button primary" href="/sites/${site.id}">Keep watching</a></p></div>`,
+        ),
+      tail,
+    ),
   );
 }
 
 /** Answers an app route, or null when the path is not one. */
 export async function handleAppRequest(deps: AppDeps, req: Request): Promise<WebResponse | null> {
   const [pathname = '', query = ''] = req.path.split('?');
+  if (DEMO_CROP.test(pathname))
+    return deps.demo && req.method === 'GET' ? demoCrop(deps, deps.demo, pathname) : null;
   if (pathname === '/demo' || pathname === '/demo/scan' || pathname === '/demo/open')
     return deps.demo && req.method === (pathname === '/demo' ? 'GET' : 'POST')
       ? demoRequest(deps, deps.demo, req.method, req.origin, pathname, query)
@@ -692,7 +714,36 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
     { connection: found.connection, choices: await reposOf(found.installations) },
     found.runs,
     deps.limits?.scansPerDay,
+    deps,
   );
+}
+
+const DEMO_CROP = /^\/demo\/crops\/(sha256\/[0-9a-f]{64}\.png)$/;
+
+/** A crop from one of the demo site's own runs (D-087); anything else is a 404. */
+async function demoCrop(
+  deps: AppDeps,
+  demo: { orgId: string; siteId: string },
+  pathname: string,
+): Promise<WebResponse> {
+  const ref = `blob://${DEMO_CROP.exec(pathname)?.[1] ?? ''}`;
+  const owned = await asApp(deps.sql, demo.orgId, async (tx) => {
+    for (const run of await runsOf(tx, demo.siteId))
+      if (await runHasCrop(tx, run.id, ref)) return true;
+    return false;
+  });
+  const png = owned && deps.blobs ? await deps.blobs.get(ref) : null;
+  if (!png) return notFound();
+  // The name is the content's hash, so the bytes never change.
+  return {
+    status: 200,
+    headers: {
+      ...PRIVATE,
+      'cache-control': 'private, max-age=86400, immutable',
+      'content-type': 'image/png',
+    },
+    body: png,
+  };
 }
 
 /** The public demo (D-078): the owner's sample site, scanned by anyone, one scan at a time. */
@@ -781,46 +832,118 @@ async function demoRequest(
   }
 
   const done = new URLSearchParams(query).get('done') ?? '';
-  const starting = done === 'scan_started' && !found.runs.some(running);
-  const busy = starting || found.runs.some(running);
+  let waiting = done === 'scan_started' && !found.runs.some(running);
   const notice =
     done === 'scan_limit'
       ? 'The sample shop has been checked as often as it may be today. Open the latest report, or come back tomorrow.'
       : Object.hasOwn(NOTICES, done)
         ? (NOTICES[done] ?? '')
         : '';
-  const host = new URL(found.row.base_url).host;
-  const shown = found.runs.find(running) ?? latest;
-  const work = shown
-    ? await asApp(deps.sql, demo.orgId, async (tx) => ({
-        pages: await tx<WorkPage[]>`
-          select p.url, count(f.id)::int as problems
-          from pages p left join findings f on f.page_id = p.id
-          where p.run_id = ${shown.id}
-          group by p.id, p.url
-          order by length(p.url), p.url`,
-        fixes: await tx<WorkFix[]>`
-          select title, verified, created_at from fix_previews
-          where run_id = ${shown.id} order by created_at, id`,
-      }))
-    : { pages: [], fixes: [] };
-  const finished = !busy && shown !== undefined;
-  return page(
+  const site = new URL(found.row.base_url);
+  const cropUrl = (ref: string) => `/demo/crops/${ref.slice('blob://'.length)}`;
+  const actions = (v: DemoView) =>
+    `${v.phase === 'done' ? '<form method="post" action="/demo/open"><button type="submit" class="button primary">Open the report</button></form>' : ''}<form method="post" action="/demo/scan"><button type="submit" class="button ${v.phase === 'done' ? 'secondary' : 'primary'}">${v.phase === 'done' ? 'Check it again' : 'Start the check'}</button></form>`;
+  const busyPhase = (v: DemoView) =>
+    v.phase === 'starting' || v.phase === 'scanning' || v.phase === 'fixing';
+
+  const first = await demoView(deps, demo, found.row.base_url, waiting);
+  const busy = busyPhase(first);
+  const stopped = !busy && found.runs[0]?.status === 'failed';
+  const res = page(
     200,
     'Watch Tenji check a sample shop',
     null,
     `<h1>Watch Tenji check a sample shop</h1>
-<p class="lede">This shop was built with real accessibility problems. Start a check and follow each stage as Tenji opens the pages, writes fixes and tries every fix on a copy of the page. It takes about three minutes.</p>
+<p class="lede">This shop was built with real accessibility problems. Start a check and watch Tenji open each page, find what stops people using it, write a repair and test it on a copy of the page. It takes about three minutes.</p>
 ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
-<section class="card demo${latest && !busy ? ' done' : ''}" aria-labelledby="shop">
-<h2 id="shop"><a href="${esc(found.row.base_url)}">${esc(host)}${esc(new URL(found.row.base_url).pathname.replace(/\/$/, ''))}</a></h2>
-<p class="state">${busy ? 'Scanning' : latest ? 'Results ready' : 'Not scanned yet'}</p>
-${busy ? stagesOf(found.runs.find(running), starting) : ''}
-${finished ? sumOf(work.pages, work.fixes) : ''}
-${starting ? '' : workOf(work.pages, work.fixes, found.row.base_url, now, finished)}
-<div class="row">${latest ? `<form method="post" action="/demo/open"><button type="submit" class="button ${busy ? 'secondary' : 'primary'}">Open the latest report</button></form>` : ''}${busy ? '' : `<form method="post" action="/demo/scan"><button type="submit" class="button ${latest ? 'secondary' : 'primary'}">${latest ? 'Check it again' : 'Start the check'}</button></form>`}</div>
-<p class="small">${busy ? 'This page updates by itself.' : `Up to 10 pages. Nothing is changed on the shop itself.${latest ? ` Last checked ${esc(day(latest.started_at))}.` : ''}`}</p>
+${stopped ? '<p class="notice" role="status">The last check stopped before it finished. What you see below is from the check before it.</p>' : ''}
+<section class="studio" aria-labelledby="shop">
+<header class="studio-head"><h2 id="shop"><a href="${esc(found.row.base_url)}">${esc(site.host)}${esc(site.pathname.replace(/\/$/, ''))}</a></h2><p class="small">Up to 10 pages. Nothing is changed on the shop itself.</p></header>
+<div class="reel"${busy ? ' aria-live="polite"' : ''}>${frameOf(first, { cropUrl, actions: actions(first), live: busy })}${busy ? '<!--more-->' : ''}</div>
 </section>`,
-    busy ? '<meta http-equiv="refresh" content="5;url=/demo">' : '',
   );
+  if (!busy) return res;
+  let previous = first;
+  return streamed(res, (tail) =>
+    follow(
+      deps,
+      keyOf(first),
+      async () => {
+        const v = await demoView(deps, demo, found.row.base_url, waiting);
+        if (v.phase === 'scanning' || v.phase === 'fixing') waiting = false;
+        const frame = frameOf(v, { cropUrl, actions: actions(v), live: busyPhase(v), previous });
+        previous = v;
+        return { key: keyOf(v), frame, over: !busyPhase(v) };
+      },
+      () =>
+        Promise.resolve(
+          frameOf(previous, { cropUrl, actions: KEEP_WATCHING, live: false, previous }),
+        ),
+      tail,
+    ),
+  );
+}
+
+/** Everything the demo shows of its latest run, read fresh for each frame (D-087). */
+async function demoView(
+  deps: AppDeps,
+  demo: { orgId: string; siteId: string },
+  siteUrl: string,
+  waiting: boolean,
+): Promise<DemoView> {
+  const now = deps.clock.now();
+  return asApp(deps.sql, demo.orgId, async (tx) => {
+    const runs = await runsOf(tx, demo.siteId);
+    const active = runs.find(running);
+    const shown = active ?? runs.find((r) => r.status === 'ready');
+    const phase: DemoView['phase'] = active
+      ? active.status === 'fixing' || active.status === 'verifying'
+        ? 'fixing'
+        : 'scanning'
+      : waiting
+        ? 'starting'
+        : shown
+          ? 'done'
+          : 'idle';
+    const empty = { siteUrl, now, pages: [], fixes: [], bench: [], issues: [] };
+    if (!shown || phase === 'starting') return { phase, elapsed: 0, ...empty };
+    const id = shown.id;
+    const pages = await tx<DemoPage[]>`
+      select p.url, p.scan_error as error,
+        substring(p.served_html from '<title[^>]*>([^<]*)</title>') as title,
+        count(f.id)::int as problems
+      from pages p left join findings f on f.page_id = p.id
+      where p.run_id = ${id}
+      group by p.id
+      order by length(p.url), p.url`;
+    const fixes = await tx<DemoFix[]>`
+      select title, verified, created_at, rationale, announced_before, announced_after, crop, rule_id
+      from fix_previews where run_id = ${id} order by created_at, id`;
+    const issues = await tx<DemoIssue[]>`select rule_id, impact from findings where run_id = ${id}`;
+    // shortcut: while pages are being checked, the newest finding is taken by its row's place in
+    // the table (findings carry no time); give findings a created_at if this ever looks wrong.
+    const bench =
+      phase === 'fixing'
+        ? await tx<DemoBench[]>`
+            select crop, rule_id, page_url from (
+              select distinct on (j.id) f.evidence->>'crop' as crop, f.rule_id, p.url as page_url,
+                j.locked_until
+              from fix_jobs j
+              join findings f on f.run_id = j.run_id and f.fingerprint = j.fingerprint
+              join pages p on p.id = f.page_id
+              where j.run_id = ${id} and j.status = 'running'
+              order by j.id, (f.evidence ? 'crop') desc
+            ) b
+            order by locked_until desc nulls last
+            limit 3`
+        : phase === 'scanning'
+          ? await tx<DemoBench[]>`
+              select f.evidence->>'crop' as crop, f.rule_id, p.url as page_url
+              from findings f join pages p on p.id = f.page_id
+              where f.run_id = ${id} and f.evidence ? 'crop'
+              order by f.ctid desc limit 1`
+          : [];
+    const elapsed = active ? (now.getTime() - active.started_at.getTime()) / 1000 : 0;
+    return { phase, elapsed, siteUrl, now, pages, fixes, bench, issues };
+  });
 }

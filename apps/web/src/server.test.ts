@@ -205,7 +205,11 @@ it('D-086: a streamed response sends its body at once, then each later part as i
     yield '<p>three</p>';
   }
   const one = http.createServer((_, res) => {
-    void writeResponse(res, { status: 200, headers: {}, body: '<p>one</p>', stream: parts() }, false);
+    void writeResponse(
+      res,
+      { status: 200, headers: {}, body: '<p>one</p>', stream: parts() },
+      false,
+    );
   });
   await new Promise<void>((done) => one.listen(0, '127.0.0.1', done));
   try {
@@ -216,7 +220,8 @@ it('D-086: a streamed response sends its body at once, then each later part as i
     while (!seen.includes('<p>two</p>')) seen += decoder.decode((await reader.read()).value);
     expect(seen).toBe('<p>one</p><p>two</p>');
     release();
-    for (let r = await reader.read(); !r.done; r = await reader.read()) seen += decoder.decode(r.value);
+    for (let r = await reader.read(); !r.done; r = await reader.read())
+      seen += decoder.decode(r.value);
     expect(seen).toBe('<p>one</p><p>two</p><p>three</p>');
   } finally {
     await new Promise((done) => one.close(done));

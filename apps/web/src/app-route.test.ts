@@ -550,8 +550,11 @@ it('D-082: the demo page shows the work as it happens, each page with its proble
 
 async function liveRun(url: string): Promise<{ site: string; run: string; org: string }> {
   const org = orgs['ada'] ?? '';
-  await asApp(db.sql, org, (tx) =>
-    tx`insert into sites (org_id, base_url, ownership_verified_at) values (${org}, ${url}, ${NOW})`,
+  await asApp(
+    db.sql,
+    org,
+    (tx) =>
+      tx`insert into sites (org_id, base_url, ownership_verified_at) values (${org}, ${url}, ${NOW})`,
   );
   const site = await siteId(url);
   const [run] = await db.sql<{ id: string }[]>`
@@ -643,7 +646,9 @@ it('D-087: the demo shows the element on the bench from its own run, and serves 
     const img = await call('GET', src, null);
     expect(img?.headers['content-type']).toBe('image/png');
     expect(img?.body).toEqual(png);
-    expect((await call('GET', `/demo/crops/${stranger.slice('blob://'.length)}`, null))?.status).toBe(404);
+    expect(
+      (await call('GET', `/demo/crops/${stranger.slice('blob://'.length)}`, null))?.status,
+    ).toBe(404);
   } finally {
     live = undefined;
     demo = undefined;
