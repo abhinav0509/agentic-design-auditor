@@ -19,6 +19,8 @@ export type AppServerOptions = AuthDeps &
 const MAX_BODY = 16 * 1024;
 /** Sign-in requests one client address may make per minute (addendum 2.7). */
 const AUTH_PER_MINUTE = 20;
+/** Free checks one address may start a day (FR-32, D-090). */
+const CHECKS_PER_DAY = 5;
 
 const plain = (
   status: number,
@@ -85,6 +87,19 @@ export function createAppServer(o: AppServerOptions): http.Server {
     }
     return ++hit.count > AUTH_PER_MINUTE;
   };
+  // shortcut: counts live in this process and reset on restart, move them to the database when
+  // there is a second machine
+  const checks = new Map<string, { day: number; count: number }>();
+  const tooManyChecks = (ip: string): boolean => {
+    const day = Math.floor(o.clock.now().getTime() / 86_400_000);
+    const hit = checks.get(ip);
+    if (!hit || hit.day !== day) {
+      if (checks.size > 10_000) checks.clear();
+      checks.set(ip, { day, count: 1 });
+      return false;
+    }
+    return ++hit.count > CHECKS_PER_DAY;
+  };
 
   async function answer(req: http.IncomingMessage): Promise<WebResponse> {
     const method = req.method ?? 'GET';
@@ -105,16 +120,24 @@ export function createAppServer(o: AppServerOptions): http.Server {
       body,
     };
 
-    if (url.pathname.startsWith('/auth/')) {
-      // Behind a proxy the socket is the proxy. Fly sets its own header; Cloud Run's front end
-      // appends the address it saw to x-forwarded-for, after any the client sent itself.
-      const forwarded = String(req.headers['x-forwarded-for'] ?? '')
-        .split(',')
-        .pop()
-        ?.trim();
-      const ip = String(
-        req.headers['fly-client-ip'] ?? (forwarded || req.socket.remoteAddress) ?? '',
+    // Behind a proxy the socket is the proxy. Fly sets its own header; Cloud Run's front end
+    // appends the address it saw to x-forwarded-for, after any the client sent itself.
+    const forwarded = String(req.headers['x-forwarded-for'] ?? '')
+      .split(',')
+      .pop()
+      ?.trim();
+    const ip = String(
+      req.headers['fly-client-ip'] ?? (forwarded || req.socket.remoteAddress) ?? '',
+    );
+    if (method === 'POST' && url.pathname === '/check' && tooManyChecks(ip))
+      return plain(
+        429,
+        'You have started as many free checks as you can today. Try again tomorrow.',
+        {
+          'retry-after': '86400',
+        },
       );
+    if (url.pathname.startsWith('/auth/')) {
       if (limited(ip))
         return plain(429, 'Too many sign-in attempts. Try again in a minute.', {
           'retry-after': '60',
