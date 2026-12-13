@@ -6,3 +6,7 @@ coverage/
 .env*
 .cache/
 .data/
+*.pem
+.impeccable/
+shots/
+shots-real/

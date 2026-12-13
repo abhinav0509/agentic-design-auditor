@@ -1,6 +1,7 @@
 // The hosted app in a real browser (FR-01, FR-03, NFR-06, D-069): sign in through a scripted GitHub,
 // add a site with the page's own form, and scan each page of the app with axe in light and dark.
 import { InMemoryBlobStore } from '@beacon/core/testing';
+import { asApp, signInGitHubUser } from '@beacon/db';
 import { createTestDb, type TestDb } from '@beacon/db/testing';
 import { guardContext, scanPageContent } from '@beacon/scanner';
 import { createAppServer, type AppServerOptions } from '@beacon/web';
@@ -14,11 +15,12 @@ let server: Server;
 let browser: Browser;
 let base: string;
 const pages: Record<string, string> = {};
+let options: AppServerOptions;
 
 beforeAll(async () => {
   db = await createTestDb('app_browser');
   // The server reads baseUrl per request, so it can be filled in once the port is known.
-  const options: AppServerOptions = {
+  options = {
     sql: db.sql,
     blobs: new InMemoryBlobStore(),
     clock: { now: () => new Date('2026-12-11T10:00:00Z') },
@@ -78,8 +80,37 @@ it('FR-01, FR-03: a person signs in with GitHub and adds a site, using only the 
   }
 }, 60_000);
 
+it('D-078: a visitor reaches the demo from the sign-in page, without signing in', async () => {
+  const owner = await signInGitHubUser(db.sql, {
+    githubId: 9,
+    login: 'owner',
+    email: 'owner@example.test',
+    name: 'Owner',
+  });
+  const [site] = await asApp(
+    db.sql,
+    owner.orgId,
+    (tx) => tx<{ id: string }[]>`
+      insert into sites (org_id, base_url, ownership_verified_at)
+      values (${owner.orgId}, 'https://shop.example.test/', now()) returning id`,
+  );
+  options.demo = { orgId: owner.orgId, siteId: site?.id ?? '' };
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(base);
+    await page.getByRole('link', { name: 'Watch Tenji check a sample shop' }).click();
+    await page.getByRole('heading', { name: 'Watch Tenji check a sample shop' }).waitFor();
+    expect(await page.getByRole('button', { name: 'Start the check' }).count()).toBe(1);
+    pages['demo'] = await page.content();
+  } finally {
+    await context.close();
+    delete options.demo;
+  }
+});
+
 it.each(
-  (['sign-in', 'home', 'site'] as const).flatMap((p) =>
+  (['sign-in', 'home', 'site', 'demo'] as const).flatMap((p) =>
     (['light', 'dark'] as const).map((c) => [p, c] as const),
   ),
 )(

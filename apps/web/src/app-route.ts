@@ -6,6 +6,9 @@
 //   POST /sites/<id>/scan      start a scan, once control is proven and none is running (FR-05)
 //   POST /runs/<id>/open       a finished scan as a reviewer page, through a one-day link (FR-10)
 //   POST /sites/<id>/connect   repo=<installation>:<owner/name>: the repository for fixes (FR-02)
+//   GET  /demo                 public, no sign-in: one sample site the owner chose (D-078)
+//   POST /demo/scan            start a scan of that site, one at a time, within its day limit
+//   POST /demo/open            its latest report, through a one-day read-only link
 // Every query runs as the session's organisation, so RLS decides what a user can see or touch.
 import type { Clock } from '@beacon/core';
 import {
@@ -53,6 +56,11 @@ export type AppDeps = {
   limits?: { scansPerDay: number; spendMicrosPerDay: number };
   /** The repositories a GitHub App installation covers (packages/exporter installationRepos). */
   listRepos?: (installationId: string) => Promise<{ fullName: string; defaultBranch: string }[]>;
+  /**
+   * A site anyone may watch being scanned, without signing in (D-078). The owner names one of
+   * their own proven sites; its organisation's limits and spend meter apply.
+   */
+  demo?: { orgId: string; siteId: string };
 };
 
 type Request = {
@@ -77,6 +85,7 @@ const NOTICES: Record<string, string> = {
   prove_first: 'Prove you control this site before scanning it.',
   scan_started: 'Scan started. This page updates by itself until it ends.',
   scan_running: 'A scan of this site is already running.',
+  demo_unavailable: 'The sample shop cannot be checked right now. Try again later.',
   scan_limit: 'Your organisation has reached today’s limit of {n} scans. You can scan again later.',
   spend_limit:
     'Your organisation has reached today’s limit for AI fixes. You can scan again within a day.',
@@ -129,6 +138,7 @@ details.again summary{cursor:pointer;font-weight:700;color:var(--green);margin-b
 .back a{color:var(--on-wall-2)}
 .notice{padding:12px 16px;border-radius:4px;background:var(--label);color:var(--ink);border:2px solid var(--yellow);font-weight:700;margin:20px 0}
 .steps{list-style:none;margin:32px 0 0;padding:0;display:grid;gap:20px}
+.demo{margin-top:32px}
 .card{position:relative;background:var(--label);color:var(--ink);border-radius:4px;padding:28px 32px;box-shadow:0 18px 40px -24px rgba(0,0,0,.55)}
 .steps>.card{padding-left:96px}
 .steps>.card::before{content:attr(data-stop) / "";position:absolute;left:28px;top:24px;width:48px;height:48px;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 2.5px var(--ink-2);color:var(--ink-2);display:grid;place-items:center;font-weight:800;font-size:1.3rem}
@@ -221,7 +231,7 @@ const missing = (session: Session | null): WebResponse =>
     '<h1>Not found</h1><p>That page does not exist, or it is not yours. <a href="/">Back to your sites</a></p>',
   );
 
-const signInPage = (): WebResponse =>
+const signInPage = (demo: boolean): WebResponse =>
   page(
     200,
     'Sign in',
@@ -233,7 +243,7 @@ const signInPage = (): WebResponse =>
 <li><span class="stop" aria-hidden="true">2</span><span><strong>Tenji checks it and makes the fixes</strong><span class="small">Each fix is tried on a copy of the page: the problem must be gone and nothing new may appear.</span></span></li>
 <li><span class="stop" aria-hidden="true">3</span><span><strong>You approve, it arrives as a pull request</strong><span class="small">Nothing reaches your code until you say so, and every fix can be undone.</span></span></li>
 </ol>
-<p class="on-wall"><a class="button primary" href="/auth/github">Sign in with GitHub</a></p>
+<p class="on-wall row"><a class="button primary" href="/auth/github">Sign in with GitHub</a>${demo ? '<a class="button secondary" href="/demo">Watch Tenji check a sample shop</a>' : ''}</p>
 <p class="small">We read your GitHub name and primary email address. Nothing is changed in any repository until you connect one and approve a fix.</p>`,
   );
 
@@ -309,6 +319,19 @@ ${list}
   );
 }
 
+/** The scan's stages as stops on a line (D-077): done, now (with a pulse), and still to come. */
+function stagesOf(active: RunRow | undefined, starting: boolean): string {
+  const stage = starting ? 0 : (STAGE[active?.status ?? ''] ?? 0);
+  return `<ol class="stages" aria-label="Scan progress">${STAGES.map((name, i) => {
+    const state = i < stage ? 'done' : i === stage ? 'now' : 'next';
+    const count =
+      i === 0 && active && active.pages > 0
+        ? `<span class="count">${plural(active.pages, 'page')} checked${stage === 0 ? ' so far' : ''}</span>`
+        : '';
+    return `<li class="${state}"${state === 'now' ? ' aria-current="step"' : ''}>${state === 'now' ? '<span class="pulse" aria-hidden="true"></span>' : ''}${name}${count}</li>`;
+  }).join('')}</ol>`;
+}
+
 function sitePage(
   session: Session,
   site: SiteRow,
@@ -328,18 +351,7 @@ function sitePage(
   const busy = starting || runs.some(running);
   const proven = proofState(site, now).startsWith('Proven');
   const active = runs.find(running);
-  const stage = starting ? 0 : (STAGE[active?.status ?? ''] ?? 0);
-  // The scan's stages as stops on a line (D-077): done, now (with a pulse), and still to come.
-  const progress = busy
-    ? `<ol class="stages" aria-label="Scan progress">${STAGES.map((name, i) => {
-        const state = i < stage ? 'done' : i === stage ? 'now' : 'next';
-        const count =
-          i === 0 && active && active.pages > 0
-            ? `<span class="count">${plural(active.pages, 'page')} checked${stage === 0 ? ' so far' : ''}</span>`
-            : '';
-        return `<li class="${state}"${state === 'now' ? ' aria-current="step"' : ''}>${state === 'now' ? '<span class="pulse" aria-hidden="true"></span>' : ''}${name}${count}</li>`;
-      }).join('')}</ol>`
-    : '';
+  const progress = busy ? stagesOf(active, starting) : '';
   const history = runs.filter((r) => r !== active);
   const scanned = runs.some((r) => r.status === 'ready');
   const scans = `<li class="card${scanned ? ' done' : ''}" data-stop="2">
@@ -433,6 +445,10 @@ ${repository}
 /** Answers an app route, or null when the path is not one. */
 export async function handleAppRequest(deps: AppDeps, req: Request): Promise<WebResponse | null> {
   const [pathname = '', query = ''] = req.path.split('?');
+  if (pathname === '/demo' || pathname === '/demo/scan' || pathname === '/demo/open')
+    return deps.demo && req.method === (pathname === '/demo' ? 'GET' : 'POST')
+      ? demoRequest(deps, deps.demo, req.method, req.origin, pathname, query)
+      : null;
   const site = SITE.exec(pathname);
   const run = req.method === 'POST' ? RUN.exec(pathname)?.[1] : undefined;
   const known =
@@ -447,7 +463,7 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
   const session = await sessionFrom(deps, req.cookie);
   if (!session)
     return req.method === 'GET' && pathname === '/'
-      ? signInPage()
+      ? signInPage(!!deps.demo)
       : { status: 303, headers: { ...PRIVATE, location: '/' }, body: '' };
   const to = (location: string): WebResponse => ({
     status: 303,
@@ -604,5 +620,118 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
     { connection: found.connection, choices: await reposOf(found.installations) },
     found.runs,
     deps.limits?.scansPerDay,
+  );
+}
+
+/** The public demo (D-078): the owner's sample site, scanned by anyone, one scan at a time. */
+async function demoRequest(
+  deps: AppDeps,
+  demo: { orgId: string; siteId: string },
+  method: string,
+  origin: string | null,
+  pathname: string,
+  query: string,
+): Promise<WebResponse> {
+  const to = (location: string): WebResponse => ({
+    status: 303,
+    headers: { ...PRIVATE, location },
+    body: '',
+  });
+  if (method === 'POST' && origin !== deps.baseUrl)
+    return {
+      status: 403,
+      headers: { ...PRIVATE, 'content-type': 'text/plain; charset=utf-8' },
+      body: 'This action must come from the app.',
+    };
+  const now = deps.clock.now();
+  const fresh = deps.newToken ?? (() => `bv_${randomBytes(12).toString('hex')}`);
+  const found = await asApp(deps.sql, demo.orgId, async (tx) => {
+    const [row] = await tx<SiteRow[]>`
+      select id, base_url, ownership_verified_at from sites
+      where id = ${demo.siteId} and deleted_at is null`;
+    return row
+      ? {
+          row,
+          token: await issueOwnershipToken(tx, { siteId: row.id, token: fresh() }),
+          fresh: await ownershipFresh(tx, { siteId: row.id, now }),
+          runs: await tx<RunRow[]>`
+            select id, status, started_at,
+              (select count(*)::int from pages p where p.run_id = scan_runs.id) as pages
+            from scan_runs
+            where site_id = ${row.id} and started_at is not null
+            order by started_at desc, id limit 10`,
+        }
+      : null;
+  });
+  if (!found) return missing(null);
+  const latest = found.runs.find((r) => r.status === 'ready');
+
+  if (pathname === '/demo/open') {
+    if (!latest) return to('/demo');
+    const token = randomBytes(32).toString('base64url');
+    await asApp(deps.sql, demo.orgId, (tx) =>
+      createReportLink(tx, {
+        orgId: demo.orgId,
+        runId: latest.id,
+        token,
+        expiresAt: new Date(now.getTime() + LINK_MS),
+        canReview: false,
+      }),
+    );
+    return to(`/r/${token}`);
+  }
+
+  if (pathname === '/demo/scan') {
+    if (found.runs.some(running) || !deps.startScan) return to('/demo?done=scan_running');
+    if (deps.limits) {
+      const used = await asApp(deps.sql, demo.orgId, (tx) =>
+        usageSince(tx, new Date(now.getTime() - DAY_MS)),
+      );
+      if (used.scans >= deps.limits.scansPerDay || used.costMicros >= deps.limits.spendMicrosPerDay)
+        return to('/demo?done=scan_limit');
+    }
+    // The proof lapses after 30 days; the sample site keeps its tag, so the demo renews it itself.
+    if (!found.fresh) {
+      const result = await deps.verifySite({ siteUrl: found.row.base_url, token: found.token });
+      if (!result.ok) return to('/demo?done=demo_unavailable');
+      await asApp(deps.sql, demo.orgId, (tx) =>
+        recordOwnershipProof(tx, { siteId: found.row.id, at: now }),
+      );
+    }
+    const started = deps.startScan({
+      orgId: demo.orgId,
+      siteId: found.row.id,
+      siteUrl: found.row.base_url,
+      requestedBy: 'demo',
+      connection: null,
+    });
+    return to(`/demo?done=${started ? 'scan_started' : 'scan_running'}`);
+  }
+
+  const done = new URLSearchParams(query).get('done') ?? '';
+  const starting = done === 'scan_started' && !found.runs.some(running);
+  const busy = starting || found.runs.some(running);
+  const notice =
+    done === 'scan_limit'
+      ? 'The sample shop has been checked as often as it may be today. Open the latest report, or come back tomorrow.'
+      : Object.hasOwn(NOTICES, done)
+        ? (NOTICES[done] ?? '')
+        : '';
+  const host = new URL(found.row.base_url).host;
+  return page(
+    200,
+    'Watch Tenji check a sample shop',
+    null,
+    `<h1>Watch Tenji check a sample shop</h1>
+<p class="lede">This shop was built with real accessibility problems. Start a check and follow each stage as Tenji opens the pages, writes fixes and tries every fix on a copy of the page. It takes about two minutes.</p>
+${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
+<section class="card demo${latest && !busy ? ' done' : ''}" aria-labelledby="shop">
+<h2 id="shop"><a href="${esc(found.row.base_url)}">${esc(host)}${esc(new URL(found.row.base_url).pathname.replace(/\/$/, ''))}</a></h2>
+<p class="state">${busy ? 'Scanning' : latest ? 'Results ready' : 'Not scanned yet'}</p>
+${busy ? stagesOf(found.runs.find(running), starting) : ''}
+<div class="row">${busy ? '' : '<form method="post" action="/demo/scan"><button type="submit" class="button primary">Start the check</button></form>'}${latest ? `<form method="post" action="/demo/open"><button type="submit" class="button secondary">Open the latest report</button></form>` : ''}</div>
+<p class="small">${busy ? 'This page updates by itself.' : `Up to 10 pages. Nothing is changed on the shop itself.${latest ? ` Last checked ${esc(day(latest.started_at))}.` : ''}`}</p>
+</section>`,
+    busy ? '<meta http-equiv="refresh" content="5;url=/demo">' : '',
   );
 }

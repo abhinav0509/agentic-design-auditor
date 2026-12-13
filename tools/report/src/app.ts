@@ -63,6 +63,10 @@ if (!Object.values(limits).every((n) => Number.isFinite(n) && n >= 0)) {
   console.error('BEACON_ORG_SCANS_PER_DAY and BEACON_ORG_SPEND_USD_PER_DAY must be numbers');
   process.exit(2);
 }
+// The public demo (D-078): one of the owner's proven sites, which anyone may watch being scanned.
+const demoOrg = process.env['BEACON_DEMO_ORG_ID'];
+const demoSite = process.env['BEACON_DEMO_SITE_ID'];
+const demo = demoOrg && demoSite ? { orgId: demoOrg, siteId: demoSite } : undefined;
 const baseUrl = (process.env['APP_BASE_URL'] ?? `http://localhost:${String(port)}`).replace(
   /\/$/,
   '',
@@ -217,6 +221,7 @@ createAppServer({
   startScan,
   limits,
   review,
+  ...(demo ? { demo } : {}),
   ...(appId && privateKey
     ? {
         listRepos: (installationId: string) =>
