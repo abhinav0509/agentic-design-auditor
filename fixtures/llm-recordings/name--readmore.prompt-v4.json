@@ -1,0 +1,62 @@
+{
+  "scenario": "name--readmore",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "6b0c0f2bbeb0df50d892928c8244060f836c83378043c816f37b3ad57bfc6ee2",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01WdeC9J28TqUrwyqvu7jm6h",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Start the link's accessible name with its visible text \"Read more\"",
+              "rationale": "The link shows \"Read more\", but its aria-label is \"Glazing for beginners\". That name doesn't contain the visible words, so a voice control user who says \"click Read more\" can't activate it. The aria-label adds the article topic, which the visible text lacks. So the fix is to keep the topic but start the name with the visible text: \"Read more about glazing for beginners\". This also matches the wording of the sibling link (\"Read more about choosing a wheel\").",
+              "confidence": 0.93,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 241,
+                  "name": "aria-label",
+                  "value": "Read more about glazing for beginners"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2966,
+          "outputTokens": 341,
+          "costMicros": 10476
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01WdeC9J28TqUrwyqvu7jm6h",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Start the link's accessible name with its visible text \"Read more\"",
+              "rationale": "The link shows \"Read more\", but its aria-label is \"Glazing for beginners\". That name doesn't contain the visible words, so a voice control user who says \"click Read more\" can't activate it. The aria-label adds the article topic, which the visible text lacks. So the fix is to keep the topic but start the name with the visible text: \"Read more about glazing for beginners\". This also matches the wording of the sibling link (\"Read more about choosing a wheel\").",
+              "confidence": 0.93,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 241,
+                  "name": "aria-label",
+                  "value": "Read more about glazing for beginners"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

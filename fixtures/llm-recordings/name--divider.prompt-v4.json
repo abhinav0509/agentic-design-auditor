@@ -1,0 +1,65 @@
+{
+  "scenario": "name--divider",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "be4719f6528f2ca0acb1710ed5e0218d43b4e4746f3e0b6202c48a385aa85ff4",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01RxYdXtDZn7zEAydNv4M7LB",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Remove the ignored aria-label from the decorative divider",
+              "rationale": "This empty div has no role, so it isn't allowed to have a name, and screen readers ignore its aria-label. The page CSS (.rule{height:1px;background:#ccc;margin:24px 0}) draws it as a thin grey line between two paragraphs. It has no words inside it and means nothing beyond separating them, so it is only decoration. Removing aria-label=\"Divider\" fixes the problem without changing what anyone sees or hears. I didn't add role=\"separator\" because the rules only allow removing the label for decoration.",
+              "confidence": 0.88,
+              "ops": [
+                {
+                  "op": "remove_attr",
+                  "at": 260,
+                  "name": "aria-label"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2767,
+          "outputTokens": 401,
+          "costMicros": 10880
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSgAYKEAgkGAI4AUIIdGhpbmtpbmcSDOPceqh0Ehqz6V/e0BoMpK/+2V7zAKyiVTCfIjAhm5gURVXIF2cChFrFqBI5S9NXOaKn86eys60dfDcZPVHiq33vsEF/DzfPOG8cUlkqnQVNANV6z1B7s6CoVZIdaiFHttotkxvQfLdlmXOeEwGDPu+N5iz1h6WcNSVK6YqnTXaYZT8Xex9t8q28GeJTdClDJd3ghK4C/xl5xuzq/tryu01m4tqky3DCIopfGKPpbbLgWGTVIhI3Bz22O2rsbCbuJJTPVDd1K0YyTx09fXwhLyC4+O5QUPkk/RGzYqi9KvBkYMxOz4JZxbALY4vm71Ro/nKg0nQsgFU02XJFpmVVt4ZBR20cd1+bLmD5JMN2bWh9WJQbhCSEmUx+0q1DiKuoeLyBCRAF7s87nheAR29b8V0B0Xk+Nu5SrfrbXIkv3+OG8Sdln4HkjvgLod3jdl84lw9lZJeFPML4LRwtrQL8a1I9dDcJ8FzOf8cEpwEMLX2P3U0mgA4t24nlraewaSq6BG6ohkL0MN8ZmQQWp3y7ysVyMiZCZ0jBzd40AFo6QS/czyZ30jtIY9fPybIYTFouRRQB8EqqrBOjMSSkNpfHJXuwMChckWpj+Ug2uWYv/DYBpjfB1hHjZDW6mHl0rD0YDPC7pDWets0jqeNj9vpV+u7a1PmFhi2JHFCyxuKfX7hFyFiRTTBtIXTEQSX+n6pl/pimUOC8qNjJ4Bqk5K5UhyaepyqLb7mjjOhk8WqA15R5JQ7Qz8JdTsfuupXICqbv/8pxMVoo649XBoxozlwP08yQtESh5WnHcQmNO1YXDIq7JqQCXncs0012W30Hfq/hjoX4hAHyPrBZrgirSx1bhmtAgpUaW2mKhdnqowdHHo6okMDvfXBxxKLquYpGKaYY95hx7HtjbEgZpmKwoBb9rSqzt138jkE7hUFNxuhe4hj6ZtOKNuQY09KnLmXTtGyb9WUHcxTRicHFJ+lGzviXChbZXRafcw7SCnXoD/oYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01RxYdXtDZn7zEAydNv4M7LB",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Remove the ignored aria-label from the decorative divider",
+              "rationale": "This empty div has no role, so it isn't allowed to have a name, and screen readers ignore its aria-label. The page CSS (.rule{height:1px;background:#ccc;margin:24px 0}) draws it as a thin grey line between two paragraphs. It has no words inside it and means nothing beyond separating them, so it is only decoration. Removing aria-label=\"Divider\" fixes the problem without changing what anyone sees or hears. I didn't add role=\"separator\" because the rules only allow removing the label for decoration.",
+              "confidence": 0.88,
+              "ops": [
+                {
+                  "op": "remove_attr",
+                  "at": 260,
+                  "name": "aria-label"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "scenario": "hard--hours",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "654640829dc99a9caa2f6c378f27d45a47d449e9b9f8338df75dc0d95000644e",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01TyazN8nYSXm7XbiB1EBYfr",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2718,
+          "outputTokens": 26,
+          "costMicros": 3184
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01TyazN8nYSXm7XbiB1EBYfr",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "e49a82f7502ac07b24f56b8ce0fffecaa384a0110447523ab0775f809ee0de30",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01DBimMNmUedZu1LtS7gSs5K",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text giving the opening hours shown in the image",
+              "rationale": "The image is a sign that reads \"OPEN Saturdays 10am – 4pm\". The opening hours appear nowhere else on the page, so the image carries information and needs alt text that includes its words.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 219,
+                  "name": "alt",
+                  "value": "Open Saturdays, 10am – 4pm"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3177,
+          "outputTokens": 263,
+          "costMicros": 9760
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01DBimMNmUedZu1LtS7gSs5K",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text giving the opening hours shown in the image",
+              "rationale": "The image is a sign that reads \"OPEN Saturdays 10am – 4pm\". The opening hours appear nowhere else on the page, so the image carries information and needs alt text that includes its words.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 219,
+                  "name": "alt",
+                  "value": "Open Saturdays, 10am – 4pm"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

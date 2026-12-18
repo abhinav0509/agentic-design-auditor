@@ -41,7 +41,7 @@ It works from start to finish on a small shop I set up for testing. On real site
 - It can only send fixes to sites made of plain HTML files.
 - When it asks a question, you can answer it on the review page, and it tries again with your answer.
 
-In its [latest test of fixes](docs/evals/2026-11-01-claude-opus-5-5-hard-cases.md), all 30 fixes that were scored removed the problem without adding a new one. In the three cases where it should have asked, it asked. These are small pages made for testing, so the results say little about real sites yet.
+In its [latest test of fixes](docs/evals/2026-12-18-claude-opus-5-5-prompt-v4.md), all 36 fixes that were scored removed the problem without adding a new one, including 7 of the new name fixes. In the four cases where it should have asked, it asked. These are small pages made for testing, so the results say little about real sites yet.
 
 The [roadmap](docs/roadmap.md) shows what comes next.
 

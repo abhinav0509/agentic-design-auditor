@@ -1,0 +1,96 @@
+{
+  "scenario": "blog-post--image-alt",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "b7da13168dd73ca7f5aa5fd399aeedd7e0eaebc68cbcb76cb84f3383be35daa8",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01X7qtCKpaXdFbqXN7yedUza",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2841,
+          "outputTokens": 26,
+          "costMicros": 3676
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01X7qtCKpaXdFbqXN7yedUza",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "5589c0d55874d79497fbec52278951a8ab248c63e47723eb7e77b4701487d3b9",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Nd1UJndmjA74XNHCsJvLet",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to glaze test image",
+              "rationale": "The image shows a grid of 12 square glaze test tiles, shading from pale blue through teal to deep green. It's informative content for a post about glazing, so it needs alt text that says what the tiles show. The image doesn't show which tiles got one coat and which got two, so the alt text doesn't claim that.",
+              "confidence": 0.75,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 154,
+                  "name": "alt",
+                  "value": "Glaze test tiles showing a range of colours, from pale blue through teal to deep green"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3300,
+          "outputTokens": 414,
+          "costMicros": 13272
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSvwcKEAgkGAI4AUIIdGhpbmtpbmcSDGnZPwO8v9zKfCzpsRoMFOCK/36kxZ6KJcJWIjCYgraGpeMlUj2XZOnJv+LK+pwSdznUTJQQR1Zlf8RAKb3cMHQLvZ2TMEr+Hyup9zkq3AZkOUgBUU8DA4s0W/nQXbb58gVcazw1QLaOPCB+HuuZqcWaK/IHP5esfRorjpUksex3gq3pEiiW/YxVGw7SF6D/trzLsnmJZQp29prm3BI0raXZVmibHIe2cAqHlif06d6L1f/yEomFq4R2l1znPVpqNcXZsGnmHHgfZLFTjwIkCfCoZckna8R3Ey6sD/nnv39sUVTCw2cI2ORSx6dIcTRK1s7o9EufAufE1R17KkBSxnAWxM9IcXPFgJ4W/S6NVovfymq9GunOGsl1h2FJEYz+Tf/uMHSnnoCZ5FcY2bRK51+5d9xe2Ql355iyNVpA0lWaRN6F9Yv8Fcfsqb8lDfus/VFzDWfj3V0uuONNFLyWHMT6DZL0gCFLtIdBhzgG6UD4MZd1E67jLOPvBD5h5AqeFw4/uONCPm4vcnAR7be/z+T8BUL6xNOBQt5z+GYjNASsPdtVcDL7xN1Ayqr4ohB6i2d2JFv2ACnPNz1PH1qpF4dET2EbvTQU9as0Ia/YBLqeqLbaU6N3MiwcI+l4UcZUQNFaGvpQYcXbgBvWEl/BtEIyFltN0ncshi7GFm2MZH0CIU7auOfG8mVp/5z+ZzdDuJXjnYoIoMQCiVK12HHnJy9LKkv1VPBJ53026Nsf/vNEQVGcIUt5uGseWeoYZDxXOOcaOXywzsClIJ/2kwfBM3W8+IiAscZh9D/lzqFbP54YTjdPTYY7WxH/14L/fTz0Ul4vOpO7rGonFAfgqT78WS7cdmf1F/TXZOkFpNJlYjJ01uKnesiPDGCFlYWvqOoood55+urcg99fCyA1c7xeBOYDJhsI2BAIPubx6LAm9XFjYUZcFzNGa0GBZ0/lXOCvFN07sQK8DndrHmh0FHiGW8nAjFYpLExZMWhXgqACN6oAqPvJELzll9XFjPh4b3iB5JrOP+XOl0xVwoOm8woNblhWpNcqhuyLnM4WnLoMACRAGaMUWw7c86p3k1ELbz8Pk1DmjHm3yFr2e4vPas0vzeC9c/9SSqsFCV7HEOF773huJOwaVdjqf1zbu7qkqKi1AoN0D8jc04YPytS8yLERmQ54V/S6SNOIexcXr9w3rujjy369NNXBFsqYyP39CCRXwccDljwotpTMdJ8/i44Tktjc85jQcBlPtUBnMxgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Nd1UJndmjA74XNHCsJvLet",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to glaze test image",
+              "rationale": "The image shows a grid of 12 square glaze test tiles, shading from pale blue through teal to deep green. It's informative content for a post about glazing, so it needs alt text that says what the tiles show. The image doesn't show which tiles got one coat and which got two, so the alt text doesn't claim that.",
+              "confidence": 0.75,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 154,
+                  "name": "alt",
+                  "value": "Glaze test tiles showing a range of colours, from pale blue through teal to deep green"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

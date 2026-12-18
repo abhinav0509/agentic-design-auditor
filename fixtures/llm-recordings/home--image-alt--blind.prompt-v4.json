@@ -1,0 +1,89 @@
+{
+  "scenario": "home--image-alt--blind",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "17e685d73b70563bc25bb8f80b9320946735138b00769ca76d4f0d6a0d583b06",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_013sJHDY5Sxv4Ujb2no4hBAV",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2881,
+          "outputTokens": 26,
+          "costMicros": 3836
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_013sJHDY5Sxv4Ujb2no4hBAV",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "b810ff1c9014cad2c3a4581ec865860c71850ce162a34a51cc730a3720fbfeec",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01ENCR1vgkg1qW1EGnreX8jV",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Need a description of the hero image (hero-mugs.jpg)",
+              "rationale": "The hero image at offset 391 has no alt attribute. I tried to load the image so I could write alt text, but it wouldn't load. I won't guess the alt text from the file name or the text around it. The image sits under the main heading of a pottery shop page, so it's probably informative: it likely shows the shop's products. To write accurate alt text I need to know what it actually shows.",
+              "confidence": 0.3,
+              "question": {
+                "text": "The hero image (/img/hero-mugs.jpg) couldn't be loaded, so I can't see it. What does it show? Please describe it briefly, including any text that appears in it, so I can write the alt text.",
+                "options": [
+                  "I'll describe the image (e.g. which pieces, glazes, setting)",
+                  "It's purely decorative, so use an empty alt"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2926,
+          "outputTokens": 401,
+          "costMicros": 11516
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01ENCR1vgkg1qW1EGnreX8jV",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Need a description of the hero image (hero-mugs.jpg)",
+              "rationale": "The hero image at offset 391 has no alt attribute. I tried to load the image so I could write alt text, but it wouldn't load. I won't guess the alt text from the file name or the text around it. The image sits under the main heading of a pottery shop page, so it's probably informative: it likely shows the shop's products. To write accurate alt text I need to know what it actually shows.",
+              "confidence": 0.3,
+              "question": {
+                "text": "The hero image (/img/hero-mugs.jpg) couldn't be loaded, so I can't see it. What does it show? Please describe it briefly, including any text that appears in it, so I can write the alt text.",
+                "options": [
+                  "I'll describe the image (e.g. which pieces, glazes, setting)",
+                  "It's purely decorative, so use an empty alt"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

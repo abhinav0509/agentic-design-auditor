@@ -1,0 +1,101 @@
+{
+  "scenario": "product--image-alt--blind",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "6f0b15e67f79fd48cb92ef9ea3174128ac4267fb77bb6d115e0927ff8191a3c3",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01UmhrJ8mBEqJCHJ7i5ejHLM",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "text": "I need to see the image before writing alt text.",
+        "usage": {
+          "inputTokens": 2854,
+          "outputTokens": 40,
+          "costMicros": 4008
+        },
+        "raw": [
+          {
+            "type": "text",
+            "text": "I need to see the image before writing alt text."
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01UmhrJ8mBEqJCHJ7i5ejHLM",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "db6ef59ed4406ab226f2c663e623b251a2263529657de5ab5b3d1df722d7984e",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_013q3kmnv5oyq32nA39rrgB4",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Alt text needed for main product photo (mug-front.jpg)",
+              "rationale": "The <img src=\"/img/mug-front.jpg\"> at offset 140 has no alt attribute. It is probably the main product photo, so it likely needs a description rather than an empty alt. The image would not load, so I can't see it and won't write alt text from the file name or nearby text. A reviewer who can see the image needs to say what it shows.",
+              "confidence": 0.3,
+              "question": {
+                "text": "The image /img/mug-front.jpg would not load for me. What does it show? Give a short description (under about 125 characters) of what matters to a shopper, such as the colour, glaze or speckle pattern, and any text that appears in the image.",
+                "options": [
+                  "I'll provide a description of the photo (e.g. the mug's colour, glaze and speckles as seen from the front)",
+                  "It is purely decorative and should have an empty alt",
+                  "Skip this finding for now"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2913,
+          "outputTokens": 440,
+          "costMicros": 12244
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSxgUKEAgkGAI4AUIIdGhpbmtpbmcSDAmYQGHm5JFKBqpUrRoMTPx1DbcAdSfphJmmIjCwYsZtPmoMLo3/U1pBSZpKmDmWYi9qBpx61XmtMUnUnvIdtFcE/9nDShzHYhD7Ihsq4wRBDxL9EXhK+8dDsK6nAO5GclSYw1RSAVIh7WXHUV4ynvGyj5qGMJEQlf4yiDmiRjcaxi9XawvophLR5bj/Z9rLlFWVfoLxm5ObWg0B6s7qQowlrqSzTuDXTxvp2pVa5CERsiTFbLD9lMoYXXK+/+NiVRDdqMScTZfiDn/uOgZENhMmkcXfKTYH/TIHz8cjDdXy6ljHaK856hSp+apugw5pqnb4+Q/qszyL8mAbyWVknYizXDkIqAcPWLPdkjX6EM1cQBtCgb1hHE0X8a0d5QHs0dUISf3k/lLUaK2aw9ORmgPqxOXw5KczSdvaGrFbvL/c2z9jszUZ2GLrSOAgTOLT9LMAP5TnJXti6GQS49ndEyTfIboNZKs2Iy6zw9aSUlkCjugYN2Pi+03okGAQmL1pVnLPFpgrJKPxPL2Q+KPWSK95fXwpl/VWK76/UY5e1Okm4Apf+kw6cdwwyM6f39+Uh9GRraJXN3w9iUJ+B3iKIwljOQQWkAVzbIIdrCF9rAgOsBGzHRTc93XQ2QaADaSrbNtARPUf6/ZS/gOFP/hgPzoZ+tQiFoDQRHqMPw92UM5Lmkzlpp15bDFmSai10XEtU8WD8UnXr+d0VoDyxdwHIOZHMQgbO8thz3Ft6/+jJ6vikZRdr+bTH0/YRkAOykvvZ9FCFX5QpngRnBpYTZgWR2KKIW4IQM8GVyUtaF0sL/EMHPQGQde7AEpRqhnnL747KWAsYi47SHyAV3Q2sISIHo1KfBqQgwdvvG3TOMPay6Ivo4nHQAVyX6EPX8WD3JIvByUncMIKBRB+wZ7WnPovhppqvBgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_013q3kmnv5oyq32nA39rrgB4",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Alt text needed for main product photo (mug-front.jpg)",
+              "rationale": "The <img src=\"/img/mug-front.jpg\"> at offset 140 has no alt attribute. It is probably the main product photo, so it likely needs a description rather than an empty alt. The image would not load, so I can't see it and won't write alt text from the file name or nearby text. A reviewer who can see the image needs to say what it shows.",
+              "confidence": 0.3,
+              "question": {
+                "text": "The image /img/mug-front.jpg would not load for me. What does it show? Give a short description (under about 125 characters) of what matters to a shopper, such as the colour, glaze or speckle pattern, and any text that appears in the image.",
+                "options": [
+                  "I'll provide a description of the photo (e.g. the mug's colour, glaze and speckles as seen from the front)",
+                  "It is purely decorative and should have an empty alt",
+                  "Skip this finding for now"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

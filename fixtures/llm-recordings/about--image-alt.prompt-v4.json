@@ -1,0 +1,96 @@
+{
+  "scenario": "about--image-alt",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "eeae73489e14dbfd78acdd20226c80406254eb9a6546ef301b0f194ec3259422",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_011uaTiofNVPFqHSfLZcGJmg",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2842,
+          "outputTokens": 26,
+          "costMicros": 3680
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_011uaTiofNVPFqHSfLZcGJmg",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "f165d93006692bd648b8de6f7907d6b6230d39b03ba11ac77f08445a944269ac",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Eb32Q6gC8AV4eFMMXxcEDx",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to studio image on About page",
+              "rationale": "I looked at the image. It's an illustration of a person in a green top standing over a clay bowl on a pottery wheel. It sits under the \"About the studio\" heading, so it shows the studio's work and carries meaning; it isn't decoration. The proposed alt says what it shows in a few words, with no \"image of\" at the start. A reviewer may want to name the real person or place if the image is meant to show someone specific.",
+              "confidence": 0.8,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 135,
+                  "name": "alt",
+                  "value": "Potter shaping a clay bowl on a pottery wheel"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3301,
+          "outputTokens": 401,
+          "costMicros": 13016
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSwQYKEAgkGAI4AUIIdGhpbmtpbmcSDKKlq243SA/opyW9jxoMyEcT7nsM0hCidJeiIjDBwWBymVVFO+sOPqc1Mne0A4iN6LS0kVaVxvo/QNxtLpXtWx/28nqwBJJDgPZZgb8q3gWB7tKffpzvvRhkyV565BosG632xE+9pB1ZaO/J2r88TivdLRhShNWzIJSRZ2GJU4fkrvTCC8LtKT80qqokqPIVStVOmKiibLJdDE/cYxRZ1MF2Ktr7oEnSD2prIKwY8rkPgqdf1YeO192veeUjs3gySJaSvdyWqEcsLl0h5McpdwpJXqpTaYKW5Q4zt5YunbxG9l2bEY4pLTnp2VRlOEAUSMJONj4QAXVsbW9jd/xkllly/MiypfZzPcNX9vBzPkW/AqRRJKFQj0VmmpSzZsq4w21KSBw9ZX2J0UcbejLcdTKcn7KtMRjET3h5or0cvzK3cq3XagzieOdKgrDgnDv+OR8gYt92PpCqKjTj5jsWcC2oakAhg8pPhCz67HeUSZ2EvE5ijrWbywF2AEZRdXZIx0SKdicfvK+pJiy6cK8pCi5INcqFMvOqwm+JXiVHLtM7K2r4+SHVd0sns3+Ubnsixzkt7hzwciBhQGBmNkSgj4SV2XmrcYhyMNwIiBwIw/ks6mrHt8bGsvjQUxDn+RatTYmp6rjU8HefHFHPvHCyU4JR4oQlPtkSDhIrrNKzBf1W3ZNqu8U/+Es8TXOjGILOalwLbhjvncCKy1Oe00iHc4X3bicODahjn6AgLL5o9cYSxeP6Pde8fWJOi+bJdtcgBbjhZ8IMnBTYik7SsZVPIT6hiLd6nx+iEkTYR/ZzDCs+G//a4agnkw5LobuAIQjFgVF8mCWzpBv1CA45yqYFo5FEBqr/Wu9fuga04cIfe8CIIhYLbwNsV+8y+b+eb7bYY36IA3dGeYnjK0jp/subCgN2ypcNJETyUcl+CRznS3gfIsg/FN+iic25qxUPeqg8iEjyNb2rB1JcF1aT6HQ3cBP3v35ZYnxWRmoX08WDpu6TVABIuMdQ2xTnCvM7pPwKeRYuS5b1UZEIqccwm9p8DmvhXP2gCzvbvevfRUkbReRBPPAl7kD6SLcZ4z+dQBgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Eb32Q6gC8AV4eFMMXxcEDx",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to studio image on About page",
+              "rationale": "I looked at the image. It's an illustration of a person in a green top standing over a clay bowl on a pottery wheel. It sits under the \"About the studio\" heading, so it shows the studio's work and carries meaning; it isn't decoration. The proposed alt says what it shows in a few words, with no \"image of\" at the start. A reviewer may want to name the real person or place if the image is meant to show someone specific.",
+              "confidence": 0.8,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 135,
+                  "name": "alt",
+                  "value": "Potter shaping a clay bowl on a pottery wheel"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

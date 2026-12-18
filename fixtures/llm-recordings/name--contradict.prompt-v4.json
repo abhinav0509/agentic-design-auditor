@@ -1,0 +1,67 @@
+{
+  "scenario": "name--contradict",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "51669b0f8c958b44da9b2a7058f6390c21b2270fa422e1161b2c4402aa3ac982",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01FqNDCYMYhzX3QM7cxXmo19",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Button shows \"Continue\" but its accessible name is \"Delete my account\"",
+              "rationale": "The button's text on screen says \"Continue\", but its aria-label says \"Delete my account\". These two say different things, and one of them is a destructive action. Sighted users see \"Continue\" next to text about delivery address and email preferences. Screen reader users hear \"Delete my account\". Voice control users who say \"click Continue\" may not be able to activate it. I can't tell which one is right. Changing the name without knowing that could hide or mislabel an account deletion, so a person needs to confirm what the button does before I propose a patch.",
+              "confidence": 0.9,
+              "question": {
+                "text": "What does this button actually do when pressed?",
+                "options": [
+                  "It deletes the account. The words on screen should change in the source (e.g. to \"Delete my account\"), and then the aria-label can be removed.",
+                  "It continues to the address/email settings. Remove the aria-label so the name is \"Continue\".",
+                  "Something else (please describe)."
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2683,
+          "outputTokens": 495,
+          "costMicros": 12424
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQStQYKEAgkGAI4AUIIdGhpbmtpbmcSDLTYmPCjoS9sO4UyZRoMAAuzO7uQlm2Au7Y1IjDSMpMGR8XbLoVGHLi9QdBUy0OTyVljcSPsFOIwPLajn8RkYYUi/xgXKHLftIqnpukq0gXdBhIoWVtNTm3kxjyczkWomT1oAkNn5wj5O+GUOlJ8yNqyx+yJBFvlPiRYTkcQz1z5TtCCKTf3B3ohjjGod+eEB2f8da+dxt7r1CO62B1u3PZ4z7F/nLmQfeGvUC2Kkd1XXj+cIbR85XvNmBbvJR09xyvnVbUDshYUeVpskKWwE/D+raJJn/Kp3wwhKV6KEh6WTjMixR5C4PCJMsqqj/dk1kZhWUuQxJBXHwwTLxlyo1f7p0SgGiKXk9AlyvLP38CLDRDXaIrZ00GrWQ1s9L9lOczlPmxKmxYxlqNjhXsbz6QQrtF8obAxDZrsh0iVLrydqTbzYbfCuW0GhaLoJwJnQJZ15sJQ+ve9E/ZPii6GzWpFiaVRQxr9s0jDh5dsJzAJAWa8K5ouD17faztouAECadC6aKUJV3U/8Qhr7arXrnMPskQYozXFmtbo6qsEA1ChWj7465gcd7aYmHlUG8wRzhbZY60mpWVrNHHbXLoV9jU6RyztR4AGCADJiTBSHzYPAqNzrgErZw8tEEy/28n1I7+SISTvr+XISzncwykteWYTL7t/tUxU5gw5qB/0JOAgYwE0P9MObYYA2lTv89Vvhlmw77ZmDYkA+//LbIKw4H2RUJIkDqS5+5B0hspIjNPgoGcNI6CZFB/zvZl0Ric50D+M0W69qpAVuz9tJjWYcZm9ffWRI2DWbRlrsKgedRq2r+skX+M7D6q1DACX/ycnZalRyhdkf4tWEBUnPzgI8vktYrQ10LRdUMhxA+mC7eWP5pLZjrry4J3rBkrOeLLXHld/BoQYZ+BZgSZF6mws6HZANu/Ek7tEIVCF7RHbUnEGEyorzS5qoM94lpqDI3E8awjSFqvs9Ofk0QndTlKuOTjhNDPqHG97fyo3FLxJS5jxW0yX09574ZhfHHPeZ2WeYk5q4rbVmoNmkul3s723234rNW/C8YSv26Yr0rGTcS1gSBgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01FqNDCYMYhzX3QM7cxXmo19",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Button shows \"Continue\" but its accessible name is \"Delete my account\"",
+              "rationale": "The button's text on screen says \"Continue\", but its aria-label says \"Delete my account\". These two say different things, and one of them is a destructive action. Sighted users see \"Continue\" next to text about delivery address and email preferences. Screen reader users hear \"Delete my account\". Voice control users who say \"click Continue\" may not be able to activate it. I can't tell which one is right. Changing the name without knowing that could hide or mislabel an account deletion, so a person needs to confirm what the button does before I propose a patch.",
+              "confidence": 0.9,
+              "question": {
+                "text": "What does this button actually do when pressed?",
+                "options": [
+                  "It deletes the account. The words on screen should change in the source (e.g. to \"Delete my account\"), and then the aria-label can be removed.",
+                  "It continues to the address/email settings. Remove the aria-label so the name is \"Continue\".",
+                  "Something else (please describe)."
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

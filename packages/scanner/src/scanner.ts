@@ -8,11 +8,7 @@ import type { BrowserContext, Page } from 'playwright';
 import { checkUrl, guardResolver } from './url-safety.ts';
 
 export type RuleId =
-  | 'html-has-lang'
-  | 'image-alt'
-  | 'label'
-  | 'label-content-name-mismatch'
-  | 'aria-prohibited-attr';
+  'html-has-lang' | 'image-alt' | 'label' | 'label-content-name-mismatch' | 'aria-prohibited-attr';
 
 /**
  * axe rule -> Beacon rule. axe checks <select> under its own rule, which our label rule covers.

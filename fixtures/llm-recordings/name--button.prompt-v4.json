@@ -1,0 +1,65 @@
+{
+  "scenario": "name--button",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "95a55844fafcd7f644214cbee2c06bd87c9759fe628b94637e1cf9625dbee9cb",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_011agAxCCsx4yjadyveBHVLD",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Remove aria-label so the button's name matches its visible text \"Send\"",
+              "rationale": "The button shows \"Send\", but its accessible name is \"Submit the form\". So a voice control user who says \"click Send\" may not reach it. \"Send\" already says what the button does: it submits the message on the contact form. The aria-label adds nothing useful. Removing it makes the visible text \"Send\" the accessible name, so what's on screen and what's announced are the same.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "remove_attr",
+                  "at": 243,
+                  "name": "aria-label"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2734,
+          "outputTokens": 411,
+          "costMicros": 10948
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSzgcKEAgkGAI4AUIIdGhpbmtpbmcSDCdVq8kl2O1IZxpmLxoMY6tio0NrOyZFSBOFIjC99hnJujkb4Lf023uEwUkf4yDBaiH9fqrvCVvke7xk9+2mU19TYBqV1WCYos9zVQMq6wZN0bkZDki+n0rSJDJUv8IMqanLgSQtSjJJ/EsKN5Xrjx8Ea24c5x0fNvT8Dw5EhpyEggewMHmgHN/LiVYgdrkUyPb1ciRWr9ArwdCiAIdyqruyK1srI80IfGlQzKIexX2Ahwzi7FyBAfLuigkqtOvYTqQ/MPg+DSxRbJuGBjHjPevTCJH1Y7ZVfAb1VlYkoniyJ3+Ym2VnhFoKAIurWmPz6DiDr8kKDRHK8TkTstz3CzszvZBf8JcJAIbE5I64oRgXJrhnqQuCVN5R8oY7kwK2KLpbvMti+LX8MkFVfpnY+r6TVAFLompZ04qeqwzUP846SF+LzHDE/EscokuyzAbXcFIYbST08VFB9r7vpVdaxsFk80lXdw+DO4tSmLkzynSY0soBJNPVaO1ZNRYigu+nRx8d5+toepIqyu9Sq/hvFc0G8FyY6VaKoS9JER1jJZhTajzV71ONmcHm0DN6W7SQKEv4YRQMorjj0deuTl8JzLSpeW00FJe3OqSlsWIZ+b2lyLEO3yh0D0BWGf1WdwfG0TnxSfIfRQlJSXySkt8Q6NEyLjTGN8DMZSPufUCAzEIMaAilrp2+BDQew/HpI2ElGDRutkWSZqVlHvH9f23c+zwFxUjdOlJPzPqG0UTeSndgTNoQ5cmcRRJPuKnKBC23v/mpY7CuyxUgC3WoHelcu3uOoSVKrX6Zh7sCS8RZ7QjgCzrZjaqa6WUDRkzJbG6aOg4EUMlN4hQ/ds5HySEe1qOa9pKbVz7H7lZFDV431WuhYddpw51RkB2Lqh25cEqSP4QLEJGXSkE6JfM4N7LqcBhLA69PuyN1peDwwee9LMPGr57P5lFKu6Yy6mmt2r8M2GTC351j7cCaCXduxFukDYF8fJJN8ykyqKnUzwZSHAY56vIgdh5TSa4+buTRAJcF8So6cpBvbXggAR1I55NnkKqyJObxS5xAa8Ob0vSFyPy2c7QDKgqlY993NQnEPM7fyVHvJCWCeXksRz/II1+5AbhLakOwW4PLDvIDEWdaZudlk6NTYPsBmYTGKrCaHei/XntjoZy0l/kv1oZgGXzc2bs+QPjQbXkluH8/GCXZpPB3DlzQ/wLF23SIK+97pbtCQME18YA/dHCwDKg0UWx3TZJ1cfIhfrKWNs0O9HRDoBzQzpw+LWblL4hAnRgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_011agAxCCsx4yjadyveBHVLD",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Remove aria-label so the button's name matches its visible text \"Send\"",
+              "rationale": "The button shows \"Send\", but its accessible name is \"Submit the form\". So a voice control user who says \"click Send\" may not reach it. \"Send\" already says what the button does: it submits the message on the contact form. The aria-label adds nothing useful. Removing it makes the visible text \"Send\" the accessible name, so what's on screen and what's announced are the same.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "remove_attr",
+                  "at": 243,
+                  "name": "aria-label"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "scenario": "pricing--image-alt",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "338b8a8ddd3064ece27af1d3619fa30ad38fdee37e9e1b51d378abb3affc5c03",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Tc28fm6PDM5feFFq7JLyEd",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2964,
+          "outputTokens": 26,
+          "costMicros": 4168
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01Tc28fm6PDM5feFFq7JLyEd",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "0bc74846316dcd1332fe7408d4f06b80074666dafb57f7b25c5e07604976d787",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01PNkcXpVGP435nLMJW2ipcd",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to workshop illustration",
+              "rationale": "The image is a simple illustration of four people side by side, each at a pottery wheel. On a workshop pricing page it shows what the workshop is like, so it is informative, not decoration. The alt text describes that purpose briefly.",
+              "confidence": 0.8,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 132,
+                  "name": "alt",
+                  "value": "Four students working side by side at pottery wheels"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3423,
+          "outputTokens": 337,
+          "costMicros": 12224
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS7QYKEAgkGAI4AUIIdGhpbmtpbmcSDC7wHMhDmuGWdD3VMxoMzXI2jJ27EtmOTNFxIjAPFqSamSNwYfe9Ny9+Qh0J+i2hLVKtQYAO7pKA2Y8gsEYVjyjUvF6scQBdHiB36pMqigYykYzdawsjjHvstOWLNKGgjfvKbjdsyUo3eKJ6lZGOIzWddhKYoxeqIfF/YjRSCU81jKIxdYqp939dOceiTGH4bNkjX+Uo4AlLoL272t839KONbP0ytJQiLpe4fAqWdc9wUZ0FH2lwHamHfyaaFHJ582RZbF/En+bYVyiCRcSPzi15uT/ALIM62OMKtt/daPY6TJRz4HfhOP/WVdrNlb84Q6C2/de5sJN153kBskIfbS9tktQ3/A15erA2hQubK7YS0KFarpyuZRdm6PDnnXQCSuidbrEEfmsAIIBIZJbSMVSWrkL2C4ulf1uUOWE3XhrXZH+NurVpi5eDtfIBqCxejM7QIZLqJaiubO6oUx9e7EetGRnR5nZi/5oPXLDge345Qrd+E4bDKvGJ1Ail9cCyPTHvy66ydsxYahJJeG74pAZArZHNhs4OKHHaF9ZtJirUhQYk0FObxCkfz6JGk+QVDMW46VPCnKjpuWhg2wud/GltpqYXPYH73h5zX5ZCV0u4oA3Wl7Nkb6A30k8/pJQzcfotiCbctCQvDCSJ9O7bNMv1zbksjJUqg8Dr0LX7wNALbEKHVQqvH0X63glehGt87y/+hoywk8OUGeywmQnwfj2xbUJMJKrJx1Hwfpq9IKS1ixe9LQNC9YI3k8p6gD9LqJwo3lfIBcVL0wqCliU8IM1gkQp4Bm+0QDGDUvuqMTRjj6C/Q80DOR0ECBvBteH/ew/H4jl1nOq9NTTDhb2z/eav0P2ngzcwhuMgpvuZf0KlvIj3DweXGC6dJ/ksV/Hhj6wvN+lLlERd5bYex2a/U1Mid4nqtgHJiJ1MFu4msgrEZDJ9Sbnp+O55/MNW4tFqqFcj9xbIe1xEH2VmCnUkufFkPuWErzQA1PSP8ba1yl3MeJ9iWx7ozmTLRZ0KoVwa2+3OiRuw3mV/ECsbuodOpJYVKxYl88grmYolDxjbi9f/ZFiq5ZHRS4UzRDX/m5KvJS4DbpA7cMVbDDApQQJoWQFkacRRUBBfZD3EoqTmHNyBp0JczdE1neJ/GAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01PNkcXpVGP435nLMJW2ipcd",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to workshop illustration",
+              "rationale": "The image is a simple illustration of four people side by side, each at a pottery wheel. On a workshop pricing page it shows what the workshop is like, so it is informative, not decoration. The alt text describes that purpose briefly.",
+              "confidence": 0.8,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 132,
+                  "name": "alt",
+                  "value": "Four students working side by side at pottery wheels"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

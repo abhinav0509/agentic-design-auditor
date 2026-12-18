@@ -1,0 +1,100 @@
+{
+  "scenario": "blog-post--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "112869912ddaed2a5915e2204d6123e39f52c2522bea747591eedea5410fe8b6",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01QpygFqzpY7rsheLmgZzpJp",
+            "name": "search_source",
+            "input": {
+              "query": "lang="
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2716,
+          "outputTokens": 120,
+          "costMicros": 5056
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS1wYKEAgkGAI4AUIIdGhpbmtpbmcSDDY3c32QZHieAvAwjhoMzStZzJvzTKPgGAIUIjB53lLP/UwKCOiWngJaEFjQ9VyoBzBeyZJUK2Stfhamga2b3XuFDbys3Jxeayn+fmAq9AXYRu9DcEy4HKy+0OLQrlRkxtx1HjApfd3vPFIkXVTp7dnbEos2N3s5K3odXo9Wm4qEITt3K1JJ8Vr60wJ0rqxAjXu68vEz+ZxlDL4jYOyrIBdSiAnYB1Hps2a98vZ1sajZQcqaeIALzgEzE5JQ2vEo5j4fkm3vEqNspljiJOLezwIGEpZ/sFUr7tamPSfkhj+kxuvpn5CUvvpQAjhhaY2lxPGmHoadQw5Xt1M4hCvyfo6S+s95iiONyehxXyzHARI6s8j8Q7yVF6ec0vQvSq73zq3prO6E/xuCsmoY+V9xmlFiF8RKUP8LJGkvBklO/+RLAZLRgdmxSDfrvAqgYFHH7EnfERgtziADpOR8j/3NyuF4pFSUbv+9AgtDBzeZmaOEOeQzG0Rh48Eicy5Vi9hLezZ34O74ALSoGr6CPHIFPRdDVUPK/Hrw3SyDK3GfnAYYav1HsxsLOsn/2BNIVi6KdqXvz6aVt7VgbqXkQOQdnTOaB7yI1NVYCr778GZ8UBhIBXW36Mxf0AUQYuCeTAFy20/zaHur34mziEAyCtESIs8kN0DQlmWP8GQxOkL1g6zIg5WUxuPISEg+q75u2qZtrEKXyB5bM2UW22zmQ9TZ3GymNaLFJ0Dch0opVFyHqGW4DcIKxbP/Sd8L6bwSJRj4uytEZ7jzrcmXfU4PmmiZ+evs7GdC/tfFcEbDckawVwQY85fSKqhieMan6iE7qzXI/KNs2itNB92b6uHAxsMVotCRSNy3/vADQN6DJJ9PCqr9k5PebSthsXZrlkOt+hHGu85qKCO3dgoDg0DgksOhdDDURp60mHdyC/Lu6Qsj324tea0QpejvibJYdfJ9hmmNSsbgQ+oSGHOXR6iIZaFmDNI4FigHAIbUdzDCCLWV/aBGdAmM2WvtV78ZOC5pwXkRHmBCnIWbvxlt6ncj4bmTMx0WWxlqBJ3Vp4j5vTzLsbJofrVvO5GGxrmXbH7DhlrwfQuknbycB0Jcap+z0b9e+EoR0boYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01QpygFqzpY7rsheLmgZzpJp",
+            "name": "search_source",
+            "input": {
+              "query": "lang="
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "004bceb6c3a31baff667db5dafddad80dad8f8aa270a6cafb4ec80a99709ff5a",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_017cvRdPrQkryQwNkYfAJ3gg",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element",
+              "rationale": "The page doesn't say what language it's in, so screen readers have to guess how to pronounce it. All the page text is English (\"Why we glaze twice\", \"A second coat evens out the colour on curved surfaces\", \"Leave a comment\", \"Post\"). I set lang=\"en\" on the <html> element. The British spelling (\"colour\") suggests the site could use \"en-GB\". I couldn't find a lang value anywhere else in the repo to copy, so I used plain \"en\", which is always valid. The reviewer can change it to en-GB if that's the house style. This doesn't mean the page passes every accessibility check.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2859,
+          "outputTokens": 373,
+          "costMicros": 10688
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_017cvRdPrQkryQwNkYfAJ3gg",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element",
+              "rationale": "The page doesn't say what language it's in, so screen readers have to guess how to pronounce it. All the page text is English (\"Why we glaze twice\", \"A second coat evens out the colour on curved surfaces\", \"Leave a comment\", \"Post\"). I set lang=\"en\" on the <html> element. The British spelling (\"colour\") suggests the site could use \"en-GB\". I couldn't find a lang value anywhere else in the repo to copy, so I used plain \"en\", which is always valid. The reviewer can change it to en-GB if that's the house style. This doesn't mean the page passes every accessibility check.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "scenario": "contact--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "2c62cddf1b2c61523c8a50a47a35662844a8902434f0e0deae05c60557423180",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01RYcejFmHS4ngx9wsA6tske",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2744,
+          "outputTokens": 109,
+          "costMicros": 4948
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSugYKEAgkGAI4AUIIdGhpbmtpbmcSDDE5cKVf/TebEI9u7xoMt6TC0VMQxqR4EFnoIjCu2rlkfqu5NxZcmQcpm1aqsmEayHHrfgLIAvFObEs9NcKFQLaryxdh3a/BMoBUiZQq1wV26V0iCfdbJijOkgf7X9Hq22s7Vo1cOEGtzV3xyCcrWytKQOqLTpwranMXIUI3IeihAUrVvVxrQqNKguekZLE8Gw/uS6L+bHbfet/1ZaNGa7inV8cDRhu/4lwaUtbSJ0jlZUrrLfFim+gUIlAeaYpJmU4PzgpDUaiCf//pUKMFEdS9Ne7pZJkkE6B58h+Gjp9M2RzxfnfzH5GWB0LewA0MdfjAb76Ip+FCkFRR3i7pTrhunldpr/1XVSkfBzJjSKXTPM69wDkLfsblXsLNpLB5WwClOvkNl+m7X2O8c2uXw0NsW4oO/gTqZhb/SH1h4DLJWNgI+9ptOripjZb7QnTeQ4u8j8X+umSi+567zneYglbyHi4UcJXoTUEurLDJU0rM0VbcV8CCNmTXYyuGkEO0Izj1oaF+GV6WD9alqYGUzvv3oH25AxZUWusUPrG3xZPoAQ5U/55CxbIQG13XFRBsrv43APs7tOEgsAE8gU4Rc3nhN/4DOq+RRCofZ1LeiXXCn32pgBeu6DsCH84c7RSOWkGiiLp3Czqp7VCd4n4r6psuaNMKVSYQRm6VEfb0kVmXGpsEnQeEZkPfMakRwCJY/vDlbbVrdPEZWQotdHwsRFmvnsxiMLrManZhLDS+r5K0j25L0GPp7L3/uafGv5cDtTMddPnKPis05814HEeFVnV1WMVYqsHyFdSKal+a3uvA9rXaTniVVjDshujc6xDdajOs6z1srqjzY3vnR6I2Px2fUx3VENkmkpPFSyPS+o5NQkxF+BznQzsjuL4sPtELdneoCG2UXBe5aftbtSYty5kORZdzcoZrr7vcKo31B+AJeYHAWqR/NyGIpI1ZgjrXfnesYPqADEiJWqCHjmVK+tgUsNm4YjZGt1VH3BxZ1uumtYDe88yoAVPOGO+Ml9Qb0TJMBU9e2A+sNmEW+7wkvlBHxxiAVN5vlgLMHnPOt9t0j9ggudL2GAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01RYcejFmHS4ngx9wsA6tske",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "7be0b4149cc7896b4dd9517bd43ec0a11b57c9d3b60e619fd2009fcaca82cca2",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Hgz39Dn7jhowqiGFG4K8CZ",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element in contact.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to read the page in. All the page's text is English (\"Contact us\", \"Your name\", \"Topic\", \"Message\", \"Send\"), so I set lang=\"en\". No other page in the repository sets lang, so there is no regional variant to follow. If the site uses one, such as en-GB or en-US, the reviewer can change the value.",
+              "confidence": 0.88,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2876,
+          "outputTokens": 346,
+          "costMicros": 10216
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSwAYKEAgkGAI4AUIIdGhpbmtpbmcSDN58hk1Mwzenc+UtbBoMP+3kdREta0An1R8IIjDkrT5ztNBbofh6e88DlxnJCdCYc4tGxh0c+0pFmSHbFcdD7xIwhSECKbMf2O6t8ukq3QU4yKKzm0OAUQT/DFbUle1xmicoy1dyIE5r4vpw8+XgyCtKpIq5s5wdw7u2zRvtHcnjkoMzqlTT74aTphmfFJp3YO7VvBu/8hVwM7oOHaR7P0hQ7bc7p63kjVCw2VZxfwIrNGptvkjg271PrxuS90wMT41UHZrnFBb2E6rRTDhIJOGtLrm/B9PS6kN8Yh5CkKBzfLFXJsmRwpHwgZYF3tpjs4ahpS9XdeD+Ci2poYkEd7ynjF6+DJofO+7/b9yEvENFrT+VkrVu3SJaEMQMJtdVQsCruoxnKrQlppyiAzq8/UPA0punuGGMOv/6oEjGkhJ529+Sk0VvjfLhTMPAsAO7vEnVZopnTH88Oc4tqdp6gi1RcEeKicCWLAWpThLFM8L49O7m7Q/ytG7cRHkboG5+QHXwyHcqBoHsmTwS57ckF548ioT8inAlppZMW0uEvIzEKyQWUSDhK+dj3dS6U/az6sqm21Sb3E8VrsM/JdLHbQpzOfeF6N5wTkYG3ZPNnKnhdL54V1zK5UA6XAjUGNyOzV6+b36TyQa9UXcJO2QR2ZDY0UcQNmLpuSz83rghKCZk27RhO6s5QaxQxevt0mc+/rj02xbeJKImovYxWjf345OUHwWHzKvZuvTk3nPzmbB/Oibufe8HeAi1XFXB03yWM3WyQtAWjSH2CenGxlQhaAO0GU1lqfAosRoC2naPhlmcdKsVIxtTAUWnVEZ1ygngjeQzgdJKtlIUWXoiR06Xk/Ebq4/htqdKYobEN4rwExtqp0EHgFDKCYnmG/XWWspglKXlCKRcDhbUzaVlHeI5w5VqvTmhNmJPcjrwx2S34OxQBhulpUm5D8/dgE923KIjd/IlD586FU8+sudkTtBiSQ1OIJ7ERdMenzDHWUHh2oxY1gpbkcckfpuBADRdltPRjaEmu7IcMOtDaoOeYdoydIscXriB9z1B32MlqFQWo+pFfLEPaOhTbt4DFLwdGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Hgz39Dn7jhowqiGFG4K8CZ",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element in contact.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to read the page in. All the page's text is English (\"Contact us\", \"Your name\", \"Topic\", \"Message\", \"Send\"), so I set lang=\"en\". No other page in the repository sets lang, so there is no regional variant to follow. If the site uses one, such as en-GB or en-US, the reviewer can change the value.",
+              "confidence": 0.88,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

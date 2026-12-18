@@ -1,0 +1,67 @@
+{
+  "scenario": "product--label",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "b9eb6047483d617d672979f8bf05a04b98d50c6913c115250949c5b99503fb4f",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Vfov7iM8JxTu9C2aaZP2hD",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the quantity input the accessible name \"Quantity\"",
+              "rationale": "The number input #qty has no accessible name. The visible <label>Quantity</label> next to it is not linked to it: it has no for attribute and does not wrap the input. I can only edit the input itself, so this sets aria-label=\"Quantity\" to match the on-screen label word for word. Screen readers will announce the field, and voice control users can say \"Quantity\". A cleaner fix in the source would be to add for=\"qty\" to the <label> (and then remove this aria-label), so that clicking the label also moves focus to the field. A reviewer should confirm the fix with assistive technology.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 399,
+                  "name": "aria-label",
+                  "value": "Quantity"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2851,
+          "outputTokens": 512,
+          "costMicros": 13436
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS/gcKEAgkGAI4AUIIdGhpbmtpbmcSDBCPmrYnILP6G55NwhoMPA3H6IOl30oPLF0BIjCOWMe7rYhAxtcUghk2SnRKozMq+UebCqI56Kf2vLIlSKy2wbelN+KyF0+YJS176dUqmwftMLdCIODMw8eFKBxv+JkpJ8dpGAfzCjWouGomU4+ydfNwghqzPmD3DSTTohp1RDpmtHAFpqh9ZJh4MOTgx9ZoxSELGUhuZ0Na0lEo4IneWyKSmw94NZ77OSNfBA0ncl+glKABH3BHBVYKyLK+Fqtvxj6A/j9dEfEg3vYDTdalwY3JUomxqk1oabYyeCatAuX0whEQS5FIbtfVS8OGfGDkYBtZWKG08FIEpR++AD24TzhkTEmdhvBIKwnOJSLuu2q6J0EEYFYzQfCAQerV9b4BreeJ5kz7GoY5NKHGw4W2pqTflZvF0ZESlJYNjz6QRy6L1bEeSKoIRGXAm7ipS7g0c4GXbB5ZUeg+BRvGlY0b0CpB6P8H4NSZ/GXWHd4aa95pRxK9ttseMZoCboVqqnm/fbuxtzT3qwOJKvoZBIzQ47pPZIyhVM62E+qGq+HSXzv7jBZ+E+5v7mfmm78qlHyXt5+/zpKqTOKJ8PmmNJGgVEehDk/E+cQ9/ZZO5BzIbeZAH97BBD910nBB/d5y4YGC6IkIMBPauNG1hpSWsmHuPTRcRahTQ2m75F5nXkNDzVhEIo30iknyBm6DgnoHH8BEid8JxsTyc7nmkXfz3nA7B+OtQLvfizpZDjY2fF5i/QhElnDoF4bjveeHiV4Onnd/MFLrLTTWuMtGaAWvz7mY+9zs1v58W54GJWv3+ZNcM/LLA8x/A4YcPQQ2Sy2jqpBtBa0mFD6ApJfJfvfHXeiqzF+UPt3ZopC8wysafgshNFpN32Y4CPuZbbc0KT/ZSoyQCRDrgWXx9P5pIS+6G3gVoRlQ41e66U2LukXuRga2IVrffA06IOCqKDcJagrRv/w6WqavQIVB3MaFnhTk1ihD7mbbl0CBio1SjsJRwaOL7O6uyzgwQWuHP2KNw6ThUuqxP2rz/SXvii+pyBBt6ztNLhKtmegjk1+5NKzyIQjqRcXOumPG3g37DE1WvbuDTbizF5C2S4aYciIcUss0bv3sUHIhr5Tnenlxmtzg36UAYpOE3hlVMGyUZNU0Lj5utsOtJag2CIslbtzHVSltamUqmg9zxldp5VTX9ma7MHbKcSLKguKp5FbZDvIoa4tUyEOrXcMPeACcUkOh59FzqNPJLUxO67PfP2e4t/irdFEtVVc6gciGgji8SpkmaSZZe5LHNimZcwoXRlOY2YfoXiSjfC5wpNtMW79slAa2wbWu3iVlkrA8jTxga+9hURgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Vfov7iM8JxTu9C2aaZP2hD",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the quantity input the accessible name \"Quantity\"",
+              "rationale": "The number input #qty has no accessible name. The visible <label>Quantity</label> next to it is not linked to it: it has no for attribute and does not wrap the input. I can only edit the input itself, so this sets aria-label=\"Quantity\" to match the on-screen label word for word. Screen readers will announce the field, and voice control users can say \"Quantity\". A cleaner fix in the source would be to add for=\"qty\" to the <label> (and then remove this aria-label), so that clicking the label also moves focus to the field. A reviewer should confirm the fix with assistive technology.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 399,
+                  "name": "aria-label",
+                  "value": "Quantity"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

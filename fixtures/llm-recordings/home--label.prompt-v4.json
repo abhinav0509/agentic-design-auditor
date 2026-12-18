@@ -1,0 +1,67 @@
+{
+  "scenario": "home--label",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "1d93a28442e22f75c88d4b4b1eca4718218dc726e56985e06d7e047fda4d4c9e",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01S2y3RTfPKqZjZzso5wys4f",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add an accessible name to the site search field",
+              "rationale": "The search field in the header (home.html, line 8) has no label, no aria-label and no placeholder, so screen readers announce it only as an unnamed \"search edit\". It sits inside a search form next to a submit button labelled \"Search\", so aria-label=\"Search\" names it to match its purpose and the nearby button. A visible <label> would be better for sighted users, but that means changing the markup, which these edits can't do. The reviewer may want to consider adding one.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 225,
+                  "name": "aria-label",
+                  "value": "Search"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2942,
+          "outputTokens": 425,
+          "costMicros": 12060
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSlAcKEAgkGAI4AUIIdGhpbmtpbmcSDLLg1HrFZ7ssPDwqWhoMH8CJuHsqr8TypSJeIjC7e0vBAWPdM59y/J+bE7xut/1b3Vohbg1HZYtkp8mHt1mVZigYe5e628SHL1nYsqwqsQbld8q4JNvfNaCJ54waAXhvXttxaKH8VH+ZXUgSC3LJfedIPPi+XV7CgRT4mMtLu2jy+iBKj6b6cvGkJxneqH6+zc/JtrnitbfBCYytiO6AWocCYr0h6xhmvN+vudrRhy+a7n57GE0oVqO+FBHo26Yl1lXjDvaKlsXFU1JGPVZqQxO3qscRl+PpXboRhC3M7FvgRbYb3WmS5XXUdpfH8kVJzBoQV+36umf3voU+orBFoHAn7EhbdUSRjlmHUI9X2N20Yr8q2YYVfZxFBvFzrVYBf6zlCBXsYZtiEscncuMYJ8hhRQQob90FSu3z6fGRFMv2XeQ4ghthsp5fTOZi+uzzIrX/C3CfHW2I0t0Y3UwzqKob2JBbajIMcjHqgTD98hPCLGdOMHi0tkRTARnYVYCef5Ct/QpT69jyqU6/jvBgrOUOKNSHoiECvROKstHY0S7jzA9KvDvb2lvUX3Z6YUnFsKUGQSsZidMp41WcYwauaIsOx5xnbfZv+2ZqvMN0/ssotizOxglGg+pPDokuz6Xg1zSt9B2fwGlWJUdvabYLrRekaBjahRrI8NtoHervHP7Gd4pnjiH6I1p9T83Ewtebq5WWgwgoHc7GKmX9GA+nSDvawuv89tjaX7OQHxpFHuADBKNnT3qMgdvDLGd1r7FLKNV1xJEvQsC8HFt8B0vBKRWVRhUZDyDyWYCTBpKpCWoeVlYxILUQQN1TgS60KOLHTIJxnsoHq+Dgq1zU6NmnHM9qSFpb6b0CtsRodPsHMEKcOzcAKI+NrdTJXl/3BrZ4pD9J3eejSgEsX5k3glaRpusu/Tm3BW78BjhxcneIHDyHlF5CIZVZl6cwdyFNyZwhp03q1Mgwb8eewPMbBaoWcLJL0Io8ChI9nRB92Xkx+sdOEdXYF1k0vuDc/bWidFpwVOB68VySk5jOTZi17sStMxZ/9r6yECrFFbfQVbxNbNxRcylUFcrKSwFO5h+qrkaIQtlKK+/S7dS3AYb8x5eDVjA77ffeFm9JQ2NPnHTveSlYHkwhY0DBuUHMNy26VxzDKO/Bu55/2J5ch/49OE6PggCSOD3CmlQjEGqGR66KBmzAGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01S2y3RTfPKqZjZzso5wys4f",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add an accessible name to the site search field",
+              "rationale": "The search field in the header (home.html, line 8) has no label, no aria-label and no placeholder, so screen readers announce it only as an unnamed \"search edit\". It sits inside a search form next to a submit button labelled \"Search\", so aria-label=\"Search\" names it to match its purpose and the nearby button. A visible <label> would be better for sighted users, but that means changing the markup, which these edits can't do. The reviewer may want to consider adding one.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 225,
+                  "name": "aria-label",
+                  "value": "Search"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}
