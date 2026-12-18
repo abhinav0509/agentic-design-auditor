@@ -1,0 +1,105 @@
+{
+  "scenario": "signup--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "2f1d7941ce8de66c0bd3f669cea90be831df8a6ea7788a6a12a17297ea81e3e2",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_012Q6y5usvVEgwgjbzbnpmFe",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2713,
+          "outputTokens": 93,
+          "costMicros": 4504
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSgQYKEAgkGAI4AUIIdGhpbmtpbmcSDMFNr8El6Fy2X5aPrxoMgfWBwnxg7S/Q7tmoIjAI+EsYqDWa35DtOWf4oWHdKjeFWj+kCifuopE3p/9ztxFH2ZzwrandsQhLdhNcIhEqngVnIHMYhLrXYixIyvBJ1J/WS+xBnlX0BhJrdGRdk+o7DI42IYZz16FGPgHyjvmfngMiz2ssl36Fj5/IBWlYyQIsz7kE0UsIrApvsIf7XfziuiN8hwy8T6p10JV0wpMKKWb/Dx5ahX5EFJ6PdvhGhW5Hm3zY1pdevy4axA5SyHBu2rrUespUr/TXjwd6EddWm5CgK8nsTxStJKvK6GLJtMeqsk85vwdyQRLGTtlgWdBvemh/3CsM99PHlEwcaavV7wqMGAmqXcdho8DuhH/6n0gvz4K65tUURQgn5anQ2Ds5SrFJx1GI7ZGlEjZE/1ObW6uDpOmIvP+zJbuWY3K1ePMALS8J0gLQJ8DvG+EGGBv4G2OG595hC92eVpSpyc5jWiw7K1CC/dQRSbflwL1euIW80gINfvgnIAanTuYmD3IVnmQwIgkdn1oKV1X4H5GDunM4W/8zGFGmGYTSzIwFZh2rHtTdsuIfulHEVsarmpeQKw95MqonpoOfek7FC3Gu6LolfZISIZguWQhZFTH9Ui3jXI1mdZFLd5ZsXpcPVNfwaFYqKsFY/NYMJf3QD54raibPllscXX9WxZkLvIEEuWoWm59HVht8G2/zaQh+n7JnLiU1gXKnrh8tvC5/INTiZz60vI5KtyY8S167WkeTv7Vjmppks5miwgQgsXiF802RnK1Bs0zM8iscIcb8zTlS/i3Odm6LZkyvGjsx5XlwFN755G+dBdOI7n5Si5ziuyb2EBDL5F50E5BqB7z5Ofx+naAOVojuWXm4ytb4RdgExf5uNxKlRg4xzVJp7kFkAmQklp13kXOXoKAsNByTYM2nC3tKJhuJHaCHegHpENoiTYjUeMSnqi3o20pqn5Lf1YY90b639GqF01fe7yP0582DGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_012Q6y5usvVEgwgjbzbnpmFe",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "897176eaacb8e7da27f7de3e480b0724c503305380f9766c865fc926d81ae4b9",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01XhW29wb4QtTxKz3pkrQ4xN",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element on signup.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess the page language and may read it with the wrong pronunciation. All the visible text is in English (\"Create an account\", \"Email\", \"Password\", \"I agree to the terms\"), so lang=\"en\" fits. I found no other pages in the repo that set lang, so I couldn't check whether the site uses a regional tag like en-GB or en-US. The reviewer can change it to one of those if the site has a standard.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2829,
+          "outputTokens": 355,
+          "costMicros": 10208
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSnAYKEAgkGAI4AUIIdGhpbmtpbmcSDKuAOlX9xqVpAQMPLBoM88Gloziq7OeVZlMWIjB+SXUsYMZUVeUx4shUob2+QzbDe2ly3Eizkg+0cHccbfKYtc3s0PfELykgr4gnIxoquQV1Oawy5Ez4nrMfiFasi50i864hyBYicttjn+/0MQ5fhcyrqPiRVDkZvMP7idvEpoGkGeGXOJDj09dpkYX8+o66S8PiG/TUFL/SRqiwYtqlhi6NZG4HyrlcZFWli8Xzg9Q2guK0sdZXFtF3GAbRRMSBhJLkXPQggdsgg0Yvhtl2sMZGI3OuactFUDIUOIRGnFFiPS72NNXsk79ua2lTtz6k4Eo1Z7ky/3SuM48Ujm4u+wgisOLtScz3kdKF7E+cvqtUYUodB+Zu5K/AZTryo/IMPwC6Lk2VhALbv8ign3/3w5B4WtAmEJtaJMqmIRcgEuclSoQ8eiV9wbSKf9fApHH+oNMTCXp6C+MChlVfk+M+LWpDmhPxc5nZPD8JGHlvvCWj3qtFh/a1+vbdjBclhzKtzLsQmikNtEc5PdN5F62QpXuWb7R02TOzOmLj1SdqOiXhXYgouxcmxEsuQLHq7vRvYQraSvJclA+58M/XVDiIFwAyKxZLM+VNu/E+2Xju5w6I/rmQtKPo8iZLzdVmOie0nh1ji6ZhNDnffH2A5LpCm98qCQfjC39YXmpJBh3V4u7bpukwNC5cNfDN1RLav834u9NSwpE9z2TPfAV0WiH4Amnfn0ASJdqfoCvD77NkEVM+u1Z5lBNIPBIAoR/IZGcZKhzfNoR3SsrpzK/835DF3i/XBAKHdEn/tOLAhcFiU1vx6FrhalaEUrhTlkIAPTiGxuge0HrmmoQDmGGGqVeYRzJo7RCEe0FxXrZqNHWcmSLm/XNJx+qwe6Os8+eaKeLQxeAfzSpRwuCll0o+WbrOVMKBpT/6O+rusG9AqYmbaAnYMwpmzmNv/1oPe+Dwrnf89aW663aU2Pt4Q8aUGC4crlF9VFoQv42pjuSDQODOc8pq34Ou44PeKJBahixAnGJ8L8y6gazQs02vGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01XhW29wb4QtTxKz3pkrQ4xN",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element on signup.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess the page language and may read it with the wrong pronunciation. All the visible text is in English (\"Create an account\", \"Email\", \"Password\", \"I agree to the terms\"), so lang=\"en\" fits. I found no other pages in the repo that set lang, so I couldn't check whether the site uses a regional tag like en-GB or en-US. The reviewer can change it to one of those if the site has a standard.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

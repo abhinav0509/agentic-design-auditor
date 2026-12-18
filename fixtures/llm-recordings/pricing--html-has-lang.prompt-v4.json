@@ -1,0 +1,105 @@
+{
+  "scenario": "pricing--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "36fc7d325dc3241c5d43db4990d12226a73708cd4ae923e8d21df461d1608ebb",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01VJ9fBVjHyWWyCnr4q68HyP",
+            "name": "search_source",
+            "input": {
+              "query": "lang="
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2778,
+          "outputTokens": 107,
+          "costMicros": 5044
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSpgYKEAgkGAI4AUIIdGhpbmtpbmcSDL8pulpQz2SIvJ6AGBoM4pZYEpnkqRTBcppdIjAnljxFk/UwbyiRy0K/yGz3yRdmt0+MHYN24r2VDZfUiDf8xJdwwhczAiP0FFGYrRgqwwULLizEsxdiwAdt0d8z3J5Z238NeolgxnTxvWTmmzYpZmpplPJKSaviFpI5FXL26tCSbfcGjWGSULYl+HGPdCKkgAEAQMX6KTy3CB1NdBJ/ELQjrF3c4vDpcLEOE073LEcAju9JzjBOXbZkXWuoZaQsPnhtL7pXz+ZCZ51T6yGZ8kXP4Nullar77i9ZAkQOzXmvuM/D1yhHZgRbjTDW4IPNFpIwolKhi0U90mbTi+tMCRpaaGnTdpZ+XJ8rVxpoBLhWcppS314pg62bco4VueyF4PE9HB0OFqAiCknWieX0sqw7DwbiaN2bBZ0MADD2Ir6LCheOupFPLaVp3+RIK7EoOwKBrPZeWPBqlfTu6fy1a/E+BGVQkjxfpSChPNGqxcxqpMHE1IefoooVuCvNK5WM61iLjFUPIAL0Ia1kDJfaswsLVSZta6uYTBg3iLpwQWXlp2VHPJRyszoJ/JIfWSOV0VIgxEuPLRw4eVcsUq40LLo/hi3k3nm5SsPn1btvPrbvDCkV1q7xUem8Q9BsydpACjd5Qe2qumEG+5cmj782gt8Bg7p/S8cA32qdrY0VOJrjwuHcTf64QlhYArDHLQ1IQ5Ux0j7h0QVwbaU5Q32MI7AtzueTZKYsr7h/iS2pYfBy+MdLyyVaIiUhDE3R6cjKf+ZMkGwz19y+7F8qVPGBU7y8Dfr6M73RUrDiFHjc29JrX/T/hRsDgaW1HCKcWXTY6NoOn6iSgzU7VepKXzVNi7iK5w8Rf0g46u/3i/ni9WnBpDDk1kWqIrUHt9Y45zyrM/BVWGQC7Q/4ndwJ5VZ4ZwVU5m/XxdlqxRKW0dj15iFUM7hHVghGHERoeKexYkBQRwk2cTnWmK+Xxrxnho9p85ETe2iVl8xXzpdK7+HecUp09TAsCJPFf9HeYLFXvHbPIIUIBxR252nru0a5a6ymhMSg6hgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01VJ9fBVjHyWWyCnr4q68HyP",
+            "name": "search_source",
+            "input": {
+              "query": "lang="
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "08ca56b54f2475eb07c5159e90ad95dd1687c4e4a5dc1bdae04df09c80f16d60",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01YLqTmvwFXsavuo8P7zD327",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element in pricing.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to read the page in. All the visible text on the page is English (\"Workshop prices\", \"Taster evening\", \"Check availability\"). I found no lang attribute anywhere else in the repo to copy. The plain \"en\" tag is the safe choice. Because prices are shown in £, the reviewer may want \"en-GB\" instead, so the pronunciation is British English.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2908,
+          "outputTokens": 406,
+          "costMicros": 11544
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSowcKEAgkGAI4AUIIdGhpbmtpbmcSDMHL8/n6xXZ7wu+JVBoMx1LYsgAJuVPO3uTvIjCzIQomkDDK/UCFTOv279OFNhbwAGoPdgC6GhZtXQ5GQRvl/E5XxR2zeZO0EfdSqg0qwAbXfn31HMdPt6gh5pq0rJ2XnyaaxDVOTSmqUKgxU2ujKzrk33A/fx5f4opAt3SMfcjfgNaK9j94EqutRdFQKeZL5LuMHOVZrixR4h0JeU2Wmog22pbqgDlVyONIDsGMNDz3tUoHiNHy447toKujPvcE6HBkJ4XhGG2q7UO7MQ7Lgamb+YwCd/Pqhf3OD9LRCa1QT58S/8JYHBqjMTbqZ5KqWUgSGEGc4GcOPpcLpfEj8dsI9Gv/WWY4wnE9qNed2/vMWsDeR/PtogWaALTOS053RqIy+xnlMhHB2StS7Vwkzy1sO3cvxEumaCbQy+zA9jet2BtcremRWj+ffk8Gy9mx43byKvCfCJzPR9Oq4K4a298u9Tl+xDUS5qQIsHISBkWZ/OjRo21cTHFNuUDRBZLVkKmd2JbIGCuitCEBw3I3HHGtmDyXDoZXZyvmjNMB8hFoG48ATSmkR0KL5ApPlgSH0433dgqCbNqQ2M33BckKKlH3j6PU65CbptZmZsXs1Yj3S7yGZKa95ZRnlXAz6vM4/fecncPGjPeG7ynDDE5qI57RzVjgY01KvBcG/9/bi+MT4aS2vf/wxaC7WTy5Nygp4RSzlIkvF57cHljIm1MNRzq0MwLSENwqyb3OlxBaqDfKnJJ6PlMiaSkopHgr3CH4YhxdBRcxGNFIiqJzI1RJYSJDFZ2HblRh6I+Hzy72JpxTF3jydV00Wl800d0Vm1QeL4EWPF4TVVbq4iHW2rU7NoKNxhjfdoqi6SuPOZSh8N5WPlCRkBS9zxN9zMfyem1D2Q9r1+mkXIsj5zDnFU9snH7BT2mjIJ/bIAG+XZ3926ys6+iXrfF0lnoBz8SV9xze7VRAbcjxxccADAKNUGrgSt1K1/SICWpIHwGvR/y4L2ZrySGexao1DFCmF65XAy8ZlhCmaa4zz9nzVk6cEV3LE7POJw7SpV5Mj4c+3ot8WhAvv3bBmoistEz+3JIkPhS54IhXdoob1S4Qa8+RI2Mn4BRxXQ/a6jTL5cqeswlt7Ewm1kUWA2oqwSMTakWO/Gip9VMjOc2R9mjZJ0ydf5HfBLb4tq1i90ayo1hNElz97jEK2/txqrYGwbiU6GRonpvFGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01YLqTmvwFXsavuo8P7zD327",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element in pricing.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to read the page in. All the visible text on the page is English (\"Workshop prices\", \"Taster evening\", \"Check availability\"). I found no lang attribute anywhere else in the repo to copy. The plain \"en\" tag is the safe choice. Because prices are shown in £, the reviewer may want \"en-GB\" instead, so the pronunciation is British English.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "scenario": "product--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "cd1824029ae783d711eb1e5b4ea5827c8345aeb260eb8775e8a072c11fc55447",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01URXok8jekgV7BrmNHEHt1S",
+            "name": "search_source",
+            "input": {
+              "query": "lang="
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2760,
+          "outputTokens": 159,
+          "costMicros": 6012
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSngcKEAgkGAI4AUIIdGhpbmtpbmcSDNtv3sUw6LOqv9YzchoMxeGWp6KBrZBtbiIWIjBZoN2AuwbeekpPpDPGMz4y31zQZjIvNZxY6lhAHn4o3U20v/i6MyIdFEdBVGHvqvUquwYgBmjCC3jH4y14aGAwwjonommAy+u0p+t0ng7jY3n8IC5EaE3ncRuXYGbPWMGZn2jGXDrjpGs4QN8AZyDT9D9K9phNPxSXtRG1GFaWVGLNi9CB/ICIAwrm13UNi9f3UN74PxxOHDAKZF+ZULNCOViux7eoB56C6iWeimi1BEKOCWaanbCSXQ9EPsF1SWi6RrD1OwDozPcqqDmq6Lc0ZaRauGsRNwRw+L4zwJyL7mbkWjjdfBcPmBNZELwiS//GdSL7MRIQ1d7G9k61YVEt8gSYNPj6cNrX+SOeksYH4ks9B95qJo7D+AuxtBE9Vn4UJB2TFL3eEfwvdIlsbQOHT9HWJSqX72Goa2wEhJiBOUHkb7f/YPI0dBisMQMYW9kAxqmNTCzCAjbhTPnbi7EkjBjEqiG3AZCeREbggXjY7EtHam84woa6Zg3YYmkSnpxQ0dmfCRfmOrmc4q7fH776Seunyb8QwHaI/wDxM4wo5eyIkJwGwFkFU56SjjoBVKMsae4cwJOWZe3uC0ou8vzb9sBh2AWnXmIdq1SAGGF/r9sTv106vGXPMgO6hLJKnNwjPajOgNwxVXMgH83TvgJcXAHSHI0gJQQULm57mqhg/Eby7mgRvw4NJkfHZsbGhDhIVpbCyrClehl5xI3qaS7MPvALtPfvqFjGTceqnLdmr8qbnRI2/VBOiOda7uvq7evvXW1qAvM9mn4WN5bS5B1ORb5fAapMv83/KClYXcg5kjbjsxx89JiiJGU8pWEhK/MD9RB0S+yDzfbGvBRi+0Q9oZJot6dDLprldfTUOFkgzfjy8TzKt9D58hMiDwerFIWYunvVFktU3PtWGO0onomINnfZp+hd5SiW+fz1M+VNI/v5MK2qv1QrYM3adldtKzkQbPtRaV4cwqDa+OwGW9w4Xed9haLFEDLi7zhIWwfuTjmOFjUvtiAtHPDx5NUPwbkKaI53lClfUxOqA+Xlt5/gzksjb8Mv4bPFUxxpWgV5U/poVkp2ab2iBOf0QcHA05RjoRBTjadks8Iv0fsfavaUt4l1qsx1PM0RT7wChTX7VTYXidCXB45C0tKwVqGqmWggAD0Lxquj7A90bYAVVhgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01URXok8jekgV7BrmNHEHt1S",
+            "name": "search_source",
+            "input": {
+              "query": "lang="
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "00a234ae48b2e1256dba4345567dcadcce187f9fb60919cb7d67b1ef0cf5d175",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_017KR9F92GSpyUAyThg2rsZR",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Set the page language on <html> to en-GB",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to read the page in. All the visible text is English (\"Speckled mug, 350 ml\", \"Dishwasher safe.\", \"Quantity\", \"Add to basket\"). The £ price and the word \"basket\" point to British English, so this sets lang=\"en-GB\". No other file in the repo has a lang attribute, so there's nothing to match. If the site isn't meant to be British English, lang=\"en\" works just as well.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en-GB"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2942,
+          "outputTokens": 422,
+          "costMicros": 12000
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSvQcKEAgkGAI4AUIIdGhpbmtpbmcSDINrYkKMxeuThBpmAxoMneDwnteLse+A1VtsIjAImeRraambpFLVURuiNZSGSrunwaTxw7+nkbGJzNaXagnz/ZP1hwwE3k+pj/ogbgEq2gY1c8aI0hTlKKIj6m1gMNsGw++kAagY1EldOXt7TgYPPy4Ys9LMfgMLxJJ4lG7oFebDa7QWy0vEzaXE01aBwsgJLmH2moGN7dfa5MUVtiMXQEWmt0OzcOUYLlUb2h5R7Z2rBX9y/YYxRjpvWDLZi1/H1vePRRqKrbNk5O5ZaPwDHQJyNZhnJwznm4K89gXR3NYtkbaSQ+ve4iVVfmTxGe68eLDxufhsLcaT6i7mmcELQ8NEMLfMJKJi25+KAbPg/lC+bNNtMLmzozJMbrshBXk5YeXMVjARiSqwZ9PJ1HLk8jV8E9VCnfB7vbhCxaQZb6QVSxGXSxSIfqyyqMPMl4zsmGngBpf+9I0HcL5+y4y01ACfYfHfOeHq323fxuhv1VuXNQ8KWTLMT3xq5Z446wS8ON6V4iXxhluzd0mW9bHBjFMkvDnfpVts2s205XffTJAknmE8wqaiLoZNmQVV3kM4QFJXfGCMXb0gDzs2sNPR3c8IBNvXAJ9kWdUczQ+r9N4lL+fgoNT6ADRyS1doabcpS8B+A4T3Y8BVkHJcXVHSEDsL/78f8rjKsEMA9aiQXnRgrWH2RFaAbL38qF+HJj7XEpTkCDcYJNbdF5YHVGbslIsg8gejAGPALbrmjqsB+4kk5MARK26l5iQ8CNSkWtbTWdI6cm9kP5FdmFlUEW/WoEkFV6yGXA4Gdwfrmla53ojs6r0L8S9x34q8TL/QXHzsGRhK9+sTUgd9xnNsVgqk8DKQDwrLFewHqoNQuG6bqH8tbLraTvfbOhhmAYkwqokZ1cBuwBlhRZrJ1Hp1WnNzc6CZK+NwMl+0OTXCEU2JbDXWLFjs5VTeRhIrs1bJk/WyyhnrsQiU+PZGBCkmVf85c+JTdkMMMq9imIHN1dt3N693qwtE/SQ7YS74PcGstkx8nLbYwGF8fUA7pGD2M7yYkJ/y7WDCbsO7aOs2UHltiJM5NXwLbUbIm5BFI92OJ4AqUXf+nSdA0jizN2ebL3Xvf5u6xjyi0ebqvvuFs6gAY7fc2ee0uqYkTCASKKUiCC/ioG/Lgjj7J4B4yrtobCvyg1e49byucTQyHalYSWGGBjihLqQIYVhBge6588+Be5F5fH/ZQnCqpOaWNgMRTPr+/92hCwYEkgMm2DEYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_017KR9F92GSpyUAyThg2rsZR",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Set the page language on <html> to en-GB",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to read the page in. All the visible text is English (\"Speckled mug, 350 ml\", \"Dishwasher safe.\", \"Quantity\", \"Add to basket\"). The £ price and the word \"basket\" point to British English, so this sets lang=\"en-GB\". No other file in the repo has a lang attribute, so there's nothing to match. If the site isn't meant to be British English, lang=\"en\" works just as well.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en-GB"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

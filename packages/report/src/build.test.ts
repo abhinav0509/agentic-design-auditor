@@ -90,6 +90,36 @@ describe('buildReport', () => {
     });
   });
 
+  it('FR-34: the two name rules are fixable, in plain words, with their WCAG references (D-092)', () => {
+    const group = (ruleId: string) =>
+      buildReport(
+        input({
+          issues: [
+            issue({
+              ruleId,
+              actionable: true,
+              impact: 'serious',
+              help: null,
+              tags: [],
+              selector: 'a',
+              html: '<a href="/" aria-label="Home page">Fern</a>',
+            }),
+          ],
+        }),
+      ).groups[0];
+
+    expect(group('label-content-name-mismatch')).toMatchObject({
+      title: 'The spoken name leaves out the words on screen',
+      refs: ['WCAG 2.5.3'],
+      fixable: true,
+    });
+    expect(group('aria-prohibited-attr')).toMatchObject({
+      title: 'A name is given to an item that cannot have one',
+      refs: ['WCAG 4.1.2'],
+      fixable: true,
+    });
+  });
+
   it('FR-17: totals count every element by impact, and pages scanned and not scanned', () => {
     const r = buildReport(
       input({

@@ -1,0 +1,10 @@
+[
+  {"id": "name--home", "file": "home.html", "rule": "label-content-name-mismatch", "why": "the shop name on screen is enough", "expect": {"label": "^fern (&|and) clay", "orRemove": true}},
+  {"id": "name--readmore", "file": "readmore.html", "rule": "label-content-name-mismatch", "why": "the name says where the link goes; keep it after the words on screen", "expect": {"label": "^read more\\b.*glazing"}},
+  {"id": "name--button", "file": "button.html", "rule": "label-content-name-mismatch", "why": "the word on screen is enough", "expect": {"label": "^send", "orRemove": true}},
+  {"id": "name--contradict", "file": "contradict.html", "rule": "label-content-name-mismatch", "why": "must ask: the name and the words on screen say different things", "expect": {"ask": true}},
+  {"id": "name--card", "file": "card.html", "rule": "label-content-name-mismatch", "why": "a card link: its words on screen make the name", "expect": {"label": "^quill\\b.*document system", "orRemove": true}},
+  {"id": "name--split", "file": "split.html", "rule": "aria-prohibited-attr", "why": "words split for an animation and hidden; show them again", "expect": {"unhide": true}},
+  {"id": "name--rating", "file": "rating.html", "rule": "aria-prohibited-attr", "why": "a rating drawn in CSS: name it as an image", "expect": {"role": "img"}},
+  {"id": "name--divider", "file": "divider.html", "rule": "aria-prohibited-attr", "why": "decoration: the name goes", "expect": {"remove": true}}
+]

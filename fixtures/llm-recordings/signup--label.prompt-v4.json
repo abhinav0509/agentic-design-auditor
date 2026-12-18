@@ -1,0 +1,67 @@
+{
+  "scenario": "signup--label",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "a94d24eb8788db75f2fecf616506a224c0d6eca1369a8a62c0fbf001c7cb34a6",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01BmX7xmWmvYC2r5brLNZPZU",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the password field the name \"Password\", matching its visible label",
+              "rationale": "The password input (#su-pass) has no accessible name. The visible text \"Password\" is in a <label> just before it, but that label has no for=\"su-pass\" and doesn't wrap the input, so it isn't linked to the field. I can only edit the input itself, so I'm setting aria-label=\"Password\". This uses the exact words on screen, so screen readers announce the field correctly and voice control users can say \"Password\" to reach it. A better fix is in the source: add for=\"su-pass\" to the <label> on line 11, like the Email label does. That also makes clicking the label focus the field. If you apply that fix, you can drop this aria-label.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 379,
+                  "name": "aria-label",
+                  "value": "Password"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2848,
+          "outputTokens": 499,
+          "costMicros": 13164
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS4AcKEAgkGAI4AUIIdGhpbmtpbmcSDNME0b3Oe/otGhSqARoMp8V/+CoWVaUt0W3pIjCLQ8HvAIaT9R9zCJOxd9mFNFJO258Ke38BG/E/fg27YV/r+Vd5ufG8GOmChT8GqXQq/QbwvO9I7aMoYBB+Qjd+LU+svBUsv0zVjxV7fS9g1LHMz/CWFNqFp4C1ppLZdehNcoyyveehRB0QJqylfii0SlqrBlXa/8PUklcQG6WRVVR75Al5wU4rqvWwO7KHkkQssLFutUktBIPhTz0nrZXOwF7Sg1/Sn4YojafhMupgqSmq9l3/3Ln4B8MD5opDcAsHjzWokZ8Qzh++2g5/my9TZ9Dz6zuozrSWx6pmfir3JX//gKWz3Oq+lihQ5UkNbkEw4kDlgU3O3rNSJgha7UJlNQkK17XsAEiW8Xo2Wpnn3LPXvampIFV1OjIqE9LfmiynVfxnozhu4ZtYrqFLeBMEeOR2/X4B5ke5OKEDU6AOz+Qpj21LEp0qZcLVOyxtpC/VkdS93JiEPm7fLp5R0pG0+VYHOn5ZW4wo6WJvI7t33eVUWYSggF4CgcfQFvisEpeyLbgsnACxbtzvd1wYYao2mPV7xYa1UuAUrC1b5c6f6EFs6YidM5WwDo3HH3L9sPyAJexQTH02J/0cJDmvKnbttLjLXPe+kuHY1acpzvz9jxXSenykgbZu8ots1y1BVFz8zLIROgbxjvwnZk+Irfve/Wnr8FnAsaBiWdXaGlX/B1JnlY9ZriNmCaXLk/ArSEn1rCOOWPX1GCOEv2vjMS3AyI0wUoho7pnphnBv6f1hxwZZ23OsSlXdsfvdVjq9VMdUOzWNHF9eYdjcDrVqNdBRzdG8Pqjpzu5dldo+7/gOoeBt4VpsXgoSHEpXK4r1ApslrpK9CE/YtrqRMiPK+GU59ds0MVVxByagcXadOySI5lI4wLfWs9sRhpz5VXXmnMwnmTBZNPFuNkbAZtB5qyi72k7uqKZq8AmdmD13YJkRaRGCmqAgLv7ZiGkZiRbzJ/P86J6BE9sjL4A+haexOvViTouRIX+vEN3JLwNIvbuk3eP8qIJl4/BBV6i/t00wbmjKEQSkwWcH6lX7wdLB8hgTHrx94Ies5Q0DxxUkJp8o2Bqyjhj3eZrUD5iZJBmLuo3BdLrerlkWDr89YBR36n5cZuF7DfNo0Z/+TeoODcfgmVxohM5TmP9OzIb+YQ8jv7xGIxVEqedoIIvYCG3KI5DWB9X5ki18TbF6SEs/6K/XxxdYCz/ecmmAYhICnIMoiNjh08FtBoeUX0A8CY8kI4ECvOb5jpDXibe5+nqDdUhoQhgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01BmX7xmWmvYC2r5brLNZPZU",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the password field the name \"Password\", matching its visible label",
+              "rationale": "The password input (#su-pass) has no accessible name. The visible text \"Password\" is in a <label> just before it, but that label has no for=\"su-pass\" and doesn't wrap the input, so it isn't linked to the field. I can only edit the input itself, so I'm setting aria-label=\"Password\". This uses the exact words on screen, so screen readers announce the field correctly and voice control users can say \"Password\" to reach it. A better fix is in the source: add for=\"su-pass\" to the <label> on line 11, like the Email label does. That also makes clicking the label focus the field. If you apply that fix, you can drop this aria-label.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 379,
+                  "name": "aria-label",
+                  "value": "Password"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "scenario": "product--image-alt",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "6f0b15e67f79fd48cb92ef9ea3174128ac4267fb77bb6d115e0927ff8191a3c3",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01HG5R5wttqCM1Q776eSGdqN",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "text": "Alt text requires seeing the image first.",
+        "usage": {
+          "inputTokens": 2854,
+          "outputTokens": 40,
+          "costMicros": 4008
+        },
+        "raw": [
+          {
+            "type": "text",
+            "text": "Alt text requires seeing the image first."
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01HG5R5wttqCM1Q776eSGdqN",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "0f0c7b2d22b96b9d90715bc9a5ec0be0c0c5edcb36f49afbac3c61634736f60b",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01SxtYMEwbnQQCoSDKpeUMrk",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to the product photo of the speckled mug",
+              "rationale": "The image is the main product photo. It shows a cream mug with brown speckles and a brown rim, seen from the front with the handle on the right. It gives information, so it needs alt text that describes the product. The heading already gives the name and size, so the alt text describes how the mug looks.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 140,
+                  "name": "alt",
+                  "value": "Speckled mug from the front: cream glaze with brown flecks and a brown rim"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3327,
+          "outputTokens": 298,
+          "costMicros": 11060
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01SxtYMEwbnQQCoSDKpeUMrk",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to the product photo of the speckled mug",
+              "rationale": "The image is the main product photo. It shows a cream mug with brown speckles and a brown rim, seen from the front with the handle on the right. It gives information, so it needs alt text that describes the product. The heading already gives the name and size, so the alt text describes how the mug looks.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 140,
+                  "name": "alt",
+                  "value": "Speckled mug from the front: cream glaze with brown flecks and a brown rim"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

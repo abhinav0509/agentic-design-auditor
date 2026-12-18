@@ -1,0 +1,67 @@
+{
+  "scenario": "faq--label",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "a582a78c20dd07b4a36e3fb041e0ae154bbbcea6d3b34d215a3d4f2e42f79307",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_0161cSM7716JJWhfKgrN1mpD",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Name the FAQ search field with its visible label \"Search questions\"",
+              "rationale": "The search input (#faq-search) has no accessible name. The visible text \"Search questions\" sits in a <label> just before it (line 10), but that label has no for attribute and doesn't wrap the input, so it isn't connected. I can only edit the input itself, so this sets aria-label=\"Search questions\" on it. That matches the words on screen exactly, so voice control users can say what they see. A better fix in the source would be to connect the label directly by adding for=\"faq-search\" to the <label>. Then clicking the label would also focus the field, and the aria-label could be removed. Please check this with assistive technology before relying on it.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 432,
+                  "name": "aria-label",
+                  "value": "Search questions"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2861,
+          "outputTokens": 514,
+          "costMicros": 13516
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSiAgKEAgkGAI4AUIIdGhpbmtpbmcSDCxf8T9oPqPDRw5LyhoMch+K2PkCDA1UM4T6IjAasdpPyIbsUR0UidsF0dew3AhytUAOfHc/XakkzsGEEdi1YQxdQQzI2ueGfa1yW/0qpQcOJQohDkRr169qmTJQpq+42y4yF3/KYVdU9JLZjVOjCrdJpZTBFSlehRz0Kwny/3KjSI1PZ5uJbeBnYhUt4FiPhLr1SWtc1jG2k3cVBH6yyiDILB3a90bFDLEtLQd8/8bnoDkCcDc30zUOtelluZwhAWoVlBNldBjXc5e+MXxc2AoE3IC439RTc3L8hb8K3DwJ0hIFicszH35NYq0wMqUy3yUV5wnr3LgfiPTwmTp665hv/WUeUwuVIDYs9aRFXesveN/UfRl0Ez70c0OzLaguElx8nSHUeseMqmZJPKAj2rgp/K07/n+qRJ2mov24HGkOpZpjcRrwAQxO6j4L2+kg2i0UHPtkIBb1bCdafDVUX2prWMY8JQ5mdN2jrKfpdKVFl0Md7zJtUyunkw3RrVFV8aC40ilCYg3cTklXqopy/DgW/BDS1spX3aHIk709hutK8xEAgCxvDxc8erWfKfHTBmcNcguBVy1t8DpwbhEodAL/oYZhZApJSB4FiMfG+MiMIPBMsysOw4nTdBMC3+NKlm5L2zfw+J2rEeTixLkfv6H1guFXWNpug4UVKa4LCK3hNQ3uHMJgUgh3QyS9WNHjYC7Y/ZipOM/qqtiQVA/IZ63+mxiRW7Sha83myydXwyEaq0WYWboTRi964qCPx69isXv/FRAb8ZM70giQ3UHWFjXr8dmh9SvyFancC8KlpRBFfHWLDX/WSQ540mAK/Y+PQKaPoMhFO+EEcoJfXJiE2vYUrwXlt7IOSvDkX756AdAeJpm7lqTMCwEM3XL08X7KTAjPjdH04XudaI7QDPYsPuzg0efJi+Sv4rpb4XsYvqIK5VCSbjZ2HVVzkTv2NuRaz6OSnlv2daJ00rkJptn9RjXIaUifOKkXktHMJ1ZHnRdYffc652Ke1LsK2K3fymB4x5qOqe9hn4Ny6seTbAnRrQ4HM1gA4t6uDFDLvfyHjCgYlQQGGv4ManiHtwgTbeTh27HPCGMEkVOWqUfTiDftxXz/Z+I3gUNKto0bq90RO2GjPytYTOJuv0KzalRSGVo02R+ZAI8H8cT1IPyQKPU3G3aoVi6R7Ep+bpK3Ml2q4GnmzSnz7dFKqkuoKBH2U+P3qvgtD4o8MgBFAGzD19uhf2WEq+ahz+pF23ATCjqU3uMU+asxFl6NqqHu6zYnVJtzN6yzBNahqkcaaCvGmrF8EoeYATNkkDiJPHXilkvuCzwRDUvFhmt9aWo63sFamcPdyybHoN0YAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_0161cSM7716JJWhfKgrN1mpD",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Name the FAQ search field with its visible label \"Search questions\"",
+              "rationale": "The search input (#faq-search) has no accessible name. The visible text \"Search questions\" sits in a <label> just before it (line 10), but that label has no for attribute and doesn't wrap the input, so it isn't connected. I can only edit the input itself, so this sets aria-label=\"Search questions\" on it. That matches the words on screen exactly, so voice control users can say what they see. A better fix in the source would be to connect the label directly by adding for=\"faq-search\" to the <label>. Then clicking the label would also focus the field, and the aria-label could be removed. Please check this with assistive technology before relying on it.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 432,
+                  "name": "aria-label",
+                  "value": "Search questions"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

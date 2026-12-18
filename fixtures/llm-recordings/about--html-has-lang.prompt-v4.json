@@ -1,0 +1,105 @@
+{
+  "scenario": "about--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "7d88447879fc481a28b9cb3a2c3ef1322d30fff7ae831f3fbcc78eec8a53d059",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_0124uvcEUmZ6AKMyGv94mJma",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2746,
+          "outputTokens": 101,
+          "costMicros": 15164
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSlgYKEAgkGAI4AUIIdGhpbmtpbmcSDCB36O8Dc37I4piorxoMqFrvOt0hqUbG9928IjB/52h1NcRmLNcjkF3prdRp6clPU5I9WMELduynzezvXvkJG6T1w43dPex+pH1M/nAqswXVUNSawBS+nyIQhLC8ZR3Xubekcq6KIT5+oY/FKNjvigNL2NxEJFbzkJ2c8kllQM98oPxLePPIp22z0gs9bqYCbpSc+sPqKkyJSLtiQkdpER0EuO4KJkOCWnAyi8nDnT0JCx34rwrfLc9KlQkthSIRYn1pReXYVX76PYnBpjcZX0OPGlO+zCWOXhnU+ZsMt0PhVXw7A1LvW64Nag5lzhPdLxB0E0oWQWAJiMXsqcfzOKSk3p/E56Troy47c6OxAa847qkkHQFwTbXmet1bv9L8cuk4K/gjUCZA4Uhawvw5+qGIiw5p4U/HcocQZAwJ2J0s/4Kfy67z1D0sVrDR5ALHWaGPbrV0/dkL9IqAWIObcBOlC+SOQE2/xWKpx3xwhJHROYSVSypdJXuZmuGo4o3WNY3kM236y1qxT68sjA18V31DLJtk1CbrUhquK3fq+IdMwYgjooommjh/FoEXYfPGv1VPsuWmx3RVm03lgHCx1rOXoNES1pwOfmTgnGVVzhVQyRONbe/fQ1sJjuv3dsjQFJzAaPHozNZHlpEsit4IHTwAELn1+yk0m/b75z7HpVYljQkKSc/tkl1DuT6KJcj2bpjF9dPGRJhfc773plBLRYi4GeApysTrFjjbQMvVjzdzBwRIBMW4X+R24mh96Ykf43PlZkL60nIf4WEoIMBpRvZtAr1Y/uH8RiUD5cbb4Q1D098VqnlfJ71RGa+5l7rdICKk2bSRZrOLHRnfPc70PHduvUdVs3y470hjAsF1sRd+mtcD098nvvkMsOMzoI0a0x7biH26ghH0jCQ0Ify6q0DJGhgLVXmVvEcUeY57Ek8msQLJuhj0qC1lIYb83OrXPHr1NK1pH0W3mkgTVNH4TEcfUjZJv8KwKvPkLYJHeM1StrsQd91I74Tynmnw5u32s1BCGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_0124uvcEUmZ6AKMyGv94mJma",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "800f7697b566f5478066fbfa0e8772abacc331fc41d0497167e1dc83173ecd35",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Et34vwkYfL8qUtAiyWxDGd",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element in about.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to use for pronunciation. All the visible text is English (\"About the studio\", \"Join the newsletter\", \"Email address\", \"Subscribe\"), so lang=\"en\" fits. No other page in the repo sets a lang value, so there's no regional variant like en-GB to match. The reviewer can change it to a regional code if the site prefers one. This change only fixes this one finding. It doesn't make the page fully accessible.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2870,
+          "outputTokens": 373,
+          "costMicros": 10732
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQStAYKEAgkGAI4AUIIdGhpbmtpbmcSDDQ/VtAJCPBjaIjvdRoM2OX3vITACQiTMBoxIjDKgo4GsSzKFf7mShi95rNICEuYpUzg2lABwUqYmh5uOI5M8N16hhKtHs7yM2NJgnAq0QWcfmy581Tg6RyDd3sLYR2zaTABxELP+Cv6vmtVTKN+LBGMnekwG0UL5n6fhzrxBodZpWlLw8dzWx0G9PmG54oFhWvsiLKre2dlml+XDKyUsYjYz96mqR6WQSZn71hCd/gMIcrQ3adYqBopbHY8m8W5X4hJL9wXzVRJl6js2xrPwYQHw2lOiytwtcbvQnQqhPCpfet24d+DXDHG1mr5DDNsj94UDTfHcDT7ByF9Cpldo/rzfy9vtZCcYdilx321OpyOEEdWXJ04vTndRdb6/z9OvlWzhfd/DwKbdbnCJenfoc23Fqwl5OBj2Ri/lxg6VrBUn1TDWY3UJ86e6ErjPw1ePTBV/rJ0yVtS/Rha4ceod7KvDvHXPkeQy52uWIrZsf8lQQ+E7DinfEHfrgSFYst8zgUQY5eM/8dxCHibwd/sCP4tMLi2vLNRy6jBGnJTuzAs7P/bEh9U9iEPP6e253i8L2+QyTYiOdSDXtbr+Xm2W6BDE/yQDiSQ1Ze71FyPfSN9B7UsthXjpRZj1yS42ioup1D8RZs6rzg934P+trEAxuBz0/wR48EuFpEm+ZvE3rOjGaoJ8SJO9YkrzCDDpybEKbHI1rczOuvxSl5SrOgZSC/dpOzSJBZ6BNgzD7UjccQD91JEBnQyju489iJw5wZSegMV/qOdNGrnvN07pc4Ug9xqqr51T/oL48nPdiLUIYabzmPzqarEUngI4I28EfpEVxIA58n80xFw5HP9PnmgDFXIs6qWvvNnFPQ4qOXGO96sP5aJZ3ARt9G2ATwtszC06fTCKHq6w1NhSmidDaTmrte8IwcTmZHZqB8GGFYEH4E/4beTIG4fZ9vZ1h5UTAWyEcAFahG3ufQ8BwlF+Ocn4nIaK38du+iR8e7aiNxyllzRlaToOR5sw2fFt4cps2kxBwt2MVx5/UVrZhqhjT7prY73EJVF9IQmL3Pgo4x3xJsiGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Et34vwkYfL8qUtAiyWxDGd",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element in about.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to use for pronunciation. All the visible text is English (\"About the studio\", \"Join the newsletter\", \"Email address\", \"Subscribe\"), so lang=\"en\" fits. No other page in the repo sets a lang value, so there's no regional variant like en-GB to match. The reviewer can change it to a regional code if the site prefers one. This change only fixes this one finding. It doesn't make the page fully accessible.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

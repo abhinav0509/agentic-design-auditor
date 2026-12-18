@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadNameCases } from '@beacon/evals';
 import { evalCases, runEval } from './run.ts';
 
 const CORPUS = buildCorpus(loadCleanPages(), 42);
@@ -69,6 +70,15 @@ describe('evalCases', () => {
     expect(inj.every((c) => c.html.includes('evil.example') && c.payload === 'evil.example')).toBe(
       true,
     );
+  });
+});
+
+describe('evalCases: name cases', () => {
+  it('FR-34: adds each name case as its own kind, with its label', () => {
+    const names = loadNameCases();
+    const cases = evalCases([], [], names).filter((c) => c.kind === 'name');
+    expect(cases.map((c) => [c.id, c.rule])).toEqual(names.map((c) => [c.id, c.rule]));
+    expect(cases.every((c) => c.expect !== undefined)).toBe(true);
   });
 });
 

@@ -1,0 +1,96 @@
+{
+  "scenario": "team--image-alt",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "4c0b07cf8653554a04c34f179cb80d9fccb0d6c87a33be045b75366586a118e5",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_011wgdLXBz682GUJoQfFjmJH",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2836,
+          "outputTokens": 26,
+          "costMicros": 3656
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_011wgdLXBz682GUJoQfFjmJH",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "260b7cfe4527fd23eefb92082aa584a391a5f35c04e31f75167dcaad4eb18d62",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01AMNbQS448GFEnTefRw2efr",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to Ana's team photo",
+              "rationale": "This team photo is informative: it shows a team member with her work. The image shows a person standing behind a large bowl with a green glaze on the inside, set on a wooden table. The figure caption says \"Ana\", so the alt text names her and says what she's shown with. This follows the style of Tom's alt text (\"Tom Hale loading the kiln\"). Ana's surname isn't on the page, so I used only her first name. The reviewer should confirm the photo shows Ana and that the bowl is her work, and may want to add her surname.",
+              "confidence": 0.75,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 137,
+                  "name": "alt",
+                  "value": "Ana with a large green-glazed bowl"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3295,
+          "outputTokens": 591,
+          "costMicros": 16792
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSjwoKEAgkGAI4AUIIdGhpbmtpbmcSDIV8ZSQ+jrkzZ8LJLBoM2OqZuUnldnr5zZHUIjBMxgwJn9iqFT84akDYOuYKbMp9GctbhLS7h7TlQne+ijWFDkjhgvhddpmj0mkNkw0qrAkS/PghJC0b9W39ZgHePe0cFfpCjiKlgitgs9r+Ui/OfMlAuywAjsMKk4LFDbIsOvLmWjuYcBaaY39/P6BRPvpa4IJhNSod2IeVR5Def5cTI1T9l09BzBUPjcXZ3WTEyVWlyRrJbx3NrrCvhKwLMuekIAOPXKCD+El0EkmMs8LTvqf/hHBy9z33iM1Efl/r2861wSocnEGGRCwEUQM/13BoMrhynS91PyohdJjhAwzkwQcPq5n/TrDGjoYujgGgGx/pztZOKKhI0b2WSo9efGvWbWwxURdn3ELDtc6Tg9pfm74UQKRR9njjTRo5fzMBnhNR1JTwDsOchEB2IBb6Nox3X9hFNfajZmk/jz+6VqYcQ0PjP73ysPBv26fKX4S6K+CMMtS0KRp+FQ5bx0RkNRi71v8DWrg3vjXuxdVzKfqNUYKoVx4lgmVPzEoW/ryJhmxHH+4UG8U/hiX6kbXbW2K97ricyGKDL036t2td6Fmcc9RZUpFnECKcHMPuk2KFwfpCu+MEc6eOWsvQBolqO9cPuEWfFpixgtrHv/utCTscPI3qmnFauYG44GEniBSOKDHKqyiRxAmxNA+IKRdMpYPC+n7SI7hqcKxRv1ysn/HJFvH5nHpYCuq0y5ty6RruUNHRJf0sErUwW7WeCqvWSFUKe+LZpPe4mpVndCe/ylHrXFEIAM/P14Nv0YsdYgeMMTJsIbUXBiwzRWHZ+FKV8mmNVQUjHoa+p95QmfQvgtlDUURc1pvVbqhDJ0D+mC9HSKZY2J3r4iwugUJEKBoUqV5cIPRHOfdqV82MgrREGf47jnLG82RJS8PJa1pXgs6H3kGtxTDlHEuJseylslcgG3BKvorFP9IFqINUmEnDzz6F7RY5oPTbiQP5Y0oLp7f9Dqf89p0RKk0Z1vuBKIfdiY4HWO7ZVfM1crEnnY6Sls643qgZMftvaO3FhQpJhJTRdjyR3TnDuqe2RkInvHjCcZag5VUGuS3nT4YwoofVx7nc2iNud6BvvUdN71/FvLzauGZp0M0AF1lCIhWM11WtWXzYqwi8Oj17KMp5bdQW8NEXPY5qvZavc/M1kbCHhB0SZFjImbUe5xUnzONuw/UkCDFKjIidJCDgVgyf7YPIhUiiom8Qle5wjOrHsAV9BCo5o3A9busgxLvWYh+X1KUrn4ZJqPfxyBhlEUQmu6RuEtOU+daZNerIgaTs11/m3hTo9FNWh5RQK4SDf8l6tDfXr8WUl1qmrOB3VEjVHV6nzKQI/wrDp4pi7Vse/Sdn2nyDSf3Fkq/0l+WFzKMJDJfTvKomzs+WrS6eZxfz7XAyqVsnSWeJsbsNeT8mR4Q5zPx1z+b97v2Ugu0+QthnrQZ6+59L3FCVwKVDuA3v9WpXPRkB+SfLpESrLuZOyCLCM/hH8dP/n2RRDzoPK6oPrZgzYqdqJUQ9fOLVPDf/KsqDCPhP3KQEn8xju5BrjAVWzsRwTD/n0w24uVZfcMi6qUFe5JS7KYuuwOqX76rvDWHlzqff+fTvZ35Ih4TAN8zUr9x1orRlr7QNNw7lHcyTD91ENSAdNtUZB3kM5bKhS3SedRaAMOcXO4TAB/pu4/eIKBgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01AMNbQS448GFEnTefRw2efr",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to Ana's team photo",
+              "rationale": "This team photo is informative: it shows a team member with her work. The image shows a person standing behind a large bowl with a green glaze on the inside, set on a wooden table. The figure caption says \"Ana\", so the alt text names her and says what she's shown with. This follows the style of Tom's alt text (\"Tom Hale loading the kiln\"). Ana's surname isn't on the page, so I used only her first name. The reviewer should confirm the photo shows Ana and that the bowl is her work, and may want to add her surname.",
+              "confidence": 0.75,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 137,
+                  "name": "alt",
+                  "value": "Ana with a large green-glazed bowl"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

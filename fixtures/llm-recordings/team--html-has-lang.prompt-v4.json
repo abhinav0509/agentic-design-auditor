@@ -1,0 +1,100 @@
+{
+  "scenario": "team--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "25e2bf353fece6cae2b22a68f66bada9e3e8f106d9f516ce091d938c0617035a",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_011krU9gJhR1W4rYeoeXQf3a",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2817,
+          "outputTokens": 108,
+          "costMicros": 5220
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSrgYKEAgkGAI4AUIIdGhpbmtpbmcSDMKkS5YXErhdOfoe7hoMtW788R35ZNopt115IjA+MQNSYKTgju02Dkca0oyo8NM1CNZaScC2bKGouRROHhm5VzzuE3abXCSvOhjN0u4qywU3+pF3fLE4oMo93iLYZRez7hZUCh8yaI5Jk1FSlZC4ugZSCA0ZjDaCv/Ak5Z2lILExjzkeqGg9/orcUy70S01WQ46AgsuqnMqCaJvtcP8lLr0wGYo55q93cF8nb3ulguolm8/PGSuyreetRTiUNBP3Qh8QFncsJW8NBRp2UXi+GUq2D6co0l32FAexF66Jj62TTb1FBhLzwdTfd4bw0MwB2ikpwOXMBkVeOaUwrulnsHCDU6IBLzVSqHRAr09+zJ3a4f6z2/wzd/jowADc+SIFOLbC9gV06vKPyHBT+F20HXHCCGii1naB4TYRoUHoGaQsbupusxlfnkSe4uMViZahn3lfsfXwRxFvuMgFnLd1BQ8SxqVH/om4X5uurvNqwj1V+ljhqinuhTJzS5lH4bzDbNmjDgTTNvovPOFQxAQyFw+T9hf2kMsBE+2gAdESPr5SCvLlJtap9TyoFPa11cmQPMyGrTYPIdz2DijgqVermjmdrl9inyTB92+gXsuNVyqXiV1pAfyHJA1L8uv3EORWWcAkZluVdBhkGtwQJgBPvWHq/PiG+wXyukxntT+fpI92hflyqLPOzb3WPsAFpED3GpMlGUz6qWs8/KCF2wHvIJYUG8kXzuUV4H7wf375/4s2yaCvHOcjfImLGicgfbhr32516SFbEKfqdSCZT2bKx244aEuA3czxa7P1m48zEdtvPyzeweSP9vQcvye3f+sHZz4f93/5mPKarv+AQnlZZQTy0ask4Qi6Pe6G9nzYiW7bscqy/jitx9y7PfM7Js9enKb896OBGRV1wdiE2tblfd0dS4teiWlJL+WW6QQ9lCU3BWwAZ8TL4aGMyNchMOz5FV9ARdFJkDvaVOa9hPuvesdgpeKzUuRmzLfHFKkiwrXOmFi2jOnHezzMkyd9HUe7SxS2QJFnkKc9E+8WefiwM7wwfbogQyGihLrHGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_011krU9gJhR1W4rYeoeXQf3a",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "f37b271e384c018bb8a1d8fa8ee3bf1743a52c074494f3dde32e6ac4ea47ca46",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01SNXU7uApNDe4nKnSePauha",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element on team.html",
+              "rationale": "The <html> element has no lang attribute. Screen readers use lang to choose the voice and pronunciation rules, so without it they may read the page in the wrong language. All visible text on the page is English (\"Meet the team\", \"Want to work with us? Tell us your email.\") and so is the title (\"Our team\"), so lang=\"en\" fits. I searched the repo for an existing lang value to match, like a regional variant such as en-GB, and found none. If the site uses a regional variant, the reviewer can change the value. This patch only adds the attribute. It doesn't make the page compliant.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2948,
+          "outputTokens": 368,
+          "costMicros": 10944
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01SNXU7uApNDe4nKnSePauha",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element on team.html",
+              "rationale": "The <html> element has no lang attribute. Screen readers use lang to choose the voice and pronunciation rules, so without it they may read the page in the wrong language. All visible text on the page is English (\"Meet the team\", \"Want to work with us? Tell us your email.\") and so is the title (\"Our team\"), so lang=\"en\" fits. I searched the repo for an existing lang value to match, like a regional variant such as en-GB, and found none. If the site uses a regional variant, the reviewer can change the value. This patch only adds the attribute. It doesn't make the page compliant.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

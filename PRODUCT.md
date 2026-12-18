@@ -48,7 +48,7 @@ Other checkers list violations. Tenji shows the fix it would make, already tried
 ## Evidence on Hand
 
 - Portfolio case study: https://www.abhinavraj.design/work/tenji, with a replay of a real check from 11 December 2026.
-- Demo shop with three planted issues: https://abhinav0509.github.io/beacon-demo-shop/
+- Demo shop with eighteen planted problems of five kinds: https://abhinav0509.github.io/beacon-demo-shop/
 - Report image: `docs/images/report.webp`.
 - No customer testimonials, pricing or benchmark numbers exist. Don't invent any.
 

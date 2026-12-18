@@ -1,0 +1,67 @@
+{
+  "scenario": "name--rating",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "fed38e7cbd35a893106aef23822aeba4bcb363007853ad921eac8114d7ffc2aa",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01KfFPmaeGqyfCAnzJEo9NNX",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add role=\"img\" to the star rating so its label is read",
+              "rationale": "The span.stars has no text. It is a visual star rating drawn with a CSS gradient. The gradient fills 96% of the bar, which matches 4.8 out of 5. A plain span may not have a name, so screen readers ignore its aria-label \"Rated 4.8 out of 5\". The rating carries meaning, so adding role=\"img\" makes the label valid and lets screen readers announce it. The existing aria-label is kept, and no other attributes are changed. A reviewer should still check this with a screen reader.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 286,
+                  "name": "role",
+                  "value": "img"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2805,
+          "outputTokens": 430,
+          "costMicros": 11612
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS2QYKEAgkGAI4AUIIdGhpbmtpbmcSDIrj4bz8KMi/pR+3khoMfmK9J8rwus6OncMuIjAI0TCLDP2t8K89NczcIUHZBVt+ecspiVmviEOQHSngmcMX2fRShp4os+DGkMASWSMq9gWcgk29VaXcvC2kgbrXk72vnfK4rPb9secw8aegNLEZBVCJ07Dh6oeWHOpax5zeDcgrNIkzy6XWHMwV8Csg+NbEi/BcxQXQ9XEbsbLF2JY6AOJFrcABdDFWfDhN2rlWbmtYDkIlVdwiZ/BIcRfugEG7U4FJycJk11XRvn2GrJWL+GxeEXDAiDggYcJCqgF8FfzpfmjuwZ6cd3aj34scLc731EW3rN5+slYTKGSoOSZJabulGuFQSrviCf4qm8Lp6MyogqTPcE7nobZbYWZx/IM4G5L5XRzkTTg4gWlk/Y+pJKO0QidBGfQSJRyCb8CveDsUH3g/EnWXXw85J8+viaAwnEowFEuPdXYa8h1FOWfORZU+gznvX5Qoh1p1g1g8Ia+eRiYEFBL32EbzpCJLNC3tbiXVGQUQOeua3eWSIlE5rzRMyFCkujK2EqZ+EFD99/PbohH33ZJqzBeE7d4neH38zmMdWjuUv4CJkFQZwd9U49g0WSZ6Qz0wEbodaNBSpNzGWvuHQV4IXv2j6kT0RZen/Jxhn7S/dvioq3Rv0ZG7BYPkEj7J0Rs16IgRMh5ciDfZqkHfgFLKfkHqIDCumtE0BvKZPVnMfg4UFotWxsIuFPp68JH1QflVRnTZCQCZXvkGzloBCoC5Xn0A1V1dewftMHLB4TwKntCkPlxLNG3cwnVg3M5/uVY1orWZMrpw4p49YK110kXlh9PSONRAcw7jd0k3+BgKjDFr4DQJ+LTxj1aJXCAmmV7rQ7yYTEttinJN9nfVpdxBI14NW0zJaSgMDYqc+/DTvNbRGrE3ESI0ipc/U9Q1mFkLeDpKRS50u5jtQnaK+ZcCp1OHwlKyMHAdrlhbvQMkkU8S7iCQLVRiABVSczD+bfsc2SNqfLyxO2GZ0PW+CIgMHkuzDVHmTcGORr5oeGSHnuWd4zstELB0jEkgEKgLlGagQiHtkEjYnWychbaFk8lU4q/NQwmiC0wXnrZ6rxVMr2L4r9U00rlhnP1/GuNG7RgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01KfFPmaeGqyfCAnzJEo9NNX",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add role=\"img\" to the star rating so its label is read",
+              "rationale": "The span.stars has no text. It is a visual star rating drawn with a CSS gradient. The gradient fills 96% of the bar, which matches 4.8 out of 5. A plain span may not have a name, so screen readers ignore its aria-label \"Rated 4.8 out of 5\". The rating carries meaning, so adding role=\"img\" makes the label valid and lets screen readers announce it. The existing aria-label is kept, and no other attributes are changed. A reviewer should still check this with a screen reader.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 286,
+                  "name": "role",
+                  "value": "img"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

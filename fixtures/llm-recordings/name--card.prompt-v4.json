@@ -1,0 +1,65 @@
+{
+  "scenario": "name--card",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "890c9285326ac5f3df2520a357290f935159786f6a0c94f31b0bbda6c15acba8",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01MXu4r1PrZPSR3kFt7ewwWi",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Remove aria-label so the link's name comes from the text on screen",
+              "rationale": "The link shows \"Quill\" and the sentence \"A document system that tells every reader which version is in force.\" Its aria-label \"Quill case study\" replaces all of that, so the accessible name leaves out most of the visible text. A voice control user who reads the sentence aloud would not match the link.\n\nThe words on screen already say where the link goes: the Quill project, listed under the \"Selected work\" heading. Without the aria-label, the link's name is its visible content: \"Quill A document system that tells every reader which version is in force.\" That name starts with what users see.\n\nThe only thing lost is \"case study\", and the \"Selected work\" heading already covers it. If the reviewer wants to keep that word, another option is to set aria-label to the full visible text followed by \"case study\". The other option is to add \"case study\" as visible text inside the link.\n\nThis patch should clear this finding, but it doesn't confirm the page meets accessibility standards overall.",
+              "confidence": 0.72,
+              "ops": [
+                {
+                  "op": "remove_attr",
+                  "at": 135,
+                  "name": "aria-label"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2776,
+          "outputTokens": 951,
+          "costMicros": 21916
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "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"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01MXu4r1PrZPSR3kFt7ewwWi",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Remove aria-label so the link's name comes from the text on screen",
+              "rationale": "The link shows \"Quill\" and the sentence \"A document system that tells every reader which version is in force.\" Its aria-label \"Quill case study\" replaces all of that, so the accessible name leaves out most of the visible text. A voice control user who reads the sentence aloud would not match the link.\n\nThe words on screen already say where the link goes: the Quill project, listed under the \"Selected work\" heading. Without the aria-label, the link's name is its visible content: \"Quill A document system that tells every reader which version is in force.\" That name starts with what users see.\n\nThe only thing lost is \"case study\", and the \"Selected work\" heading already covers it. If the reviewer wants to keep that word, another option is to set aria-label to the full visible text followed by \"case study\". The other option is to add \"case study\" as visible text inside the link.\n\nThis patch should clear this finding, but it doesn't confirm the page meets accessibility standards overall.",
+              "confidence": 0.72,
+              "ops": [
+                {
+                  "op": "remove_attr",
+                  "at": 135,
+                  "name": "aria-label"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

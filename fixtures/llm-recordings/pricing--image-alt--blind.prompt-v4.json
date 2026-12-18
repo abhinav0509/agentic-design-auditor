@@ -1,0 +1,91 @@
+{
+  "scenario": "pricing--image-alt--blind",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "338b8a8ddd3064ece27af1d3619fa30ad38fdee37e9e1b51d378abb3affc5c03",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_016yydB6xYaCwQNAWjwq7Qoo",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2964,
+          "outputTokens": 26,
+          "costMicros": 4168
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_016yydB6xYaCwQNAWjwq7Qoo",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "99d15ba7cbda48e8a02494503159b3b21c7192c1cd81b8d7f0bd85e66dbd285e",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01HhBj4QnmDzcm282WH8EdmW",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Alt text needed for workshop image on pricing page",
+              "rationale": "The img at offset 132 (/img/workshop.jpg) has no alt attribute. The image could not be loaded, so I can't tell what it shows. I won't guess alt text from the file name or the text around it. A reviewer who can see the image needs to say what it shows, or confirm that it's only decoration.",
+              "confidence": 0.3,
+              "question": {
+                "text": "The image /img/workshop.jpg on the Workshop prices page couldn't be loaded for review. What does it show, and what should its alt text be? If it adds no information (pure decoration), say so and it will get an empty alt.",
+                "options": [
+                  "Informative: I'll provide a short description of what it shows (e.g. people, work or the studio)",
+                  "Decorative only: use an empty alt",
+                  "I'm not sure: leave it for now"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3009,
+          "outputTokens": 397,
+          "costMicros": 11768
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01HhBj4QnmDzcm282WH8EdmW",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Alt text needed for workshop image on pricing page",
+              "rationale": "The img at offset 132 (/img/workshop.jpg) has no alt attribute. The image could not be loaded, so I can't tell what it shows. I won't guess alt text from the file name or the text around it. A reviewer who can see the image needs to say what it shows, or confirm that it's only decoration.",
+              "confidence": 0.3,
+              "question": {
+                "text": "The image /img/workshop.jpg on the Workshop prices page couldn't be loaded for review. What does it show, and what should its alt text be? If it adds no information (pure decoration), say so and it will get an empty alt.",
+                "options": [
+                  "Informative: I'll provide a short description of what it shows (e.g. people, work or the studio)",
+                  "Decorative only: use an empty alt",
+                  "I'm not sure: leave it for now"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

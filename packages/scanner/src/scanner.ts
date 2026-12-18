@@ -7,14 +7,21 @@ import axe from 'axe-core';
 import type { BrowserContext, Page } from 'playwright';
 import { checkUrl, guardResolver } from './url-safety.ts';
 
-export type RuleId = 'html-has-lang' | 'image-alt' | 'label';
+export type RuleId =
+  'html-has-lang' | 'image-alt' | 'label' | 'label-content-name-mismatch' | 'aria-prohibited-attr';
 
-/** axe rule -> Beacon rule. axe checks <select> under its own rule, which our label rule covers. */
+/**
+ * axe rule -> Beacon rule. axe checks <select> under its own rule, which our label rule covers.
+ * The two name rules (FR-34, D-092): a name that leaves out the visible words, and a name on an
+ * element that cannot have one.
+ */
 const ENGINE_RULES: Record<string, RuleId> = {
   'html-has-lang': 'html-has-lang',
   'image-alt': 'image-alt',
   label: 'label',
   'select-name': 'label',
+  'label-content-name-mismatch': 'label-content-name-mismatch',
+  'aria-prohibited-attr': 'aria-prohibited-attr',
 };
 
 export type Finding = {
@@ -27,6 +34,78 @@ export type Finding = {
 };
 
 const NAVIGATION_TIMEOUT_MS = 30_000;
+// shortcut: a rendered copy over 5 MB is not kept, so those pages get no fix previews; raise it if one matters.
+const MAX_RENDERED_CHARS = 5_000_000;
+
+/**
+ * The page as the browser rendered it (FR-33, D-091), for testing fixes on a client-rendered site,
+ * whose served HTML is an empty shell. Made inert: each script keeps its place but is emptied and
+ * typed text/plain, event handlers, frame sources and javascript: URLs are dropped. The page's own
+ * readable style sheets are inlined, since the copy is served with every other request aborted.
+ * Each start tag ends its line, so a one-line app shell still gives short lines to read and diff.
+ */
+async function renderedOf(page: Page): Promise<string | null> {
+  const html = await page.evaluate(() => {
+    const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link',
+      'meta', 'source', 'track', 'wbr']); // prettier-ignore
+    const RAW = new Set(['style', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript']);
+    const text = (s: string) =>
+      s
+        .replace(/&/g, '&amp;')
+        .replace(/\u00a0/g, '&nbsp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const attr = (s: string) => text(s).replace(/"/g, '&quot;');
+    const inlined = new Set<Node>();
+    const css = Array.from(document.styleSheets)
+      .flatMap((sheet) => {
+        if (!(sheet.ownerNode instanceof HTMLLinkElement)) return []; // <style> stays in place
+        try {
+          const rules = Array.from(sheet.cssRules, (r) => r.cssText).join('\n');
+          inlined.add(sheet.ownerNode);
+          return [rules];
+        } catch {
+          return []; // another origin's sheet cannot be read
+        }
+      })
+      .join('\n')
+      .replace(/<\/style/gi, '<\\/style');
+    const out: string[] = [];
+    const walk = (n: Node, raw: boolean) => {
+      if (n.nodeType === Node.TEXT_NODE) {
+        out.push(raw ? (n.textContent ?? '') : text(n.textContent ?? ''));
+        return;
+      }
+      if (n.nodeType === Node.COMMENT_NODE) {
+        out.push(`<!--${(n as Comment).data.replace(/--/g, '- -')}-->`);
+        return;
+      }
+      if (!(n instanceof Element)) return;
+      const tag = n.localName;
+      const drop = (name: string) =>
+        /^on/i.test(name) ||
+        (tag === 'script' && (name === 'src' || name === 'type')) ||
+        ((tag === 'iframe' || tag === 'frame') && (name === 'src' || name === 'srcdoc')) ||
+        (tag === 'link' && name === 'href' && inlined.has(n)) ||
+        (tag === 'meta' && name === 'http-equiv');
+      const attrs = Array.from(n.attributes)
+        .filter((a) => !drop(a.name))
+        .map((a) => ` ${a.name}="${attr(/^\s*javascript:/i.test(a.value) ? '' : a.value)}"`)
+        .join('');
+      out.push(`<${tag}${tag === 'script' ? ' type="text/plain"' : ''}${attrs}\n>`);
+      if (VOID.has(tag)) return;
+      if (tag !== 'script') {
+        const kids = n instanceof HTMLTemplateElement ? n.content.childNodes : n.childNodes;
+        for (const k of Array.from(kids)) walk(k, RAW.has(tag));
+      }
+      if (tag === 'head' && css !== '') out.push(`<style>\n${css}\n</style>`);
+      out.push(`</${tag}>`);
+    };
+    walk(document.documentElement, false);
+    return `${document.doctype ? '<!DOCTYPE html>\n' : ''}${out.join('')}`;
+  });
+  return html.length > MAX_RENDERED_CHARS ? null : html;
+}
 // shortcut: at most 50 crops a page (contrast alone can flag hundreds of nodes); raise it if reports need more.
 const MAX_CROPS = 50;
 
@@ -150,6 +229,8 @@ function colorsOf(data: unknown): Pick<ReportedIssue, 'colors'> {
 /** A scanned page: the HTML as served (for the mapper), its rendered visible text and its findings. */
 export type PageContent = {
   served: string;
+  /** The page as rendered, inert (FR-33, D-091); null when it is too big to keep. */
+  rendered: string | null;
   text: string;
   findings: Finding[];
   reported: ReportedIssue[];
@@ -246,6 +327,8 @@ export async function scanPageContent(
     });
     if (!response) throw new Error(`no response for ${url}`);
     const served = await response.text();
+    // Before axe and the crops, which outline elements in the page itself.
+    const rendered = await renderedOf(page);
     // evaluate() goes through the devtools protocol, so a page CSP cannot block the injection.
     await page.evaluate(axe.source);
     const results = await page.evaluate(() =>
@@ -279,7 +362,7 @@ export async function scanPageContent(
     const targets = [...new Set([...findings, ...reported].map((f) => f.target))];
     const crops = options.crops ? await whereOf(page, targets) : [];
     const review = options.review ? await reviewOf(page) : { candidates: [], images: [] };
-    return { served, text, findings, reported, crops, review };
+    return { served, rendered, text, findings, reported, crops, review };
   } finally {
     await page.close();
   }

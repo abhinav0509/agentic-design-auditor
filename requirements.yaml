@@ -53,6 +53,16 @@ requirements:
       phase: 1,
       text: 'Free check from a URL: capped scan, every issue, three tested fixes, private link',
     }
+  - {
+      id: FR-33,
+      phase: 1,
+      text: 'Fix previews of a client-rendered page run on its rendered copy, made inert',
+    }
+  - {
+      id: FR-34,
+      phase: 1,
+      text: 'Fixes for a name that leaves out the words on screen, and a name where none is allowed',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }

@@ -1,0 +1,96 @@
+{
+  "scenario": "signup--image-alt",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "c80a3d73dea96eb9e91e02edfe893acd79ff610d8f64953c11af4dcc88700174",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_013hQGYwKc3m2zVYyYwnvRkZ",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2823,
+          "outputTokens": 26,
+          "costMicros": 3604
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_013hQGYwKc3m2zVYyYwnvRkZ",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "74ca32788e30a763d950cf5dab3e759fe1832ee17277c52fe9af319986214e0f",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01YDnCpWJK9Po5zDPZGiCePs",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Mark the welcome illustration on the signup page as decorative (alt=\"\")",
+              "rationale": "I looked at the image. It is a simple flat illustration of two hands holding a teal mug on a beige background, with no text. On a signup page, next to the \"Create an account\" heading, it seems to set a welcoming mood and adds nothing the form needs. So I propose an empty alt, which tells screen readers to skip it. Reviewer: if the site sells mugs, or this illustration shows the product or brand, it is informative. In that case it needs a short alt describing its purpose instead.",
+              "confidence": 0.7,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 142,
+                  "name": "alt",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3282,
+          "outputTokens": 474,
+          "costMicros": 14400
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQShwgKEAgkGAI4AUIIdGhpbmtpbmcSDMlS0nNzbnNcjrn8DRoMLEi7lfbo/gIiW1p9IjBAetcpv5WCIjJGThlwcMB2l76srQddsLGWvw2NqNPrVQ95Ds/75frVg1xS4xhTJTYqpAdnh4Js0JI7aGeTTJheyAx42Id/Il7Y9OGF8uQj17jfcNO2r3/9VJ//E+ZNlutzWu2XsSbQ+UQp5auT9w75mM0cssPpgFdyMEgm8G+E9uQV1jRV5r3cDEVR7Qjee2SpC3YSm4dk1E0tl7+oCrNs3eMiHlRa2SAa8HBrWnZ9ADxHRuTsEe6B/JCwr3kpp3KeT4qVStmfLo6gtPRSWg/21bLxiUb92n6hWEnL0Y+cz8w7TCXDhJHze982Koxl2XhnK5DVcHwXA1sUjjkweOxSO2EFcwbtmUzge2FvDFVkxBjR3KFcL8T6AcKxgg9s44cste7m0d/tT7l/ohl7JKD0dZ9U6Iv5o/MV8GNXZH5ybsOa1E/mjFks5Z8k4AKjziz2X+dS5SZjAfvzL408xYGL4//nZT9nFJTYV1JBYj39XBnPh43ok0WwvoHah28dExcCR/46LDjUoZpXzhKHBTb7tGnGHK0MHhXO+n4lbJ1VUhd4hxZR87kKUJ37HtTIITSn0tPSYdX17Rm0Vh3BsEK3jgc1XePHRlim09mjWNVajkFHCci7PV2HGgCqCYwt8C5fdhCYXEbzRl0IhAmQLao4HUMe3mc6PXUXd5goxL0s/RaUVhiMhAK/mDc1chC+IlrKJS7ZiltEBTUaBJ9p8p1hX+koRQFW5lbbn/AfBe4seCnFBixkEVZeQlSEoGRTlfOmPYaaiYClrzZf1OGAoXfQAfI9UsqhUrs1N+v8rYhfhaYeE8ePlwmIVn296uZJCqGltD+C7LpybGhezWhd1vPSJBYXNOqCDcm6j1vWvKx7uCGiIC0t/rXGyhyHj3r7CFQvdlgWsenbCdaUex8mzBArvj7wuuvlkJWlDTo2YxppQmmcQIDWuB3gjLy3MdK/SyrPqhff5+2wv+6WhDRC1c0L+mZjew5msFt5DoeCCYkZRjKCFGq7ZOzsmby/SgkVI59NzhIeIqg6PQan3LWY/p9NW66mhCDVQpL8F2TETvuyZkbFy1rmn50EEFblID9Hbo/01gUjS1EILN+ORqktJQLLxKHiBEsxzZXQcBomLTAPlzSux0g16aDLnJa9xMO3Ndw2cHk6/sR2s/upkdvB+N8xoCLJdrxSoYgmgSGUJcAltoVAzmyqPUZ7265VKPbfH5j0pscGcp1kRrtBV3WkBSgxTZye5HrWDgOdF+i4RZ4rAFSWsttEJd0fUof0LHkN1LT/ISN1rsCLj7ov6dMMLKRFdklHmDg41BgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01YDnCpWJK9Po5zDPZGiCePs",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Mark the welcome illustration on the signup page as decorative (alt=\"\")",
+              "rationale": "I looked at the image. It is a simple flat illustration of two hands holding a teal mug on a beige background, with no text. On a signup page, next to the \"Create an account\" heading, it seems to set a welcoming mood and adds nothing the form needs. So I propose an empty alt, which tells screen readers to skip it. Reviewer: if the site sells mugs, or this illustration shows the product or brand, it is informative. In that case it needs a short alt describing its purpose instead.",
+              "confidence": 0.7,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 142,
+                  "name": "alt",
+                  "value": ""
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

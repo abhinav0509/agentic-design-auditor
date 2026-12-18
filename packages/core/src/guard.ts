@@ -30,13 +30,22 @@ export type GuardInput = {
 export type GuardResult = { ok: boolean; reasons: GuardReason[] };
 
 const LABEL_ATTRS = ['aria-label', 'aria-labelledby', 'id'] as const;
+const NAME_ATTRS = ['aria-label', 'aria-labelledby'] as const;
 
-/** Which attributes each verified rule may change, per element. */
+/** Which attributes each verified rule may change, per element; '*' is any element (FR-34). */
 const RULES: Record<string, Record<string, readonly string[]>> = {
   'image-alt': { img: ['alt'] },
   'html-has-lang': { html: ['lang'] },
   label: { input: LABEL_ATTRS, select: LABEL_ATTRS, textarea: LABEL_ATTRS, label: ['for'] },
+  'label-content-name-mismatch': { '*': NAME_ATTRS },
+  'aria-prohibited-attr': { '*': [...NAME_ATTRS, 'aria-hidden', 'role'] },
 };
+const allowed = (policy: Record<string, readonly string[]> | undefined, tag: string) =>
+  policy?.[tag] ?? policy?.['*'] ?? [];
+
+/** A fix may only remove aria-hidden (it never hides content) and only add a role (never change one). */
+const REMOVE_ONLY = new Set(['aria-hidden']);
+const ADD_ONLY = new Set(['role']);
 
 const MAX_CHANGED_LINES = 30; // v1.0 §9.2
 
@@ -64,6 +73,7 @@ const VALUE_OK: Record<string, (v: string) => boolean> = {
   id: (v) => ID.test(v),
   for: (v) => ID.test(v),
   lang: (v) => /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(v),
+  role: (v) => v === 'img', // an icon that carries meaning may be named (FR-34)
 };
 
 const sha256 = (s: string) => `sha256:${createHash('sha256').update(s).digest('hex')}`;
@@ -142,7 +152,7 @@ function compare(
     [
       e.tagName,
       ...e.attrs
-        .filter((x) => !policy?.[e.tagName]?.includes(x.name))
+        .filter((x) => !allowed(policy, e.tagName).includes(x.name))
         .map((x) => `${x.name}=${x.value}`)
         .sort(),
     ].join('\u0000');
@@ -163,7 +173,11 @@ function compare(
       const value = now.get(name);
       if (was.get(name) === value) continue;
       if (/^on/i.test(name)) reasons.add('EVENT_HANDLER');
-      if (!policy?.[after.tagName]?.includes(name)) {
+      if (
+        !allowed(policy, after.tagName).includes(name) ||
+        (value !== undefined && REMOVE_ONLY.has(name)) ||
+        (ADD_ONLY.has(name) && (value === undefined || was.has(name)))
+      ) {
         reasons.add('ATTRIBUTE_NOT_ALLOWED');
         continue;
       }

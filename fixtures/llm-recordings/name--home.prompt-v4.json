@@ -1,0 +1,67 @@
+{
+  "scenario": "name--home",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "04cf329b7f71d9709edf108b4231492da82bc1c2ae42b810275d022ede70480e",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Sue2Sod7p6BEvbqWohSzpG",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Start the logo link's name with its visible text \"Fern & Clay\"",
+              "rationale": "The link shows the words \"Fern & Clay\", with a decorative SVG marked aria-hidden. Its aria-label is \"Home page\", which doesn't contain the visible words. A voice control user who says \"click Fern & Clay\" won't reach it. The label adds something the visible text lacks: it says the link goes to the home page. So the patch sets aria-label to the visible words first, then the rest: \"Fern & Clay home page\".\n\nAnother option: remove aria-label so the name is just \"Fern & Clay\". The site-name logo link is a common pattern for \"go home\", so that would also work if the reviewer thinks \"home page\" isn't needed.\n\nThis fixes only this one finding. It doesn't make the page compliant.",
+              "confidence": 0.8,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 115,
+                  "name": "aria-label",
+                  "value": "Fern & Clay home page"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2992,
+          "outputTokens": 686,
+          "costMicros": 17480
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSkQsKEAgkGAI4AUIIdGhpbmtpbmcSDFehBmeGp7i/Wd9J7hoMRQcBoqP9PoxVU9iTIjBrZ5pxJcOBRBxHIWnuPfrVF1EiqGO32AR1bUcyMt3snX96XKi0H8WmqvyvZk4UE9IqrgoLipWiZ0xXIls6SwMp3eIe9PxlAUNuICNNgPFweJP5v8xn09pKj6tJu+paKDoeb/F25Lpqu9+pzsp0bkeg4FZ1R82Lz+JS4BplXAFABLjekhHJrD6FMLYMXzsw4yepR3MmJkFMsa2wfpnH5Hal6SKGaD64rtZxCRxh6PjJMOJQPTcHnV3FweYGcsDCFdcfc7Lui3uueTXHpY344i9qi+Vyhg5yKc0ArAyHLyjSHbI/HHz70NCdgFO8HqHRd0ZniAR9vBUReTR2MXsEKTqsGJKBSlw9MlCK5lyBwqdT2SYtWMk27aZhDl1YJ8XkbqkNvAyKmyV9qYuWZcDIzTcUsTGu7G4VDt9/PemKDtAd1AWcsXiLoK9qqWufAznHKjCUTP8YawzX4odWonx+YgDl0tZYWf2QSq+/LXUxp4MJmfkyQqadrE2LoNhquBiBspURMQe8Njet0zG5kcRyyd7gEiw1FtBz7yPBk+Y+p/KWxhVeEXIBQTeIylRo32i2a1UrWZ4iBfbwBcnLOm/K5OgdgoiLLM4q5OEP+oVWibENle8EmuzWxRWIZFSYGWOfTcJ9PgxGKRpP4pZ4GG7qGxHdn2NJofBxVst8e+XjcUWVY91Ay3JQAdT3xYMTpgA+GY3K5G1tMYMv8LxRjXKY2P8toRSo6Cf20HLmUlA57T83Ddjsq4Z0JZhKmgQpjOpeBX3rVjvPBoF2VaUyA+LReQgH2zkGGeG3cwGDBgq1Rctf91BwE0zBjyfpSJVlEpl7591NSG9cLUt3S0Yf9qaqVbuFFTlD5mu1vOg9zXcQTg1o2Pvms3Q0weEc2byuOouRkXA31dQEFZ9sa/6lSCN5cuqE6Z3IbMdYndnC8ST9EbGQPn/kCQ1RtDMahQ6iEoEOtuAINhPhJztuiQbYdsbqUWpN54oqR8PK4eCubPMcpOiPqDdQ/e9RemaGsLfi1GdsWECZX9Cs84EJVpWj7G1YN+XAaHamJdLeoWO26DmANgNp8jIOWfZCy011FmAI5u1h9YU4N/yb/Di9svzNNfoVwxRWWYC4tj6j78HSxMOf+lnXRlCWIHN3t6zj/lF6TEO3YDyHV2D+vB34loCT3fLC57iymKuQO2ZdGlnXsz4cKZcaE+2Hnjm7phv3XSfvmNEaE9rHHyckTBLpGDhPwi8/Ix67+bemJ0s9on29jsL1aDFN2ZmzFkaJUl1SnGW+XrRmX83UEs5TwCy22QrbJ/YZ97vAPgoLBIIQuP8rPgCZaz47sCxiEvF3/BU5LZzUKfepQSDzBGkZkrH6f+vXKs3/uj5odhI68p+QYu/NCkqcgw5VIafAmp/yfvadRoB7ia/xYoZ490e7nqMOyEbTV/wtbPCNWvrYs5ERJSz8D6ubuBjUW1FX1N5Z/D2lh3fldbzNPPzspGRKCln8d4r+/veonhQKB8Zz98YevsYbPnI2+oXikN3f+xT8FrKkp29v7zQAKbWasXGIVgO4a9Ghw1h+slMZmtdqEZv0P2/V1+hO4mawr3joxBWYqx5PlLW8JKEbLam6hwJcrJyrkRM/k1V7i3iZqgUZtSmrnGN1oW3Dc/LeyYejAOVIfay6QZ7sexhaUdJn4LOmlPD5CyzT3SbCyaNmRXMR/iWOMApF7ljA6s37gG2sDYilehy7zR3wNN9CpfPK3TzvE4ZMZZbyZJmUFNq1S1GajERBGApfphWa4RZmZ9gtMVZHB7m44d6p2feRF4pkervlLGKLN6L5ENfDDYCJVO+/UJ8WX8cmcnSRRpM7wxoYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Sue2Sod7p6BEvbqWohSzpG",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Start the logo link's name with its visible text \"Fern & Clay\"",
+              "rationale": "The link shows the words \"Fern & Clay\", with a decorative SVG marked aria-hidden. Its aria-label is \"Home page\", which doesn't contain the visible words. A voice control user who says \"click Fern & Clay\" won't reach it. The label adds something the visible text lacks: it says the link goes to the home page. So the patch sets aria-label to the visible words first, then the rest: \"Fern & Clay home page\".\n\nAnother option: remove aria-label so the name is just \"Fern & Clay\". The site-name logo link is a common pattern for \"go home\", so that would also work if the reviewer thinks \"home page\" isn't needed.\n\nThis fixes only this one finding. It doesn't make the page compliant.",
+              "confidence": 0.8,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 115,
+                  "name": "aria-label",
+                  "value": "Fern & Clay home page"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

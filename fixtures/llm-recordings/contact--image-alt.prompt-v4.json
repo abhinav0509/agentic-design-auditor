@@ -1,0 +1,96 @@
+{
+  "scenario": "contact--image-alt",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "156009ddf8efcf45d5772052ba75670ae1e0bd861156571997eea810e5807342",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01SLeEnzP7gaq1fpjE4XUQje",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2855,
+          "outputTokens": 26,
+          "costMicros": 3732
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01SLeEnzP7gaq1fpjE4XUQje",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "9ae48d100c2a12928488e610aa484cfe7706ff1b5d1d97c4eded9d114878d8b6",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01GykiL63UHqcPBP5u5QPsVj",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to the contact page location map",
+              "rationale": "I looked at the image. It's a map that shows where the studio is, so it carries information and needs alt text. It shows the studio marker between Kiln Lane and Mill Street, on the cross road that runs north from the station. The alt text gives that location instead of describing how the map looks. A reviewer should check the directions against the real address. If the map is a link or an embed, a text address next to it would also help.",
+              "confidence": 0.75,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 125,
+                  "name": "alt",
+                  "value": "Map: the studio is between Kiln Lane and Mill Street, on the road running north from the station"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3314,
+          "outputTokens": 462,
+          "costMicros": 14288
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSmQgKEAgkGAI4AUIIdGhpbmtpbmcSDFCmTfORNOg7Aiu0QxoMA7C7QWy/XQ8B7g73IjBzIO4+3PKrrXhQnl3BxfO+LcWLt+J9+tWcY8Gc1XYOhObZ+bnfclA7dauKHeK6zzMqtgco2ZC/le1xBDcXai0lOj5EFvJA0OJsrI181mfwiniVV5RvSV/IQ6ppGWI4v0WRrIYerR/p3mvl+bYoSd64K5HcjINq7h9vk88Osu3tEknLLcqIDiprZLCuxkDgqBXdIDGSABSflUBqIaXly1vaCd4m+6m0UFohEzEcPGWOfdDrMtpwLw5Y8aVTObkIp8Hc/Py08C1lCrGDiO+M+GIRjjtD7GjftlbzNC7fd0FN8+NcHdOHp8sVhulLFVbay8G361hC8dW684Qppac/MLE/2xNz9xWQreFa/87SfWDV5Qo2EksfukcDeTivsCMp80dPMA7HvsugYh/K8t2flaL0JT5Xd3DXz7oyv7P4/9TEATvHCS4tuSL3GlLb+r0LkCXhHKNIkBzZzbObbU+kRe4O6gATAu4Qk0+hPd1udI4HkPeTc8EqhePb1r2GzBjaNWagA3bUSAW5w69Ko/EUw5N2kKn+cEPyZzQPoDezZkgvHBxq54vEluw1l9KtOrE26D3SoMb79meM9pB/CRU8ABycxqFwuoCMNJ7yQBqfTleGeDZWLeSGPbS46askrgfQ6IrV6SRdK8TgP/G8ucBPv6gERUn6/ZgXcCS5ql9ueaBTD/JKCna5pcODfvfC7CJDkCWsbNUOWgGWN0KyFJs/smFTbHRrJ7g9NDtEK0sB4KMSGlO5dbt0A7iagiX42ImEi04GDgpBY4c4BRnrKvC/AlWm1IBM0CDSEQHlvpSY84GM2s2CXrZJ6XWafPWAdOahHR7hLNfzr5DVuqCsKmH1BLonntMcp+UnyLKd6Avgyt5HzJUXSXdWTml6t9bdmkrUXud8pMrb6uIhGHtQIO3hfyS/AuTdvofyKF3ZWox6Z0nxIGtH3SneOg9MZr5sfPpbW4Ioz6RJPdCZf3D8jjxCwjrp6WDRE+V/KEiNhWoYIc9Z4UQU71z/lL3ANpqrgbjcmEyL104LrVx8Q5vBKi9BxNYChhX/304qy6ISsQmRHGKRSGFVTi54yNas5VNqWirLUuQ5aJAHHGG7L7pqvJGbcs5n2T9q4efr6OFUgziPvew47+aNHVLvd+8PXIKjSUTOgFXZj9oaDKRAc5WZVjPvE6wTNc49DA3J87IKrfBl1Y67ja7r7xTZ/tX4D5ZIHacwh+gOX81UWm5luWf9zg2C5QZgOu9iY7UWu2V+vvdm8Y7HWbh7/Sd8fbCaLEa0/k1MyU+5yEIHcxUERjCfM/sjZvMg5K1poNjoWJarnBqp4CvRWjVs1VlqVPIfsBgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01GykiL63UHqcPBP5u5QPsVj",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add alt text to the contact page location map",
+              "rationale": "I looked at the image. It's a map that shows where the studio is, so it carries information and needs alt text. It shows the studio marker between Kiln Lane and Mill Street, on the cross road that runs north from the station. The alt text gives that location instead of describing how the map looks. A reviewer should check the directions against the real address. If the map is a link or an embed, a text address next to it would also help.",
+              "confidence": 0.75,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 125,
+                  "name": "alt",
+                  "value": "Map: the studio is between Kiln Lane and Mill Street, on the road running north from the station"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "scenario": "team--label",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "7206cdf8828b9636441e1afaab79f69794780b0fe7d29a8b980e9960e4a43312",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_016n5D94a3X9dkiVboD4dYp4",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Label the jobs email input using the visible prompt text",
+              "rationale": "The email input has no name screen readers can announce. The paragraph just before it (id=\"jobs-label\") says \"Want to work with us? Tell us your email.\" and is clearly the prompt for this field. Setting aria-labelledby=\"jobs-label\" names the field with the words already on screen, so voice control users can say what they see. A reviewer should confirm the result with a screen reader.",
+              "confidence": 0.88,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 420,
+                  "name": "aria-labelledby",
+                  "value": "jobs-label"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2830,
+          "outputTokens": 311,
+          "costMicros": 9332
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_016n5D94a3X9dkiVboD4dYp4",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Label the jobs email input using the visible prompt text",
+              "rationale": "The email input has no name screen readers can announce. The paragraph just before it (id=\"jobs-label\") says \"Want to work with us? Tell us your email.\" and is clearly the prompt for this field. Setting aria-labelledby=\"jobs-label\" names the field with the words already on screen, so voice control users can say what they see. A reviewer should confirm the result with a screen reader.",
+              "confidence": 0.88,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 420,
+                  "name": "aria-labelledby",
+                  "value": "jobs-label"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

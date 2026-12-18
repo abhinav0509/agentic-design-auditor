@@ -238,3 +238,56 @@ it('FR-32: with `max`, only that many fixes are tried, one per rule, most severe
   const [status] = await db.sql`select status from scan_runs where id = ${runId}`;
   expect(status).toEqual({ status: 'ready' });
 }, 120_000);
+
+it('FR-33: on a client-rendered page, the fix is made and verified on the page as rendered (D-091)', async () => {
+  // The served page is an app shell: the unlabelled field exists only once its script has run.
+  const shell =
+    '<!doctype html><html lang="en"><head><title>Search</title></head><body><main id="root"></main>' +
+    '<script>document.getElementById("root").innerHTML = \'<h1>Search</h1><input type="text" name="q">\'</script>' +
+    '</body></html>';
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  const page = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await page.route('**/*', (route) =>
+    route.request().url() === URL_
+      ? route.fulfill({ contentType: 'text/html', body: shell })
+      : route.abort(),
+  );
+  await guardContext(page, () => Promise.resolve(['93.184.215.14']));
+  const blobs = new InMemoryBlobStore();
+  await scanRun({ sql: db.sql, context: page, blobs }, { orgId: ORG, runId, urls: [URL_] });
+  await page.close();
+  const [stored] = await db.sql<{ rendered_html: string }[]>`
+    select rendered_html from pages where run_id = ${runId}`;
+  const rendered = stored?.rendered_html ?? '';
+  const llm = new FakeLlm([
+    toolUse([
+      'submit_proposal',
+      {
+        kind: 'patch',
+        title: 'Name the search field',
+        rationale: 'The heading says what the field is for.',
+        confidence: 0.9,
+        ops: [
+          { op: 'set_attr', at: rendered.indexOf('<input'), name: 'aria-label', value: 'Search' },
+        ],
+      },
+    ]),
+  ]);
+
+  await previewFixes({ sql: db.sql, browser, llm, clock, ids, blobs }, { orgId: ORG, runId });
+
+  const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+  expect(input.previews).toEqual([
+    expect.objectContaining({
+      ruleId: 'label',
+      before: expect.stringContaining('<input type="text" name="q"') as unknown,
+      after: expect.stringContaining('<input type="text" name="q" aria-label="Search"') as unknown,
+      verified: true,
+    }),
+  ]);
+}, 120_000);

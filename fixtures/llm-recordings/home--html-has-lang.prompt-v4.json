@@ -1,0 +1,67 @@
+{
+  "scenario": "home--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "e1b8c2ec4d6f8147ca5084f51b74eb4e14c716fa4c6cbb6edec2ad6834b33412",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01BBKgQkMC1Uqt5sXyDNo4te",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the html element",
+              "rationale": "The <html> element has no lang attribute, so screen readers can't tell which language to pronounce the page in. The title (\"Fern & Clay Pottery\"), the search label (\"Search the shop\") and the visible text (\"Handmade pottery for everyday use…\") are all in English, so lang=\"en\" fits. The studio is in Leeds, so the reviewer could use \"en-GB\" instead if they want British pronunciation and spelling. Other pages may need the same fix.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2719,
+          "outputTokens": 401,
+          "costMicros": 10688
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS0AYKEAgkGAI4AUIIdGhpbmtpbmcSDEv8TEl0jM/AstzhWRoMcXHl3ZnWcBsU8I6OIjCJj3GCVh9FhRTJ/+Zs9WEjJJb4EGOdQMO0ZyeIBrFuDdbZTFKYDvwg0UIZQOOl6MEq7QVG/hQXhUqsDHrbbqIwn+LsQRhDCWv16qxnFfdFsDTrRUwuZedmgspzYEc5kc0MEarlAD7b6f2YeC/ZxhDUTROmJMJwau5LBH5dPzzvL7B0zwo1PDpOyqrfQ28u5+GsnB/kGTyx150iEQdz0DvXHS9KR8RAJTdY8/IgqwJNZM8aoNIH8plIZnUsJlCE2ZM+KKisX3u9ff4ebHiVO3NdezhaqwSZ1ukClMlkZ3T4PTAeF0Pnt4m3xOkk8mn4WWw/ZhvgYNyrhxK+m4NE4W5pbyu77axOObyTUOpZL37HUKAXFmNPY1axVTo4HHHkYICQGzeJyHB/oPRX0XN+O6SxsYx1fl5OYOp0fbNbrVCJvwWYV0o/pRE4CShaBPJILntbp0GBihCEvx/Or/lDlDTkysxqMeQa0ahE+0wgeo86HGFTJ3xmcK16PWIChsqJ94kz8LvO7FpRhli+tHssybb2HuBt85kZ2F1jY61tUXCL9nfPe2ofFmEXkWCV/cl0ypg+dqyEhiMep4m3Z4Xu95FBX7MSBDbAgMt6DmIc2lvgQwGQTtDH0mFrxrp1RAowL1HHWt3qEzh7TZifiNl17ZIVl20Aw002OiWOmpYKCh3cf0ScQPp6seGXy7g5YjH9DVoN63/MPOdaaDDLpCXZ9zy50E0Jcz9eK1RkGpmf1zxC5u9UQ36H4Ry155gIFzSucWOFFxC9Wh95q7wqWMSkBOJLUvq+q+knRXBrWXp7BTOMdbhpj6Mrp6IjlzA6ol5rbPE6mW/+UPyv2cKqmy0t6pYtQs9HAGErZ5bIgu64SdGhguihSSkg1gNG8Mxou/st5kaJZMNL0+2oLKY8ezkbHmQWX8SK6OfSz97Lnw8NYLXPCJQ4Q4AHXrW12fCdz6rU3HlEO+KFcEYLGksxqbDMycikHnxcpJ8aw6oQSXFyEVnCTpkjzrRfCpFVzpA7dXkIciUIj5CDAdic6hq0+zh3M2SiRsIGvrFTwSRmRgSoWZKGRhgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01BBKgQkMC1Uqt5sXyDNo4te",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the html element",
+              "rationale": "The <html> element has no lang attribute, so screen readers can't tell which language to pronounce the page in. The title (\"Fern & Clay Pottery\"), the search label (\"Search the shop\") and the visible text (\"Handmade pottery for everyday use…\") are all in English, so lang=\"en\" fits. The studio is in Leeds, so the reviewer could use \"en-GB\" instead if they want British pronunciation and spelling. Other pages may need the same fix.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

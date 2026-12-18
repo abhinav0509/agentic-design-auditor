@@ -1,0 +1,100 @@
+{
+  "scenario": "gallery--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "7b42c89042998b8222562630dd439b1444004896395a09ff69140c70353adc41",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01GsDjF79zkgSAcqH1VHNEqH",
+            "name": "search_source",
+            "input": {
+              "query": "lang="
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2762,
+          "outputTokens": 130,
+          "costMicros": 5440
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS9gYKEAgkGAI4AUIIdGhpbmtpbmcSDFcSsJG8jZtoufsb0RoM66zyQiv7l2kHYIY4IjBANLDniLYbRNDsPg0HJBvXsUBnQOc4NzV4BUlLFRVaK7QD5XlATePvWDQFQLabwWsqkwbuy8vCL1VL4B8yHHq5qdXGUEjHU7iR2HtFw2hUMo/JWB+2gQ7NyCiuWR2qpa6TVDi08ury2yvPE5Cy7o1xZtMCY7iR5zUjyv8GtJ6EIIcgJq5D7rasLyzZUhIao1/WZTOsD8fEiyd7PvLIbxqJcc8e7WKA2OIFpuIwtlDvHDbGaCjFYXR+TuFmjTeFTXtMvgzNjLzF90vnwG6OqljDQDg0B0S3Xyyh1Cw7zELl8j8D7Pxowoar1vcTAnUyALM6iTHQPKOzJ2pOKODQEochVTDZzkRy7IXGE3kP3wqXHnObLj1FsbdQFC5/G5pgKWEhBHB/O2YeqHVdXWTrlvCp0j1qP1X85JESuqC7KykKZHwQiro4Yf9KkbRBSMGVlaNPJC5HY3OqdFPHrvGeweX/oZPrrkWSmwXf8BlPlT5iIR5Mx/VG9Jux6CdBa1cerYqgawgBN41cQxXzK+SXcwPMV7iWceULxvbpzVXtynr1gf6hwYET2541ueyNTLpsNSL+WpOSbz3WPw4zYe9Pct+ydWxNwMAwdqVL+wjTrWgFhiAUX+8oD9Jkb6AQ1WKgEOFYgRndPHf2PDW4R33mQPN7DNJgJO5TVvueXCYxxRdSqyHOMV5vf5++KCMCCgJMhLd/haMEH4N7BmPqYGcX8dotTSsjJ3FWeB2I0RUOPtTOFPqIpPeVTKbzDd1wufwnhfK3+0OjiuE+Q5tUBXfke3rXFgxZ4zbiUy/jK6YZm7RyAkJ088xtROY9By7GpEt7+8zYlu25ODmBRswrsSmB0XUPm4n46k+OAj6/+SKSL7WqZDpLCbzyE3s27OgtUn52FMk1a1MP4GvuUV98cAEwLlfNfl98IzCmOX30gxYfQTbpSzfZ8h1pLKHJ2CFJcNVkt9PWY0RLF+4BO9CTP9FMPE/pMyCx/cgDqXawIEqwPg/SnoMcpcK0ty15LWCRcQFyk0b927r9KFHZDknhIq7wv+hyEULCbf0wEyI9iyTpCy5FSMJZl7GBINTqpsnxxSCIDdYIa816+3cK9j7sZMQrLrSTxpu8JfmwGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01GsDjF79zkgSAcqH1VHNEqH",
+            "name": "search_source",
+            "input": {
+              "query": "lang="
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "f785697ce2ba175ee9021bff34afee78ebdeb19c6f628760a1b57eed5f7ce86a",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01UG4zY9jUCzQWmdouP73CcY",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the html element in gallery.html",
+              "rationale": "The <html> element in gallery.html has no lang attribute, so screen readers can't tell which language to read the page in. All the page text is English (\"Gallery\", \"Filter by colour\", \"All\", \"Blue\", and the image alt text), so this sets lang=\"en\". No other file in the repo sets a lang to copy. The spelling \"colour\" suggests British English, so the reviewer may want to use \"en-GB\" instead. \"en\" is the safe base value either way. This fixes the missing attribute. It does not mean the page meets the standard.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2915,
+          "outputTokens": 352,
+          "costMicros": 10492
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01UG4zY9jUCzQWmdouP73CcY",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the html element in gallery.html",
+              "rationale": "The <html> element in gallery.html has no lang attribute, so screen readers can't tell which language to read the page in. All the page text is English (\"Gallery\", \"Filter by colour\", \"All\", \"Blue\", and the image alt text), so this sets lang=\"en\". No other file in the repo sets a lang to copy. The spelling \"colour\" suggests British English, so the reviewer may want to use \"en-GB\" instead. \"en\" is the safe base value either way. This fixes the missing attribute. It does not mean the page meets the standard.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

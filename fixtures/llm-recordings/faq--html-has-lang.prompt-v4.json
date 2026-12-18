@@ -1,0 +1,105 @@
+{
+  "scenario": "faq--html-has-lang",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "790df681acfdfe0c5a48c492a10b13174d06d315eef7e687b0d05e74a2c751c8",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_013GQhkQM6dSNGNiBTUqs4Xn",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2819,
+          "outputTokens": 96,
+          "costMicros": 4988
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSiQYKEAgkGAI4AUIIdGhpbmtpbmcSDIVai3orxQazbewL2RoM0lko4SJmDNXttM+OIjATC7kMtBByZqE+vbwqY310VGYOOpBzJjSdaKCKMX2S7Y9VuSYVDVZvsipSr5pB8HMqpgVyKUPgPHOLq/kBXmQGf8i6zsjcpI4Y9LDQqBBqVqtg3hwR+LyU2vz3H/0uevPuaEzdNxv7YIZQPNOMPCS9QyOjbB/KuKg8X9wMwHEP+y95Txg8RCzf4n6hLRamC1nGK/LG7dzaX4Yev7cIAzuIGCfZKEZgyOtZGpxXpg/EOrki8QWG8Mcw232qg3AWD0tPno61JYkp48Ss6Z69pXfdPH9CHJqf3C/Twd8rWhHjxwSahtf4HBTIOOAO0htRD8A+9nHcvTATOJ4HAVfJixKrOMZDjmvfj3VlUVz81SP3KCPaZjCBGdteDyX9HQKArsB/Bhge/IgoEp2TLK0t0GoGrmXJF4LbU4fcKta1LGUhI9V9pxZi5JzeXTcgXvKWnxm6rfCW2sjzr/jlDXvXoqCsOxMC2F7lEhqHbAEhZjdh9qx5DDgrGFX1wdw8E8TRyBztLJQK+ljD6Y/7Ad/ra5NQsp/rDQ5gJHBjdP831J6pxGZFn9twKB6a00nFoRo4OkWKfpSwktZl7+guBPgl1mwh3n6SsHVJ9WWMGK2Of6Lfvi/7PGem9exXQxRmBf4tpfy/hqSIXUnH4H8ULsmwKAd6eB4lDz/Qeyma5++ViSdYKCBnjHk03E8GhzP3rD9E0DEK0QXHSqHF8Enu6H+2Yhjq8dKyNiqsQIZkw3WjZSO0NrX8vP1bi8tO6FlGdroZzVywhUyvC6NzctWNjOONsxIE6Img3ExpsZIa9M4THF5VwRExeRL8T+QztNtJNm1x+LS+lSA5vpDjKfqWXR9pOVBQpgjch68XZOWGwq15snVJcw2KYWam06JYakMi1I30M6FOAEE9D7WAFdpxnqVy5sxKrjrgltTc0HKeT4gzpvQcA6fx2968NTZJtfeGNV99WDHZVaKc/2Vk3SMYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_013GQhkQM6dSNGNiBTUqs4Xn",
+            "name": "search_source",
+            "input": {
+              "query": "<html lang="
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "da973fa78fd7c0250c80fd5851f4d67cf0351520b0bbbfc25116d33ffe45fe3d",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Efh5RGFrEBWQg5JeQvQzrG",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element of faq.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to read the page in. All of the page's text is in English (headings, questions, answers, form label), so lang=\"en\" fits. No other file in the repo sets lang, so there's no regional variant (en-GB, en-US) to follow. The reviewer can change it to a regional code if the site needs one.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2938,
+          "outputTokens": 335,
+          "costMicros": 10244
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSsgYKEAgkGAI4AUIIdGhpbmtpbmcSDEb1WflJ6AbbvwBctBoMap6ZQTC7+LjV4XQpIjCRqmEESKiiCSGWBV4PGlcSVB3vjF8midkCCdvvp3z2jveSvyx4mbk5ClqPBRNoBdAqzwWucVEkEyLjiUzv69Hq7FWX/eZSHQFOcwhnJkdzXaYNcYjOWCmEYBjctrNko0zeKloJPCyZ82aa/Cq4gvi1g980mIYStjHI4ctwKeYKrbD3JlQRLfPFTmJJEgvRODBtjKr3vjfymlUTG9aewOuIqxh7CXaun5RmjcLcRdMS3NVweyPDz9Nf4lmEoDbxjevsUt2LBz1FHydL5ZUCOfRDdqT5du51eQtRzae9uZehK3U4/c2jglwE6WXUCgoo+z8JdmfFEQOwAo6q9Apk1RatEiqXT4Zs2BaBBKAE8CcRGx3A08TXg1q8Kf9AARUidzVYl3wsnpvjhqisV9oRtYv5tUaNsH3lcJSWuJvQt2M3dZ9LzLuT9ZzdMrwr7lNQjzKBB6e/yVEpwWxqbtbLMGptHF1qJANmF6XzUnw3K95A/2+iTTRkIuqlVrsvyyE4Ww6oYT5o7df4+C544EplPOD2DNI/cucfa0MJhFN6DKYmNolky0Bzajmo3zwCi7ZnEhte7lJzvXI6HE79+uPowSFgPi8Zi1xXca5tC+Iv5kkds8qOt6PxxbhO1lAtsuvC4d4N+8ta68nlRQinpGXchw32dQgxS1CR3I7HcuZOqsh+Ebks27Kwirrm/n9mDCgfRs3xGr6tscJhhfofoHE0sFIg/rmmVuhkkN5CvkMQp9XPolxXtAj5DQeANS6WgeRstom+OS1N64mbzEEu1jKnPI07ZmtqleE0EHwInlin5oLteanUr4EH9ONfpr16jKXPcwMA/LVrLfeuXyeAp2/8PVc3VZEFzQ8LaD/5gwCYuEktJP1x5yKLHQueUw/UGYPjrXQREJv6KiMfGbxkBIVRxfylWKcmQg35LLsx+OjG/TadCwSbXZOvevMKEvWlYJr78qHQ1Rce5qhMG3qttyZTpNTk7ys6jOcST3E0MTnjrdqtTVwUtYMWtXanCwL5QKLzTATC9xgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Efh5RGFrEBWQg5JeQvQzrG",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add lang=\"en\" to the <html> element of faq.html",
+              "rationale": "The <html> element has no lang attribute, so screen readers have to guess which language to read the page in. All of the page's text is in English (headings, questions, answers, form label), so lang=\"en\" fits. No other file in the repo sets lang, so there's no regional variant (en-GB, en-US) to follow. The reviewer can change it to a regional code if the site needs one.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 16,
+                  "name": "lang",
+                  "value": "en"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

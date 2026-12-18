@@ -66,6 +66,26 @@ describe('classifyRisk', () => {
     ).toBe('medium');
   });
 
+  it('FR-34: every fix of the two name rules is at least medium: a name is changed (D-092)', () => {
+    const remove: EditOp = { op: 'remove_attr', at: 0, name: 'aria-label' };
+    for (const ruleId of ['label-content-name-mismatch', 'aria-prohibited-attr'])
+      expect(classifyRisk(base({ ruleId, ops: [remove] }))).toEqual({
+        level: 'medium',
+        reasons: ['name_changed'],
+      });
+    expect(
+      classifyRisk(
+        base({
+          ruleId: 'label-content-name-mismatch',
+          ops: [setAttr('aria-label', 'Fern home page')],
+        }),
+      ),
+    ).toEqual({ level: 'medium', reasons: ['generated_text', 'name_changed'] });
+    expect(
+      classifyRisk(base({ ruleId: 'aria-prohibited-attr', ops: [setAttr('role', 'img')] })),
+    ).toEqual({ level: 'medium', reasons: ['name_changed'] });
+  });
+
   it('a rule outside the verified set is high', () => {
     expect(classifyRisk(base({ ruleId: 'color-contrast' }))).toEqual({
       level: 'high',

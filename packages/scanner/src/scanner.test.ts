@@ -8,13 +8,13 @@ import { scanPage, scanPageContent } from './scanner.ts';
 import { guardContext } from './url-safety.ts';
 
 const ORIGIN = 'https://corpus.test';
-const url = (id: string) => `${ORIGIN}/${id}.html`;
+const url = (id: string) => (id.includes('.') ? `${ORIGIN}/${id}` : `${ORIGIN}/${id}.html`);
 const doc = (body: string) =>
   `<!doctype html><html lang="en"><head><title>t</title></head><body>${body}</body></html>`;
 
 const clean = loadCleanPages();
 const corpus = buildCorpus(clean, 42);
-const extra: Record<string, { html: string; headers?: Record<string, string> }> = {
+const extra: Record<string, { html: string; headers?: Record<string, string>; type?: string }> = {
   'one-image': { html: doc('<main><img src="x.png"></main>') },
   'two-images': { html: doc('<img src="a.png">\n<img src="b.png">') },
   'select-only': { html: doc('<select><option>a</option></select>') },
@@ -40,6 +40,20 @@ const extra: Record<string, { html: string; headers?: Record<string, string> }> 
   },
   scripted: {
     html: doc('<p>Hello</p><img src="x.png"><script>document.body.append("Added")</script>'),
+  },
+  // A client-rendered page (FR-33): the elements exist only after its script runs.
+  'client-rendered': {
+    html:
+      '<!doctype html><html lang="en"><head><title>t</title><link rel="stylesheet" href="/site.css"></head>' +
+      '<body><div id="root"></div><script>document.getElementById("root").innerHTML = ' +
+      '\'<main><a href="/" class="brand" aria-label="Home page" onclick="go()">Fern</a></main>\'</script></body></html>',
+  },
+  'site.css': { html: '.brand { color: rgb(1, 2, 3); }', type: 'text/css' },
+  'name-mismatch': { html: doc('<main><a href="/" aria-label="Home page">Fern</a></main>') },
+  'name-prohibited': {
+    html: doc(
+      '<main><h1><span aria-label="Let\'s talk"><span aria-hidden="true">Let\'s talk</span></span></h1></main>',
+    ),
   },
   'strict-csp': {
     html: doc('<img src="x.png">'),
@@ -69,7 +83,7 @@ async function sameElement(id: string, a: string, b: string): Promise<boolean> {
 beforeAll(async () => {
   browser = await chromium.launch();
   context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const pages = new Map<string, { html: string; headers?: Record<string, string> }>([
+  const pages = new Map<string, { html: string; headers?: Record<string, string>; type?: string }>([
     ...clean.map((p) => [url(p.id), { html: p.html }] as const),
     ...corpus.map((c) => [url(c.id), { html: c.html }] as const),
     ...Object.entries(extra).map(([id, p]) => [url(id), p] as const),
@@ -77,7 +91,11 @@ beforeAll(async () => {
   await context.route('**/*', (route) => {
     const page = pages.get(route.request().url());
     return page
-      ? route.fulfill({ contentType: 'text/html', body: page.html, headers: page.headers ?? {} })
+      ? route.fulfill({
+          contentType: page.type ?? 'text/html',
+          body: page.html,
+          headers: page.headers ?? {},
+        })
       : route.abort();
   });
   // corpus.test stands in for a public site; the guard itself is tested in egress-guard.test.ts.
@@ -132,6 +150,15 @@ describe('scanPage', { timeout: 60_000 }, () => {
     ]);
   });
 
+  it('FR-34: a name that leaves out the visible words, and a name where none is allowed, are findings (D-092)', async () => {
+    expect(await scanPage(context, url('name-mismatch'))).toMatchObject([
+      { rule_id: 'label-content-name-mismatch', engine_rule: 'label-content-name-mismatch' },
+    ]);
+    expect(await scanPage(context, url('name-prohibited'))).toMatchObject([
+      { rule_id: 'aria-prohibited-attr', engine_rule: 'aria-prohibited-attr' },
+    ]);
+  });
+
   it('runs only the MVP rules', async () => {
     expect(await scanPage(context, url('other-problems'))).toEqual([]);
   });
@@ -148,6 +175,22 @@ describe('scanPageContent', { timeout: 60_000 }, () => {
     expect(result.served).toBe(extra['scripted']?.html); // the mapper compares this with the repo file
     expect(result.text).toBe('Hello\n\nAdded'); // rendered: the script's text is what a visitor sees
     expect(result.findings).toMatchObject([{ rule_id: 'image-alt', target: 'img' }]);
+  });
+
+  it('FR-33: also returns the page as rendered, inert: scripts emptied, handlers dropped, its own style sheets inlined (D-091)', async () => {
+    const result = await scanPageContent(context, url('client-rendered'));
+    const { rendered } = result;
+
+    expect(result.served).toContain('<div id="root"></div>'); // an empty app shell
+    expect(rendered).toMatch(/^<!DOCTYPE html>/);
+    expect(rendered).toContain('aria-label="Home page"');
+    expect(rendered).not.toContain('innerHTML');
+    expect(rendered).toMatch(/<script type="text\/plain"/);
+    expect(rendered).not.toMatch(/\sonclick=/);
+    expect(rendered).toContain('.brand { color: rgb(1, 2, 3); }');
+    expect(rendered).not.toContain('href="/site.css"');
+    // Each start tag ends its line, so a one-line app shell still gives short lines to read and diff.
+    expect((rendered ?? '').split('\n').every((l) => l.length < 200)).toBe(true);
   });
 
   it('FR-29: keeps every other axe violation for the report, with help text and WCAG tags', async () => {

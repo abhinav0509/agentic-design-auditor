@@ -1,0 +1,103 @@
+{
+  "scenario": "pricing--label",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "9d4bdfc22ca24cc671f42b1d9eb62e135ca95884e20c1b895d93231339aab39d",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01RyH5JycmzMndCVearuUAwk",
+            "name": "get_dom_snippet",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 2898,
+          "outputTokens": 139,
+          "costMicros": 6164
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSxQcKEAgkGAI4AUIIdGhpbmtpbmcSDGnd/vZ7D4yPk69lYRoMUEfA4bj9CAppwT12IjAClQ9rusT0RfiHbGC9D+HBTtiyAbzQqCHmBIbQMsEC+3IfxzOb3SYTfQghBteg6qIq4gZZXLUBqQHRVZQSq7fGs1DF93lD4P2yNIrbcplyjrarp2dYGY8NnIlbcYDhxcuTqTiIFuORI257AbatnsM1tRP8gO2n0zNi76SZNnPjzie0PnpNR6CAXa1VDxjbQmIYfRlHC6mFMVBuoZPZdlogyc/tI4ZiUihHdbGzGsxrbf39eeNDn1K4gcIUm/zj0mrI2hvdQFFUSDW2RUGzQ5F7tuDf/JEE7S+fdjjzzPtTGlj+1nUOegVoov2V5PsQ85VV1xrmKnwLVzgGDIJxusnwM2q+UIAwok2ZbOOQRCZlv0eQXfsyzmKf62S762KcnKxVqzfeLVq/aGULdtocD3c9Y16a5dxAlf88IZMkYNNTsQgLeq3U7+I8bZNhGYatZtId4hxLhtZv9ObhRoA3aK671vuZJDz0v3q8VvvVgq/M2JpYKsDJTX4k28O499uqHdBpDdivZDAFF50x1oCjNbEbhSWj0lXSkJZ83wdYU106OemnC5UXbMG0OX9euka9bkxVqRfejq6NclLwLiDxR8zd82WY95nx1DacU7dHu1mSVPKFwxEf8mg66HiwdG0QKSwP2UM2mDUCrVE4clmi2XZeY/PsoS+k8+KIOfRqXerF5F+nMhZa483Qt4EfQq6j6HvAXX37Z1TZHL+SsQE8BlcotxWjh+PnBM/55YxR3dgqeM+HoU7df7S7wSVen156LeeMfehqevWkg64sL2WAsLm9D5Q34wVL8yUVGqxMSs1AqEWvH1SkArdCmaSDw4Tyyr3c1uGDcS4KT5JufY6lZamJYGgmbUJ6GfcTll6rmdgNtQR9Z4ZLNL2/++HlUORQxkIx7nMF6shTKCoq7uUFlkW2eIJhLa8DRq1oiy4ZQ3AIHgY9Ok4BHzlDoWNcjhZYBZLnNwsGUye6RDPRqlNIjangvh+q+lbLSAkQZIe+GkOzFGcV5JeNhFn+RlogHkI0fC+Yeofv4GE940znm/hmC9EKhSFsUnhGRSrFt+ZUSai2zJfGpJOYxZJ+k2RcSeT4ygeG1nXTDXrcV/bWGCKHKD504b7fkVjp2F6IeqnS06bnMmyaVVlo4XDR7zobrXYppvNsKJ5B8ID1ZIk0yS1wJLMnPr+PJOKzj+H71D91XmxY9qyufE0mOyuAnjkETSmqYzatu/QOvBgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01RyH5JycmzMndCVearuUAwk",
+            "name": "get_dom_snippet",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "aabb6465d94b950e09f819b2e75540a7353dbcb4a85f3083c3330c4a9b4c99d5",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Nk2rSaE6BmNC6K9cdQEP8R",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Voucher text field has no label: please confirm what it asks for",
+              "rationale": "The input at offset 478 (<input type=\"text\" name=\"voucher\">) has no label, aria-label, aria-labelledby, title or placeholder. No text on screen describes it either, so screen reader users hear only \"edit text\", and sighted users get no prompt. The only clue is the developer-facing name=\"voucher\", which suggests a voucher or discount code, but I'd rather not write a label from that alone. Once you confirm the wording, I can set aria-label on the input. The better fix is a visible <label> around the field, like the \"Preferred day\" field has, so everyone can see what it's for. That change is outside what I can edit here, so it would need to be made in pricing.html by hand.",
+              "confidence": 0.5,
+              "question": {
+                "text": "What should the accessible name of the text field after \"Preferred day\" (name=\"voucher\") be?",
+                "options": [
+                  "Voucher code",
+                  "Gift voucher number",
+                  "Discount code",
+                  "Other (please specify)"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3083,
+          "outputTokens": 625,
+          "costMicros": 16624
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS7gkKEAgkGAI4AUIIdGhpbmtpbmcSDMmxVdZaBO3cm54APBoMn/ZdSGSuyisCwesxIjAIZvmrd3NE+CnRCNy5ARyhUtqEmiuCN3CrIGOlIEKpoLA9JXz/Fvg/6FARYs16v/EqiwnVUItoGFoYqM8uLqSLa9VU6xODeDSFcpy3FqB+aX+W6G/UBcTmYTbcCAwkp0r7ogCJmhlirx5TFrvd3Y2dcmucaklNjxuVzlBh9Cy8J/tZe08omf1pDjNeS5J5ffnYv8pOkSJi6LlMIu/W8gH+sXueqO0gQ2wXDnS0Yh/X4A9bfrsP4H+DJYoqB68prqKFm8H1/zH6afl6Yt/vNSCIsNyuLfyArW4Mi1oiZfDhaBxVY+kpttY8YAc0atSfygJ7dCcWu96a7hs+QVQRqWjNdI0MSr1M7Hua6imjR3h1ncCNM6kvl2lH9GE+hXmFsVbbE6I9Uv9FRtVOnkwK3FDoz2cuLSoo949m5Q25qKzF3IzZ8y5j54Yls5cU2Rg7Agd3JddJ8P8u/JCgkZ66/odb7fsMuE9yNfgbPLSwLbMkBrx80ZBILEc62MmDktpzmvEHT7eD428Wokf05EaPrhk8NVSyh8RYKYrbpy8GwutdzB7LTJ/54AzX5tZUFpzMgJSud2UACumwWb6L3tnn6XgADCz/fEL1d5xU08WuhsE8v4VEmbI4LhFHZ5cEeyu0PqQu7e04KFxCakFHdM383HCIuDPW2ohfpZnNvR4UMEKNoTQcxKAJdOLn8mPRDkf3L1bDl4mHZHut+0IusmqwPwfH8D5iI+PAoOHclud0pGaxHpepjH46gNN+bP+8fnv1xSm7S4/nvoMc7cOSSwzfoGyVR2c3abnoAZGe4c06V3XrbZYseELj8CvKo9ggX33uWzrzAOhv+IkEa0ABdbYpRi57ncGrywoPZIhVhhpfzf0kQyA6spPNfHL2sUI7rbU2z+AqemIKSE/zu+qyHNFSWPkWrhQ5Q6kO1Aek5mW1lMCsTaok8vgJ16IvNS/zfFbTCBdRUBfCmaUVmBmOFXuHLtutT0p/C8RSitAy46pNJvRRO5X5G4137NIcTrAzI/wcc8O/dAoBGYTDzQBObiGZUonombjKJ1N/wfn6hAYg6lnU7/ePK5YsrUHdiyE3rx1BeOX6n3Fd6m5l3kRhPjwVQ4l1jb5djoxf2mDpwpDB/nvl1r9ZSAzZFFmIjwyKVkD7fVD8TjfH4fJrS1CbWDDhy4/m+IxJoMXR7RtcoNR4cOfCdKeqFRf/jRgdTVryFz6073bFyaIQT/MZYBvBjoSzMke3KZh/xH46yJO+R3Cc4c5Dt+pBI7xk5cG3ohm3NvwM9NORkXlUZssmhvtMI64S8yxSzgDCw7kom3/WbHK7hGNOWACU9PS+2qwB2u529HyiIJc1t87jbHG4daje+qLOSXOtZthP4IjeT5pXM84SVqI7qFboNinrEPROFuv4lWa/m9SwVS6yELaaddnzxWAExJ+oAv1oA6Tf0JjCrI3OxcL/3kXSnpJOcWijU/RmFux0+u64ug4ag22txnKhb+8pid/P7TcfuVIhk1Z6EBCm+gbuu7glpdgu6L+jv+ACrAmyhO0AZWvieFvIbD3xkvqqFCC8k1Xm3x/hso6iW5TXxTpLHPQ/7NmbbROa9RqLdRVJdcFqgQjDRWen603UdAGEKxgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Nk2rSaE6BmNC6K9cdQEP8R",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Voucher text field has no label: please confirm what it asks for",
+              "rationale": "The input at offset 478 (<input type=\"text\" name=\"voucher\">) has no label, aria-label, aria-labelledby, title or placeholder. No text on screen describes it either, so screen reader users hear only \"edit text\", and sighted users get no prompt. The only clue is the developer-facing name=\"voucher\", which suggests a voucher or discount code, but I'd rather not write a label from that alone. Once you confirm the wording, I can set aria-label on the input. The better fix is a visible <label> around the field, like the \"Preferred day\" field has, so everyone can see what it's for. That change is outside what I can edit here, so it would need to be made in pricing.html by hand.",
+              "confidence": 0.5,
+              "question": {
+                "text": "What should the accessible name of the text field after \"Preferred day\" (name=\"voucher\") be?",
+                "options": [
+                  "Voucher code",
+                  "Gift voucher number",
+                  "Discount code",
+                  "Other (please specify)"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

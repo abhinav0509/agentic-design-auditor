@@ -1,0 +1,107 @@
+{
+  "scenario": "hard--field",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "592cbb2053dc3cda3b701ac3a002e28554dd367557070f9aecc15180331a86a9",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_015WmwNAM8oGAK1r6baUNwGC",
+            "name": "search_source",
+            "input": {
+              "query": "ref2"
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2650,
+          "outputTokens": 99,
+          "costMicros": 4372
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSpgYKEAgkGAI4AUIIdGhpbmtpbmcSDIa/h7S0CQwcu3kmYRoM6dWH4EgpOTqqQHj1IjDsHHi5DcbBhEFxDJAnqF09AJtI6mFA+zojCGS7TF0ptubIeok5w1QdpGKpkcHHiLMqwwVr0FLFmooaUQYr+Wm6gFxdQhyMYbDyYt6tUD0Uu0+leH2slgg8G61B6O1jHpKeLvyGk8su4Kuwpke1Z7ZloJbVRFL6f/gNPyIwgon1Ql9WYMZU5mkwzDEggK9dZv0XGFBFa8DM5CM397Au8DHRtaOKjJh7tsLR+0jNE3NLIPPjVhYEmdlmLKVKPkWkO8sfk5zuwx63CSFuJ/zhaG1d1/64P7adSv+23zotrtRrvPahmDKw3j4TNw64dRpr0nW0V2F/SCOB/cdXvDq47lJxMO1HXCqe1N+/Zyqu5PuyCqipSPItmtbiQ4B6kxkrvQst5/Q521fkVFLuf8xzr1O0cDEuT2qJTsvVXJxLzsbVOcMKoEAiWXuQcj1aRV1cQxAASXswHWZbR/JKMEwoib0Y0APu25FxmerUjQAyv0lqjHdoiZaix+Gb8BnRBU08XJeS75nwCKxSb7IF9xmtcwCvX1lgJlRPlnctLjILSvNxX6NK2QMlkH+JY884bwnh207MR6xLLK4/6mfAIl7ecT4JrzaRqvI/0/k91kYEItMvzDNmRmrCv49VwAow1Q58KBgWin4oAjyZ9IP85gD+fZa0S4Gl47ph+NgCVhbojsO/PWj7DL6eB1LL4qfADD4cJfxJH51XeW70DR0roOayio0FAMCrjzyBznzHUdQWJnk3xGI6AGP0byM4+eBzBwSSgAVRyH8khqBXprOh2OIBugthwZ80I5hyyyAkjDmZmqbJzuINMmCXEUp1vqQ5CgFid5oQFkIU7gviCIE4LVo9UAiH20OdTrFL5NKfrPSNMEkaPGpryoNHM3dsNCcfu3kSDIaEFPTKs22NsKOQqsOhkuwnMfmNlVLZp8p8CR/+hACHLGm4P+xpEUgmPex1KWh6NTYh0JsCxEx7NyZfnk41xYPPg43A6E28Y3XAVLjEkNoQHUf0xJgUHhgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_015WmwNAM8oGAK1r6baUNwGC",
+            "name": "search_source",
+            "input": {
+              "query": "ref2"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "19b1f84b92a3d84804bcc3b28d2e89e218a836b112dac3a1d5f2720bd149f7fb",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01VidzhRjzZW3a54Yw5BWbvm",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Text field on order form has no label",
+              "rationale": "The text input (name=\"ref2\") has no label, aria-label, aria-labelledby or placeholder. Nothing else on the page says what it is for. The page shows only the heading \"Your order\" and a \"Continue\" button, and \"ref2\" appears nowhere else in the repository. Choosing a name like \"Order reference\" would be a guess, and a wrong name would mislead screen reader users. Once you confirm what the field is for, I can set an aria-label. Adding a visible <label> would be better still, but that is outside the attributes I'm allowed to edit.",
+              "confidence": 0.4,
+              "question": {
+                "text": "What should users type into this text field (name=\"ref2\") on the order form? This will be its accessible name.",
+                "options": [
+                  "Order reference number",
+                  "Promo or discount code",
+                  "Customer reference",
+                  "Other (please specify)"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2773,
+          "outputTokens": 411,
+          "costMicros": 11104
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS7AUKEAgkGAI4AUIIdGhpbmtpbmcSDNmcWRLaLEx8UzV1jRoMcsKlL7SJHY+oXcD2IjAJLAbsR0dCTRl5B98Th/nUY6VDquBjb+e/o7MyoED6Q2YNSMFERxSPrMpKk0RSOYwqiQUR2SAAofVH2i6x0BjIwKn7hygfmbDc+rwanUrq79sjVcZKFaGRrtJ0W8rnQfBb5s4A1gAGdjq1ZP7QUQGwKs8XlbvfC74QnwEKUxTjuKqY0w8m0RK3+hGSMfqHLVRB0fgPmir7JU7dIP8JBMb/6kL06QGU1gL+TYrfDbwWiI7JXYjupo1KSb/ZGzlzAnRbw/aR0jBKX+GOpTNbXHX4p5h6bnQRBXMB2sPeJ7p/WlVAhxRb1fglKFCJx+NxoX/LEwyhsFqhH1HxKx0oXFUE8dH8pmvTwj9Feys70qRkuF/mAqw6lmpHYTdyC6YVrAEixHhVvl4ydJeMCZGyVvQdtl80Z8+cYBVLoTWgejiFClGFJdrPbNwbNtMMveT+KOOYp9Ii4koDwqyM4DSL6F97TFlvg1rqfVydC2j3rtljeHJbTPwuoPw8Q64o9nJ3VaHw8UN+g81mQjI1T/Dwxx38XCiJ0fvjurJrTev5QYmnPg6ZyHbAJAoRaseEhUy38tNQF9fODpxCt8pGq2oRFFRgs0t8fo41O7HVAueUg2AAsWKosgImpxGSlliMxcJ/dv79+xFGKtHkTioaCEIO7G0g7Tl0PzLT81lknAXXDxVw6IgIYwa8mSYo8PDTjZEn8FwFEzpdoW79Z0yOhpF5EMzUSPVYp/+rmEgFMnmhaqccfhgzCpB5Op/ca0UHJiIjGTHjz6YGPy3uVCZFkdtfJL8gdRM6uOPhpAj4M9FZngS3GAPxe0NNtgtunSYMj0Ai/zE6VJsxMIwgeaNRRLJr9amVLJcaQJR73iVFpaA6Zw2msgZoxhYxj+AfG2xmDqlE7AjdJ6mzyVV2aR+TAIPJemEKL/aCiMAirO9A4Im8GAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01VidzhRjzZW3a54Yw5BWbvm",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Text field on order form has no label",
+              "rationale": "The text input (name=\"ref2\") has no label, aria-label, aria-labelledby or placeholder. Nothing else on the page says what it is for. The page shows only the heading \"Your order\" and a \"Continue\" button, and \"ref2\" appears nowhere else in the repository. Choosing a name like \"Order reference\" would be a guess, and a wrong name would mislead screen reader users. Once you confirm what the field is for, I can set an aria-label. Adding a visible <label> would be better still, but that is outside the attributes I'm allowed to edit.",
+              "confidence": 0.4,
+              "question": {
+                "text": "What should users type into this text field (name=\"ref2\") on the order form? This will be its accessible name.",
+                "options": [
+                  "Order reference number",
+                  "Promo or discount code",
+                  "Customer reference",
+                  "Other (please specify)"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

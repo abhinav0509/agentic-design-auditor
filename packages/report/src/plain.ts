@@ -291,7 +291,14 @@ const PLAIN: Record<string, Plain> = {
     title: 'Screen reader code disagrees with the item it is on',
     why: ARIA,
   },
-  'aria-prohibited-attr': { title: 'A name is given to an item that cannot have one', why: ARIA },
+  'aria-prohibited-attr': {
+    title: 'A name is given to an item that cannot have one',
+    why: 'Screen readers may ignore that name. When the words on screen are hidden from them too, people hear nothing here.',
+  },
+  'label-content-name-mismatch': {
+    title: 'The spoken name leaves out the words on screen',
+    why: 'People who use voice control say what they see, such as “click Send”. When the name is different, nothing happens.',
+  },
   'aria-valid-attr': { title: 'Screen reader code has a spelling mistake', why: ARIA },
   'aria-valid-attr-value': {
     title: 'Screen reader code has a value that does not work',

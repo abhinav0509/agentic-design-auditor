@@ -1,0 +1,67 @@
+{
+  "scenario": "gallery--label",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "ddf331444e649f0fcba1c524a16dd05cc870aa9336d547ad88b1e38780846486",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01FQB2Z1MNpuNTzrLYmXtiac",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Name the colour filter select after its visible label \"Filter by colour\"",
+              "rationale": "The <select id=\"g-filter\"> has no accessible name. A <label>Filter by colour</label> sits right before it, but the label has no for attribute and doesn't wrap the select, so the two aren't linked. I can only edit the select, so this patch sets aria-label=\"Filter by colour\" on it. That matches the words on screen exactly, so voice control users can say what they see. A better fix in the source would be to add for=\"g-filter\" to the <label> on line 13. Then clicking the label would also move focus to the select, and the aria-label could be dropped. This patch doesn't make that change. A reviewer should check the result with a screen reader.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 529,
+                  "name": "aria-label",
+                  "value": "Filter by colour"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2881,
+          "outputTokens": 528,
+          "costMicros": 13876
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSpwgKEAgkGAI4AUIIdGhpbmtpbmcSDPAnFUNBenrYDtqipBoMR9Xs6fX6csWtWQFHIjB7ScCqdl/EUfj29D7kewJE30tQ+/4cxNiJh0/A6XL6mo3Tix3byycnJEHhf5SbYYkqxAek8i+deL6/0dmOs4Jp4dmUyAO5eIq5aGAAQMIC/0DeMDjYL5fGa97JPBB2Jc6WNfrGDrupMABHjpY+wk4p2On/UkCjlQ4S92NhLOlrMGeN2ajCFUYuKtXRKHY9rSuN5QMXvDfOZ2HMmsYxQegF8Tzivksu4oHbUuSiKuhsqaT3LC0b2DLcW8wfIfJSs2JaMgkWBcDrRhKD2siuExN6lNxQMtOiCtYPlw2WeVuioyeBbRZ6lWaY2rK3vxVhczFSL/7PYUP9JoWqGArFp0NMidU1rWWZT/z0qziNOVY5dImlCap9JIKLwNvhU5gnAGP6GAU5+GWcmd4XywNPXfn7fjewwdh/BQaAE0/tswMMxLsBzmaW8VPw+Mby3KDPYuOXxDuWUASKBttQxtMibTfy7LclW8ek7MHjPEPLEjJPHsCihKalvFcAKk1KN050JkKGhYnTHHqL3RSSBQKbhMrG5aun/lZYzKUS5kxqWwa8LLayNBLgM6HkCJ/ZaZjCbtmL+Tc6XyUccUw78hitm9hMfq8ppX1Q9MhJcezZP9yMPV13SEgcSgWvqAVvscgJ/FVk2XNmp5Ahs/UkQbXqbUAlsCHxUDC5EVY62/8k767VIj3UofpX2SAW+f0bu1Rg720KwLMwmHy3pN+TtQKPnVRSIAoUP5OPMjGwZXiVKt9PR9M7hQay6dDEuTH06hB7b6M2G8QVGRNBK1YcHhoI/s5GTBPHv/GCJ3myUD1eQe55fv00kh8KNVC1zk/V73DZDdXX0xKMCOD/TOjTmsIP7bQdp7SuhWiJq3z4PGUbTK6fRmFK8Yn01e4sgA1RRtaQyTuWFhrZSQKHlLfgwJVuCPSiVaRqUBtmcE5iF2lf+VRFNMygdRMSkEOfCOn7sN5fizRvQgOsyXolFuSbSRy+wTpJpvQoJckpskPTh5EH+tTbO3w74r/GbGLGhY4eLqjf9xFg2Y7CFidjLxfsb8nIbrTgNBJnuVTfLL1LRHDUdF2Vat9KmxyvUP5IN0RMr+kdeF45kVcCeMeZv65XeaHEBgzaTQ7l3hkqv3Ffoz2UlZHLa8onLXAP8u0SC7kiO4QJ9by+71KtSLbZALn4Xhz6zj6Te4wyYefqYvVa3d6bPNvv+RhemsyWnvyAfNoy16ZC3b2ff2MVaRY3GR84bRlH2GfqveT25UbyuvsKp/IMh5YqQYjPJKrCwmFtLjnxbzCQcc4kcBnvkL+U5SIBEdegqlcDwi+QTSZ9U8YqY12Q6jcJu4XrRtnlnYDhmEGpNxRPlJ+42+ix8SBvGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01FQB2Z1MNpuNTzrLYmXtiac",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Name the colour filter select after its visible label \"Filter by colour\"",
+              "rationale": "The <select id=\"g-filter\"> has no accessible name. A <label>Filter by colour</label> sits right before it, but the label has no for attribute and doesn't wrap the select, so the two aren't linked. I can only edit the select, so this patch sets aria-label=\"Filter by colour\" on it. That matches the words on screen exactly, so voice control users can say what they see. A better fix in the source would be to add for=\"g-filter\" to the <label> on line 13. Then clicking the label would also move focus to the select, and the aria-label could be dropped. This patch doesn't make that change. A reviewer should check the result with a screen reader.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 529,
+                  "name": "aria-label",
+                  "value": "Filter by colour"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "scenario": "contact--label",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "4e0f5e6257b06c1b25d53b360fff7f7a0dd66a95368cba707e10508ffeb6f571",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01LgaoXdLP5aTwuezMdBfT6d",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the Topic select an accessible name matching its visible label",
+              "rationale": "The select #topic has no accessible name. The visible \"Topic\" label right before it (line 11) has no for attribute, so it isn't linked to the select. I can only edit the select itself, so this sets aria-label=\"Topic\", which uses the same words as the visible label. That way screen reader users hear the label, and voice control users can say what they see. A better fix outside this patch: add for=\"topic\" to the <label> on line 11, and then this aria-label can be removed. Please check it with assistive technology. This patch does not by itself make the form compliant.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 350,
+                  "name": "aria-label",
+                  "value": "Topic"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 2936,
+          "outputTokens": 509,
+          "costMicros": 13716
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSvwgKEAgkGAI4AUIIdGhpbmtpbmcSDM859KohJEkEhudQZBoMvcJBYYNcaeLRDdhwIjDbqYY01fk9obly/7tiTg53RSGLz+pd7Lg99zPDeXgS2ufYElRHxqSsxZfKTRSuJHMq3AcR2XPUKja5fDsQsi3+zgI0itG89Ar9jEsZfmDl5AwRS8HBWekbOe+Y5Euvda4OL57AUT5eW7p6zvi7bP07jkYIEzhT9FLK4/eYhf6VOD9R+lPknI4TR/Z9a89fmleS4PFbjpVVMIaGjj9UCdrdoLIqsBdxsCXP4Nz8toBOeTcX059xvYmS6n70NEVuHLLfHkz1B/jcV1lGQkI/VqHuLwKDf7hB3Bnieuvh+xe257BCEEcIk945q6VH1y5LHuy57+hm8uktiBOxynqQ7w7PbfdrcOxYhpvuPxjqWKDy+0WTbTHqZ10mX1hnoy6TOr1av7KmXMHMq6YVFk12DkL1ioJBGmKJQbdIV7G4mOlP7Yb4Yfj4EjXGAUhnJDxCjsyBZgUsq7D0+DVZcO+p+ZQewYkb0MifEUkl+LvgsbNI+AgZbywWOIdb9vWw9ndmxP0w8UqinCo4a1pJiVmw+xqS6yMZiqzh/JXF0cuxYQGlEc8/cuOIW0aD/WVxkI+HjNYn4eiXoUteJSZ0zOogKERexAmpJe2ZaZX1dIPzLMTSFV2zg8mMFmfGr5yZmn+HvzjxllJQgyAdSDbNMOXkjximbIHEXwApwUpS1zBi9QptGmcVVGfowOHZ1mtKiXTnk0FqFMoW97jrj5OQD2zNdcPOBz5P+oQZ69KuXQ/DCdVag/hhXpA+243G/Rs4x0XWqcjbs7ZsxTL2VcZndD890Mitt6E91Fm47hBX40BGGNouPgwSufZt3KGkK0uM9IhL6inMa9mzDnfbMfknfWXkAGgM7zhoRpjphHJrzj3C1pkyiNY++0rJHdvWMH5il7UbTCINsXSO0aLveXZiba83Yyns1ViGm2ysP9pbXX2BOFgWTh7NzwJVpwqhs0ZrmZ+cMLNmB1f+cDxN6w+dG44QGG463Z8mHuPJTK+T1Umzu22Huy13bUq6WdGLNOpq3WzRmCdnq0CNUQleGMjouXkWlaKo7oXdMAdC6IfSmhgXq9PI1SZeR2xtc3XQrr4htFvI5i92PisIQfaAwkpScjgSDqsEpzTX8oszEOUD4EcZMPDvu7/ClPeeAeNjd0N9KkUccW7wk/QoTLwxQorHTbo24COQKkxvx4ED+yAIPnB+2EMt4LjtEcCDf2BrFuUuxP0x1A7ifcdbGCACmAKS27F0w3KoHQhdJDLMswbqFcdKR1QWEIkQe07W/C4NS1f2aOfXIdwGdS+S3NLZEEzuzKFlM+pwzh0Zw6yweADqv4A0qF3l2yzb2zvEzouBUEK/ZBIrRZpN9Q0ZGZqp+kbgBUj84cpuEs49xsft/jidTR4byNPkGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01LgaoXdLP5aTwuezMdBfT6d",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the Topic select an accessible name matching its visible label",
+              "rationale": "The select #topic has no accessible name. The visible \"Topic\" label right before it (line 11) has no for attribute, so it isn't linked to the select. I can only edit the select itself, so this sets aria-label=\"Topic\", which uses the same words as the visible label. That way screen reader users hear the label, and voice control users can say what they see. A better fix outside this patch: add for=\"topic\" to the <label> on line 11, and then this aria-label can be removed. Please check it with assistive technology. This patch does not by itself make the form compliant.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 350,
+                  "name": "aria-label",
+                  "value": "Topic"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

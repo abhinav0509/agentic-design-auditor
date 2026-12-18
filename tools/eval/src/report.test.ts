@@ -181,3 +181,38 @@ describe('buildReport: hard cases', () => {
     expect(md).toMatch(/Hard fixes.*1\/2/);
   });
 });
+
+describe('buildReport: name cases', () => {
+  const r = buildReport(
+    meta,
+    [
+      score({ id: 'a', kind: 'name', correct: true }),
+      score({ id: 'b', kind: 'name', correct: false, effective: false }),
+      score({
+        id: 'q',
+        kind: 'name',
+        outcome: 'needs_input',
+        attempted: false,
+        valid: null,
+        effective: null,
+        correct: true,
+        forcedBadFix: false,
+      }),
+    ],
+    [],
+  );
+
+  it('FR-34: name fixes and their effectiveness are rated on their own; a must-ask name case counts towards restraint', () => {
+    expect(r.metrics.nameFixes).toMatchObject({ k: 1, n: 2 });
+    expect(r.metrics.nameEffectiveness).toMatchObject({ k: 1, n: 2 });
+    expect(r.metrics.restraint).toMatchObject({ k: 1, n: 1 });
+    expect(r.metrics.validity.n).toBe(0);
+    expect(r.metrics.hardFixes.n).toBe(0);
+  });
+
+  it('FR-34: shows them in the markdown', () => {
+    const md = renderMarkdown(r);
+    expect(md).toMatch(/Name fixes.*1\/2/);
+    expect(md).toMatch(/Name fixes that work.*1\/2/);
+  });
+});

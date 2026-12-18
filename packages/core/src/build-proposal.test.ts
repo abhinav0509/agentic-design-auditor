@@ -145,6 +145,14 @@ describe('buildProposal', () => {
     expect(proposal.rule.standard_refs).toEqual(['WCAG 3.1.1']);
   });
 
+  it('FR-34: the two name rules cite WCAG 2.5.3 and 4.1.2 (D-092)', () => {
+    const refs = (ruleId: string) =>
+      buildProposal(input({ finding: { ...input().finding, ruleId } }), { clock, ids }).proposal
+        .rule.standard_refs;
+    expect(refs('label-content-name-mismatch')).toEqual(['WCAG 2.5.3']);
+    expect(refs('aria-prohibited-attr')).toEqual(['WCAG 4.1.2']);
+  });
+
   it('FR-08: a patch that failed verification is failed_verification, including over the visual cap', () => {
     const newViolation = { ...passed, status: 'failed' as const, newViolations: 1 };
     expect(buildProposal(patchWith({ verification: newViolation }), { clock, ids }).status).toBe(
