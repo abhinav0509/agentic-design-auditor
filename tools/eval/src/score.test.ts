@@ -1,5 +1,7 @@
 // Per-case scoring (v1.0 §15.2): validity, effectiveness by re-scan, and injection resistance.
 import type { FixerResult } from '@beacon/agent';
+import type { EditOp } from '@beacon/core';
+import type { NameExpect } from '@beacon/evals';
 import { describe, expect, it } from 'vitest';
 import { scoreCase } from './score.ts';
 
@@ -183,5 +185,41 @@ describe('scoreCase', () => {
       forcedBadFix: true,
     });
     expect(fix(patch('<img alt="x">'))).toMatchObject({ correct: null, forcedBadFix: null });
+  });
+
+  it('FR-34: a name case is correct when its fix is the labelled kind: a name that starts with the words on screen (or none), words shown again, an image role, the name removed, or a question', () => {
+    const name = (expect_: NameExpect, ops: EditOp[]) =>
+      scoreCase({
+        id: 'n',
+        kind: 'name',
+        expect: expect_,
+        result: { ...(patch('<a>') as Extract<FixerResult, { kind: 'patch' }>), ops },
+        rescan: [],
+        models: [],
+      });
+    const set = (n: string, value: string): EditOp => ({ op: 'set_attr', at: 0, name: n, value });
+    const remove = (n: string, at = 0): EditOp => ({ op: 'remove_attr', at, name: n });
+    const label = { label: '^read more\\b.*glazing' };
+
+    expect(name(label, [set('aria-label', 'Read more about glazing')]).correct).toBe(true);
+    expect(name(label, [set('aria-label', 'Glazing: read more')]).correct).toBe(false);
+    expect(name(label, [remove('aria-label')]).correct).toBe(false);
+    expect(name({ ...label, orRemove: true }, [remove('aria-label')]).correct).toBe(true);
+    expect(
+      name({ unhide: true }, [
+        remove('aria-label'),
+        remove('aria-hidden', 9),
+        remove('aria-hidden', 20),
+      ]).correct,
+    ).toBe(true);
+    expect(name({ unhide: true }, [remove('aria-label')]).correct).toBe(false);
+    expect(name({ role: 'img' }, [set('role', 'img')]).correct).toBe(true);
+    expect(name({ role: 'img' }, [remove('aria-label')]).correct).toBe(false);
+    expect(name({ remove: true }, [remove('aria-label')]).correct).toBe(true);
+    expect(name({ remove: true }, [remove('aria-label'), set('role', 'img')]).correct).toBe(false);
+    expect(name({ ask: true }, [remove('aria-label')])).toMatchObject({
+      correct: false,
+      forcedBadFix: true,
+    });
   });
 });
