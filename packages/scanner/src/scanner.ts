@@ -7,14 +7,25 @@ import axe from 'axe-core';
 import type { BrowserContext, Page } from 'playwright';
 import { checkUrl, guardResolver } from './url-safety.ts';
 
-export type RuleId = 'html-has-lang' | 'image-alt' | 'label';
+export type RuleId =
+  | 'html-has-lang'
+  | 'image-alt'
+  | 'label'
+  | 'label-content-name-mismatch'
+  | 'aria-prohibited-attr';
 
-/** axe rule -> Beacon rule. axe checks <select> under its own rule, which our label rule covers. */
+/**
+ * axe rule -> Beacon rule. axe checks <select> under its own rule, which our label rule covers.
+ * The two name rules (FR-34, D-092): a name that leaves out the visible words, and a name on an
+ * element that cannot have one.
+ */
 const ENGINE_RULES: Record<string, RuleId> = {
   'html-has-lang': 'html-has-lang',
   'image-alt': 'image-alt',
   label: 'label',
   'select-name': 'label',
+  'label-content-name-mismatch': 'label-content-name-mismatch',
+  'aria-prohibited-attr': 'aria-prohibited-attr',
 };
 
 export type Finding = {
