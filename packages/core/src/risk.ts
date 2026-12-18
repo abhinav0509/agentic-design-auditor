@@ -8,6 +8,7 @@ export type RiskReason =
   | 'generated_text'
   | 'inside_form'
   | 'low_model_confidence'
+  | 'name_changed'
   | 'patch_size'
   | 'sensitive_flow'
   | 'unverified_rule'
@@ -31,7 +32,15 @@ export type RiskInput = {
 const LEVELS: readonly RiskLevel[] = ['low', 'medium', 'high'];
 export const rank = (level: RiskLevel) => LEVELS.indexOf(level);
 
-const VERIFIED_RULES = new Set(['image-alt', 'html-has-lang', 'label']);
+const VERIFIED_RULES = new Set([
+  'image-alt',
+  'html-has-lang',
+  'label',
+  'label-content-name-mismatch',
+  'aria-prohibited-attr',
+]);
+/** A fix of these changes what assistive technology announces, so a person always looks (FR-34). */
+const NAME_RULES = new Set(['label-content-name-mismatch', 'aria-prohibited-attr']);
 const GENERATED_TEXT_ATTRS = new Set(['alt', 'aria-label']);
 const SENSITIVE_PATH = /\b(?:checkout|cart|login|log-in|signin|sign-in|account|payment|pay)\b/i;
 const VISUAL_DIFF_THRESHOLD = 0.01;
@@ -53,6 +62,7 @@ export function ruleRisk(ruleId: string, ops: EditOp[], context: RiskContext): R
       ? LOW
       : { level: 'medium', reasons: ['decorative_not_confirmed'] };
   });
+  if (NAME_RULES.has(ruleId)) parts.push({ level: 'medium', reasons: ['name_changed'] });
   return maxRisk([LOW, ...parts]);
 }
 
