@@ -1,6 +1,6 @@
 // Fix previews from the URL alone (FR-29, D-056): the URL-only report shows the fix Beacon would make
 // for each fixable finding, without the client's code. Each fix job runs on a one-page "checkout"
-// built from the live page: the HTML as served, and the scan's crop of an image under that image's
+// built from the live page: the HTML as served (or as rendered, FR-33), and the scan's crop of an image under that image's
 // path, so the fixer can see it. The verifier checks the fix on that copy. Nothing is a proposal:
 // applying a fix needs the site's code, which comes after the client agrees (repo access).
 import type { FixerLimits, LlmClient } from '@beacon/agent';
@@ -14,7 +14,7 @@ import {
   savePreview,
   type Sql,
 } from '@beacon/db';
-import { repoPathOf } from '@beacon/mapper';
+import { mapFinding, repoPathOf } from '@beacon/mapper';
 import type { Finding } from '@beacon/scanner';
 import type { SiteFiles } from '@beacon/verifier';
 import { createHash } from 'node:crypto';
@@ -26,6 +26,20 @@ function pageFile(url: string): string {
   const path = repoPathOf(new URL(url)) ?? '';
   if (path === '' || path.endsWith('/')) return `${path}index.html`;
   return path.endsWith('.html') ? path : `${path}.html`;
+}
+
+/**
+ * The copy a fix is made on: the HTML as served when the element is in it, else the page as
+ * rendered, for a client-rendered site whose served HTML is an empty shell (FR-33, D-091).
+ */
+function copyOf(
+  page: { url: string; served: string; rendered?: string | null },
+  finding: { target: string; html: string },
+): string {
+  const found = (html: string) =>
+    mapFinding({ files: { [pageFile(page.url)]: html }, pageUrl: page.url, served: html, finding })
+      .mapped;
+  return page.rendered && !found(page.served) && found(page.rendered) ? page.rendered : page.served;
 }
 
 /** The changed lines of a one-hunk diff: what the element is now and what the fix makes it. */
@@ -99,7 +113,8 @@ export async function previewFixes(
             tx<{ crop: string | null }[]>`
           select evidence->>'crop' as crop from findings where id = ${input.findingId}`,
         );
-        const files: SiteFiles = { [pageFile(input.page.url)]: input.page.served };
+        const html = copyOf(input.page, input.finding);
+        const files: SiteFiles = { [pageFile(input.page.url)]: html };
         // The fixer sees an image through the scan's crop of it on the live page.
         const src = /\ssrc="([^"]*)"/.exec(input.finding.html)?.[1]?.replaceAll('&amp;', '&');
         const crop = stored?.crop ? await deps.blobs.get(stored.crop) : null;
@@ -108,12 +123,9 @@ export async function previewFixes(
 
         const result = await runFixJob(deps, {
           runId,
-          // The served HTML's hash stands in for a commit: the content the fix was made against.
-          site: {
-            files,
-            commitSha: createHash('sha1').update(input.page.served).digest('hex'),
-          },
-          page: input.page,
+          // The copy's hash stands in for a commit: the content the fix was made against.
+          site: { files, commitSha: createHash('sha1').update(html).digest('hex') },
+          page: { ...input.page, served: html },
           finding: input.finding as Finding,
         });
         await app(async (tx) => {
