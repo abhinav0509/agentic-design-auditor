@@ -37,7 +37,7 @@ It works from start to finish on a small shop I set up for testing. On real site
 - From a site's address alone, it makes a report to share: each problem with a screenshot of where it is, what a screen reader says now, and the fix already tried on a copy of the page.
 - A hosted app lets people sign in with GitHub, prove a site is theirs and watch a scan run. A public page lets anyone watch it check the test shop. It goes online next.
 
-- It can fix three kinds of problem: missing image descriptions, missing form labels and a missing page language. It reports the rest, such as weak contrast, without fixing them.
+- It can fix five kinds of problem: missing image descriptions, missing form labels, a missing page language, a spoken name that leaves out the words on screen, and a name where none is allowed. It reports the rest, such as weak contrast, without fixing them.
 - It can only send fixes to sites made of plain HTML files.
 - When it asks a question, you can answer it on the review page, and it tries again with your answer.
 

@@ -88,6 +88,10 @@ The alt text and label text must be written in the document's language. For page
 
 **FR-32 (D-090, 2026-12-13):** a free check from a URL needs no proof. Anyone who confirms they own the site or have the owner's permission gets a capped scan (10 public pages, one per site per day) and a private report, with tested fixes for at most three kinds of issue. Proof (FR-04a) is still needed before a full scan with fixes, and before anything reaches a repository.
 
+**FR-33 (D-091, 2026-12-18):** when a page's served HTML does not hold the flagged element (a site built in the browser by JavaScript), a URL-only fix preview is made and verified on the page as rendered. That copy is made inert: scripts emptied, event handlers and frame sources dropped, the site's own readable style sheets inlined. A preview on it is never a patch to the site's code.
+
+**FR-34 (D-092, 2026-12-18):** two more rules are fixable. `label-content-name-mismatch` (WCAG 2.5.3): the name must start with the words on screen, or the name is removed when those words are enough. `aria-prohibited-attr` (WCAG 4.1.2): words hidden from screen readers are shown again, a drawing that means something is named as an image, or a decorative name is removed. The guard allows only `aria-label`, `aria-labelledby`, removing `aria-hidden` and adding `role="img"`, and every such fix is at least medium risk.
+
 ### 2.2 SSRF: enforce at the network layer, not just in app code
 
 Playwright loads sub-resources, redirects, iframes and websockets that an app-level URL check never sees.
