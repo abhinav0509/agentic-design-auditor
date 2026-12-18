@@ -3,7 +3,7 @@
 // so a crashed run resumes from the database without scanning again.
 import { blobRef, fingerprint, type DomainError, type RawFinding } from '@beacon/core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { savePageScan } from './scans.ts';
+import { loadFixJob, savePageScan } from './scans.ts';
 import { asApp, createTestDb, seedOrg, type TestDb } from './test-db.ts';
 
 const ORG = '00000000-0000-4000-8000-0000000000f1';
@@ -234,4 +234,32 @@ it('FR-29: refuses a crop ref that is not a blob ref', async () => {
   ).catch((e: unknown) => e);
 
   expect((error as DomainError).code).toBe('INVALID_BLOB_REF');
+});
+
+it('FR-33: stores the page as rendered, and a fix job loads it with the page (D-091)', async () => {
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'scanning', 'abc', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  const rendered = '<!DOCTYPE html>\n<html\n><body\n><img\n src="a.jpg"\n></body></html>';
+  const found = finding('image-alt', 'img', '<img src="a.jpg">');
+
+  await asApp(db.sql, ORG, (tx) =>
+    savePageScan(tx, {
+      orgId: ORG,
+      runId,
+      url: URL_,
+      served: '<div id="root"></div>',
+      rendered,
+      text: '',
+      findings: [found],
+    }),
+  );
+
+  const job = await asApp(db.sql, ORG, (tx) =>
+    loadFixJob(tx, { runId, fingerprint: fingerprint(found) }),
+  );
+  expect(job.page).toEqual({ url: URL_, served: '<div id="root"></div>', rendered, text: '' });
 });
