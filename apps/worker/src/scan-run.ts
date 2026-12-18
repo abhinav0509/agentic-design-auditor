@@ -98,7 +98,7 @@ export async function scanRun(
       await asApp(deps.sql, orgId, (tx) => savePageError(tx, { orgId, runId, url, reason }));
       continue;
     }
-    const { served, text, findings, reported } = page;
+    const { served, rendered, text, findings, reported } = page;
     // Crops go to the store before the rows that point at them, so a stored ref always resolves.
     const crops: Record<string, string> = {};
     for (const c of page.crops) {
@@ -108,7 +108,17 @@ export async function scanRun(
     // The page, its flags and the model cost commit together, so a resumed run (which skips stored
     // pages) never reviews or charges a page twice.
     await asApp(deps.sql, orgId, async (tx) => {
-      await savePageScan(tx, { orgId, runId, url, served, text, findings, reported, crops });
+      await savePageScan(tx, {
+        orgId,
+        runId,
+        url,
+        served,
+        rendered,
+        text,
+        findings,
+        reported,
+        crops,
+      });
       if (review?.flags)
         await savePageReview(tx, { orgId, runId, url, flags: review.flags, usage: review.usage });
       else if (review) await recordModelUsage(tx, { orgId, runId, usage: review.usage });

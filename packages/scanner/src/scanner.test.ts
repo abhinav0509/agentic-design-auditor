@@ -175,7 +175,7 @@ describe('scanPageContent', { timeout: 60_000 }, () => {
     expect(rendered).toContain('.brand { color: rgb(1, 2, 3); }');
     expect(rendered).not.toContain('href="/site.css"');
     // Each start tag ends its line, so a one-line app shell still gives short lines to read and diff.
-    expect(rendered.split('\n').every((l) => l.length < 200)).toBe(true);
+    expect((rendered ?? '').split('\n').every((l) => l.length < 200)).toBe(true);
   });
 
   it('FR-29: keeps every other axe violation for the report, with help text and WCAG tags', async () => {

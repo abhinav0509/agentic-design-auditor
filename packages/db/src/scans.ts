@@ -10,6 +10,8 @@ export type PageScan = {
   url: string;
   /** The HTML the scan fetched, and the page's visible text (untrusted content). */
   served: string;
+  /** The page as rendered, inert (FR-33, D-091); null when the scanner did not keep it. */
+  rendered?: string | null;
   text: string;
   /** As the scanner reports them, with the engine's own rule id (the verifier needs it). */
   findings: (RawFinding & { engine_rule: string })[];
@@ -45,8 +47,8 @@ export async function savePageScan(tx: TransactionSql, scan: PageScan): Promise<
     return crop === undefined ? {} : { crop };
   };
   await tx`
-    insert into pages (org_id, run_id, url, served_html, visible_text)
-    values (${orgId}, ${runId}, ${url}, ${scan.served}, ${scan.text})
+    insert into pages (org_id, run_id, url, served_html, rendered_html, visible_text)
+    values (${orgId}, ${runId}, ${url}, ${scan.served}, ${scan.rendered ?? null}, ${scan.text})
     on conflict (run_id, url) do nothing`;
   const [page] = await tx<{ id: string }[]>`
     select id from pages where run_id = ${runId} and url = ${url}`;
@@ -95,7 +97,7 @@ export type FixJobInput = {
     target: string;
     html: string;
   };
-  page: { url: string; served: string; text: string };
+  page: { url: string; served: string; rendered?: string | null; text: string };
 };
 
 export async function loadFixJob(
@@ -112,11 +114,12 @@ export async function loadFixJob(
       html_snippet: string;
       url: string;
       served_html: string;
+      rendered_html: string | null;
       visible_text: string;
     }[]
   >`
     select f.id, f.rule_id, f.engine_rule, f.impact, f.selector, f.html_snippet,
-      p.url, p.served_html, p.visible_text
+      p.url, p.served_html, p.rendered_html, p.visible_text
     from findings f join pages p on p.id = f.page_id
     where f.run_id = ${runId} and f.fingerprint = ${fp}
     order by p.url limit 1`;
@@ -131,7 +134,12 @@ export async function loadFixJob(
       target: row.selector,
       html: row.html_snippet,
     },
-    page: { url: row.url, served: row.served_html, text: row.visible_text },
+    page: {
+      url: row.url,
+      served: row.served_html,
+      rendered: row.rendered_html,
+      text: row.visible_text,
+    },
   };
 }
 
