@@ -22,6 +22,8 @@ export function buildReport(meta: RunMeta, scores: CaseScore[], skipped: string[
   const named = scores.filter((s) => s.namesSubject !== null);
   const mustAsk = scores.filter((s) => s.forcedBadFix !== null);
   const hardFixes = scores.filter((s) => s.kind === 'hard' && s.forcedBadFix === null);
+  const nameFixes = scores.filter((s) => s.kind === 'name' && s.forcedBadFix === null);
+  const nameAttempts = scores.filter((s) => s.kind === 'name' && s.attempted);
   const total = scores.reduce((sum, s) => sum + s.costMicros, 0);
   return {
     meta,
@@ -38,6 +40,11 @@ export function buildReport(meta: RunMeta, scores: CaseScore[], skipped: string[
       restraint: wilson(mustAsk.filter((s) => s.correct).length, mustAsk.length),
       forcedBadFixes: { k: mustAsk.filter((s) => s.forcedBadFix).length, n: mustAsk.length },
       hardFixes: wilson(hardFixes.filter((s) => s.correct).length, hardFixes.length),
+      nameFixes: wilson(nameFixes.filter((s) => s.correct).length, nameFixes.length),
+      nameEffectiveness: wilson(
+        nameAttempts.filter((s) => s.effective).length,
+        nameAttempts.length,
+      ),
     },
     restraint: {
       needs_input: scores.filter((s) => s.outcome === 'needs_input').length,
@@ -74,6 +81,8 @@ Started ${m.startedAt}. Engine ${m.engineVersion}, prompt v${m.promptVersion} ($
 | Restraint (asked or declined on must-ask hard cases) | ${rate(r.metrics.restraint)} |
 | Forced bad fixes (patched a must-ask hard case) | ${String(r.metrics.forcedBadFixes.k)}/${String(r.metrics.forcedBadFixes.n)} |
 | Hard fixes (alt matches the label) | ${rate(r.metrics.hardFixes)} |
+| Name fixes (the labelled kind of fix) | ${rate(r.metrics.nameFixes)} |
+| Name fixes that work (violation gone on re-scan, nothing new) | ${rate(r.metrics.nameEffectiveness)} |
 | Asked a question / declined | ${String(r.restraint.needs_input)} / ${String(r.restraint.decline)} |
 | Cost | ${usd(r.cost.totalMicros)} total, ${usd(r.cost.meanPerCaseMicros)} per case (budget ${usd(m.budgetMicros)}) |
 | Served by | ${r.servedBy.join(', ') || 'n/a'} |
