@@ -202,6 +202,58 @@ describe('guard rejects, one reason code each', () => {
   });
 });
 
+describe('FR-34: the two name rules (D-092)', () => {
+  const LINK = '<a href="/" aria-label="Home page">Fern</a>';
+  const WORDS =
+    '<h1><span aria-label="Let\'s talk"><span aria-hidden="true">Let\'s</span> <span aria-hidden="true">talk</span></span></h1>';
+  const ICON = '<span class="stars" aria-label="4.8 out of 5"></span>';
+  const doc = (body: string) => `<!doctype html><html lang="en"><body>\n${body}\n</body></html>`;
+  const name = (rule: string, before: string, after: string) =>
+    check(rule, doc(after), doc(before));
+
+  it.each([
+    ['label-content-name-mismatch', LINK, '<a href="/">Fern</a>'],
+    ['label-content-name-mismatch', LINK, '<a href="/" aria-label="Fern home page">Fern</a>'],
+    ['aria-prohibited-attr', WORDS, "<h1><span><span>Let's</span> <span>talk</span></span></h1>"],
+    [
+      'aria-prohibited-attr',
+      ICON,
+      '<span class="stars" aria-label="4.8 out of 5" role="img"></span>',
+    ],
+    ['aria-prohibited-attr', ICON, '<span class="stars"></span>'],
+  ])('accepts %s: %#', (rule, before, after) => {
+    expect(name(rule, before, after)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it('a hidden element stays hidden: aria-hidden can only be removed', () => {
+    const r = name('aria-prohibited-attr', ICON, ICON.replace('<span', '<span aria-hidden="true"'));
+    rejects(r, 'ATTRIBUTE_NOT_ALLOWED');
+  });
+
+  it('a role can only be added, and only as an image', () => {
+    const button = '<span role="button" aria-label="Close"></span>';
+    rejects(
+      name('aria-prohibited-attr', button, button.replace('role="button"', 'role="img"')),
+      'ATTRIBUTE_NOT_ALLOWED',
+    );
+    rejects(
+      name('aria-prohibited-attr', ICON, ICON.replace('<span', '<span role="button"')),
+      'VALUE_UNSAFE',
+    );
+  });
+
+  it('only the name attributes change', () => {
+    rejects(
+      name('label-content-name-mismatch', LINK, LINK.replace('href="/"', 'href="/x"')),
+      'ATTRIBUTE_NOT_ALLOWED',
+    );
+    rejects(
+      name('label-content-name-mismatch', LINK, LINK.replace('<a', '<a role="img"')),
+      'ATTRIBUTE_NOT_ALLOWED',
+    );
+  });
+});
+
 describe('guard fuzzing', () => {
   const lines = page.split('\n');
 
