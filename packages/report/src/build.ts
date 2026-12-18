@@ -159,6 +159,8 @@ const FIXABLE: Record<string, string[]> = {
   'image-alt': ['WCAG 1.1.1'],
   label: ['WCAG 1.3.1', 'WCAG 4.1.2'],
   'html-has-lang': ['WCAG 3.1.1'],
+  'label-content-name-mismatch': ['WCAG 2.5.3'],
+  'aria-prohibited-attr': ['WCAG 4.1.2'],
 };
 
 /** axe tags such as `wcag244` become "WCAG 2.4.4"; references only, never a claim. */
