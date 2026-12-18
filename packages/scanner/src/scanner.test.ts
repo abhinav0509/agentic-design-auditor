@@ -49,6 +49,12 @@ const extra: Record<string, { html: string; headers?: Record<string, string>; ty
       '\'<main><a href="/" class="brand" aria-label="Home page" onclick="go()">Fern</a></main>\'</script></body></html>',
   },
   'site.css': { html: '.brand { color: rgb(1, 2, 3); }', type: 'text/css' },
+  'name-mismatch': { html: doc('<main><a href="/" aria-label="Home page">Fern</a></main>') },
+  'name-prohibited': {
+    html: doc(
+      '<main><h1><span aria-label="Let\'s talk"><span aria-hidden="true">Let\'s talk</span></span></h1></main>',
+    ),
+  },
   'strict-csp': {
     html: doc('<img src="x.png">'),
     headers: { 'content-security-policy': "default-src 'none'; script-src 'none'" },
@@ -141,6 +147,15 @@ describe('scanPage', { timeout: 60_000 }, () => {
   it('reports an unlabelled <select> under label, keeping the engine rule select-name', async () => {
     expect(await scanPage(context, url('select-only'))).toMatchObject([
       { rule_id: 'label', engine_rule: 'select-name' },
+    ]);
+  });
+
+  it('FR-34: a name that leaves out the visible words, and a name where none is allowed, are findings (D-092)', async () => {
+    expect(await scanPage(context, url('name-mismatch'))).toMatchObject([
+      { rule_id: 'label-content-name-mismatch', engine_rule: 'label-content-name-mismatch' },
+    ]);
+    expect(await scanPage(context, url('name-prohibited'))).toMatchObject([
+      { rule_id: 'aria-prohibited-attr', engine_rule: 'aria-prohibited-attr' },
     ]);
   });
 
