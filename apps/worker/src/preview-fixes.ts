@@ -42,13 +42,18 @@ function copyOf(
   return page.rendered && !found(page.served) && found(page.rendered) ? page.rendered : page.served;
 }
 
-/** The changed lines of a one-hunk diff: what the element is now and what the fix makes it. */
-function beforeAfter(diff: string): { before: string; after: string } {
+/**
+ * The changed lines of a one-hunk diff: what the element is now and what the fix makes it. On the
+ * rendered copy each start tag ends its line just before its `>` (D-091), so a changed line is
+ * whatever came before, then the tag: keep the tag, closed.
+ */
+function beforeAfter(diff: string, rendered: boolean): { before: string; after: string } {
   const lines = diff.split('\n');
+  const tag = (l: string) => (rendered ? `${l.slice(Math.max(0, l.lastIndexOf('<')))}>` : l);
   const pick = (sign: string) =>
     lines
       .filter((l) => l.startsWith(sign) && !l.startsWith(`${sign}${sign}${sign}`))
-      .map((l) => l.slice(1))
+      .map((l) => tag(l.slice(1)))
       .join('\n');
   return { before: pick('-'), after: pick('+') };
 }
@@ -139,7 +144,7 @@ export async function previewFixes(
                 ruleId: p.rule.id,
                 title: p.title,
                 rationale: p.rationale,
-                ...beforeAfter(p.change.diff),
+                ...beforeAfter(p.change.diff, html !== input.page.served),
                 announcedBefore: result.announced?.before ?? null,
                 announcedAfter: result.announced?.after ?? null,
                 verified: result.status === 'pending',
