@@ -1,5 +1,6 @@
 // The fix-job queue (v1.0 §9.1 step 6, §9.2, NFR-03, D-037): one job per mapped finding in a run,
 // keyed by (run_id, fingerprint), claimed and finished in Postgres under RLS.
+import type { ErrorCode } from '@beacon/core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { claimFixJob, enqueueFixJob, finishFixJob, type ClaimedFixJob } from './jobs.ts';
 import { asApp, createTestDb, seedOrg, type TestDb } from './test-db.ts';
@@ -205,4 +206,25 @@ it('FR-32: a claim limited to some findings takes only those, and leaves the res
   const queued = await db.sql`
     select fingerprint from fix_jobs where run_id = ${runId} and status = 'queued' order by 1`;
   expect(queued).toEqual([{ fingerprint: 'fp-a' }, { fingerprint: 'fp-b' }]);
+});
+
+it('FR-35: a failed job keeps why it failed, and a retry that works clears it', async () => {
+  const runId = await newRun();
+  const job = await asApp(db.sql, ORG, (tx) =>
+    enqueueFixJob(tx, { orgId: ORG, runId, fingerprint: 'fp-why' }),
+  );
+  const attempt = async (end: { outcome: 'done' } | { outcome: 'error'; code: ErrorCode }) => {
+    const claimed = await asApp(db.sql, ORG, (tx) => claimFixJob(tx, { runId }));
+    await asApp(db.sql, ORG, (tx) =>
+      finishFixJob(tx, { id: job.id, attempt: claimed?.attempts ?? 0, ...end }),
+    );
+    const [row] = await db.sql`select status, error_code from fix_jobs where id = ${job.id}`;
+    return row;
+  };
+
+  expect(await attempt({ outcome: 'error', code: 'MODEL_NO_CREDIT' })).toEqual({
+    status: 'queued',
+    error_code: 'MODEL_NO_CREDIT',
+  });
+  expect(await attempt({ outcome: 'done' })).toEqual({ status: 'done', error_code: null });
 });

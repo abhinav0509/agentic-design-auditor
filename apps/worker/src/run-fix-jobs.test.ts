@@ -2,6 +2,7 @@
 // job, run the fix job on the stored page and the checkout, save its proposal and finish the job.
 // One run end to end, scan to stored proposal. No real model: FakeLlm scripts every turn.
 import { FakeLlm, toolUse } from '@beacon/agent/testing';
+import { DomainError } from '@beacon/core';
 import { InMemoryBlobStore } from '@beacon/core/testing';
 import { ensureOperator } from '@beacon/db';
 import { createTestDb, seedOrg, type TestDb } from '@beacon/db/testing';
@@ -215,3 +216,13 @@ describe('editAndApprove (FR-24)', () => {
     expect(await statusOf(fix.id)).toBe('pending');
   }, 60_000);
 });
+
+it('FR-35: a fix job for the code keeps the reason the AI service failed', async () => {
+  const runId = await scannedRun();
+  const down = () => new DomainError('MODEL_UNAVAILABLE', 'overloaded');
+
+  await fixRun(runId, new FakeLlm([down(), down()]));
+
+  const jobs = await db.sql`select status, error_code from fix_jobs where run_id = ${runId}`;
+  expect(jobs).toEqual([{ status: 'failed', error_code: 'MODEL_UNAVAILABLE' }]);
+}, 60_000);

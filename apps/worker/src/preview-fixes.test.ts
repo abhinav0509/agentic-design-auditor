@@ -1,5 +1,6 @@
 // Fix previews from the URL alone (FR-29, D-056): no repo. The fixer works on the page as served and
 // sees images through the scan's crops of the live page; the verifier checks the fix on that copy.
+import { noModel } from '@beacon/agent';
 import { FakeLlm, toolUse } from '@beacon/agent/testing';
 import { InMemoryBlobStore } from '@beacon/core/testing';
 import { asApp, loadReportInput } from '@beacon/db';
@@ -341,4 +342,27 @@ it('FR-33: a fix on the rendered copy shows the element’s start tag as it is a
       after: '<input type="text" name="q" aria-label="Search">',
     }),
   ]);
+}, 120_000);
+
+it('FR-35: when the AI service fails, the run still ends and each job keeps the reason', async () => {
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  const blobs = new InMemoryBlobStore();
+  await scanRun({ sql: db.sql, context, blobs }, { orgId: ORG, runId, urls: [URL_] });
+
+  await previewFixes(
+    { sql: db.sql, browser, llm: noModel, clock, ids, blobs },
+    { orgId: ORG, runId },
+  );
+
+  const jobs = await db.sql`select status, error_code from fix_jobs where run_id = ${runId}`;
+  expect(jobs).toEqual([{ status: 'failed', error_code: 'MODEL_KEY_MISSING' }]);
+  const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+  expect(input.unwritten).toEqual(['image-alt']);
+  const [status] = await db.sql`select status from scan_runs where id = ${runId}`;
+  expect(status).toEqual({ status: 'ready' });
 }, 120_000);

@@ -1,6 +1,6 @@
 // Share links for the URL-only report (FR-27, D-044): a link names one run, expires and can be
 // revoked; only the token's hash is stored, and holding a token reveals that one link, nothing else.
-import { blobRef } from '@beacon/core';
+import { blobRef, fingerprint, type RawFinding } from '@beacon/core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
   createReportLink,
@@ -244,4 +244,29 @@ it('D-076: a report names the member who asked for the scan, and never anyone ou
   await db.sql`update users set name = 'Bo Outsider' where email = ${outsider}`;
   await db.sql`update scan_runs set requested_by = ${outsider} where id = ${run}`;
   expect(await sender()).toBeNull();
+});
+
+it('FR-35: the report learns which problems a fix could not be written for, without the reason', async () => {
+  const runId = seed['run'] ?? '';
+  const url = 'https://example.test/unwritten';
+  const found = (rule_id: string, target: string) => ({
+    page_url: url,
+    rule_id,
+    engine_rule: rule_id,
+    impact: 'critical',
+    target,
+    html: `<${target}>`,
+  });
+  const findings = [found('label', 'input'), found('image-alt', 'img')];
+  await asApp(db.sql, ORG, (tx) =>
+    savePageScan(tx, { orgId: ORG, runId, url, served: '', text: '', findings }),
+  );
+  await db.sql`
+    update fix_jobs set status = 'failed', error_code = 'MODEL_KEY_REJECTED'
+    where run_id = ${runId} and fingerprint = ${fingerprint(findings[0] as RawFinding)}`;
+
+  const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+
+  expect(input.unwritten).toEqual(['label']);
+  expect(JSON.stringify(input)).not.toContain('MODEL_KEY_REJECTED');
 });
