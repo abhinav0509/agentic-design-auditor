@@ -3,6 +3,7 @@ export * from './audit-chain.ts';
 export * from './blob.ts';
 export * from './build-proposal.ts';
 export * from './claims.ts';
+export * from './contrast.ts';
 export * from './decision.ts';
 export * from './edit-ops.ts';
 export * from './errors.ts';
