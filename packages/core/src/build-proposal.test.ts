@@ -232,3 +232,58 @@ describe('buildProposal', () => {
     ).toThrow(/blob ref/i);
   });
 });
+
+it('FR-18: a colour fix is a patch to the style sheet, high risk, with its reference', () => {
+  const css = 'body{margin:0}\n.price{color:#a8643a}\n';
+  const { proposal, status } = buildProposal(
+    input({
+      finding: {
+        ruleId: 'color-contrast',
+        impact: 'serious',
+        selector: '.price',
+        pageUrl: 'https://example.com/shop',
+      },
+      file: {
+        path: 'style.css',
+        source: css,
+        baseHash: `sha256:${'b'.repeat(64)}`,
+        commitSha: 'abc1234',
+      },
+      result: {
+        kind: 'colour',
+        title: 'Make faint text easier to read',
+        rationale: 'It was 4.1 to 1.',
+        after: css.replace('#a8643a', '#a05d33'),
+        pageUrls: ['https://example.com/shop'],
+        verification: passed,
+      },
+    }),
+    { clock, ids },
+  );
+  expect(status).toBe('pending');
+  expect(proposal).toMatchObject({
+    kind: 'patch',
+    rule: { id: 'color-contrast', standard_refs: ['WCAG 1.4.3'] },
+    target: { file: 'style.css', range: { start_line: 2, end_line: 2 } },
+    risk: { level: 'high', reasons: ['colour_change'], reversible: true },
+    confidence: 1,
+    question: null,
+  });
+  expect(proposal.change?.diff).toContain('+.price{color:#a05d33}');
+
+  const failed = buildProposal(
+    input({
+      finding: { ...input().finding, ruleId: 'color-contrast' },
+      result: {
+        kind: 'colour',
+        title: 't',
+        rationale: 'r',
+        after: `${SOURCE}x`,
+        pageUrls: [],
+        verification: { ...passed, status: 'failed', newViolations: 1 },
+      },
+    }),
+    { clock, ids },
+  );
+  expect(failed.status).toBe('failed_verification');
+});
