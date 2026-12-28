@@ -818,3 +818,41 @@ it('FR-32: the sign-in page offers a free check when there is one', async () => 
   check = undefined;
   expect(text(await call('GET', '/', null))).not.toContain('href="/check"');
 });
+
+it('FR-35: when the AI service fails, the demo and the free check say the fixes could not be written', async () => {
+  const { site, run, org } = await liveRun('https://down.example.test/');
+  const [page] = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url) values (${org}, ${run}, 'https://down.example.test/')
+    returning id`;
+  const [finding] = await db.sql<{ id: string }[]>`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet) values
+      (${org}, ${run}, ${page?.id ?? ''}, 'd1', 'image-alt', 'critical', 'img', '<img>')
+    returning id`;
+  await db.sql`
+    insert into fix_jobs (org_id, run_id, fingerprint, status, error_code) values
+      (${org}, ${run}, 'd1', 'failed', 'MODEL_KEY_REJECTED'),
+      (${org}, ${run}, 'd2', 'failed', 'MODEL_KEY_REJECTED')`;
+  await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
+  try {
+    demo = { orgId: org, siteId: site };
+    check = { orgId: org };
+    for (const path of ['/demo', `/check/${site}`]) {
+      const none = text(await call('GET', path, null));
+      expect(none, path).toContain(
+        'Checked 1 page and found 1 problem. Tenji could not write fixes this time.',
+      );
+      expect(none, path).not.toContain('No repairs this time');
+      expect(none, path).not.toContain('MODEL_KEY_REJECTED');
+    }
+    await db.sql`
+      insert into fix_previews (org_id, run_id, finding_id, rule_id, title, rationale, before_html, after_html, verified)
+      values (${org}, ${run}, ${finding?.id ?? ''}, 'image-alt', 'Add alt text', 'r', '<img>', '<img alt="x">', true)`;
+    const some = text(await call('GET', '/demo', null));
+    expect(some).toContain('1 fix tested on a copy of the page');
+    expect(some).toContain('2 more could not be written this time');
+  } finally {
+    await db.sql`update scan_runs set started_at = ${NOW} where id = ${run}`;
+    demo = undefined;
+    check = undefined;
+  }
+});

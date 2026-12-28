@@ -971,3 +971,40 @@ describe('renderReport: one cause, one entry (D-085)', () => {
     },
   );
 });
+
+describe('fixes the AI service could not write (FR-35, D-093)', () => {
+  const PREVIEW = {
+    pageUrl: SITE,
+    ruleId: 'image-alt',
+    title: 'Add alt text to the hero photo',
+    rationale: 'It shows the shop.',
+    before: '<img>',
+    after: '<img alt="The shop">',
+    announcedBefore: null,
+    announcedAfter: null,
+    verified: true,
+    crop: null,
+  };
+
+  it('FR-35: when no fix could be written, the report says so and does not blame missing code', () => {
+    const html = render(sample({ unwritten: ['image-alt'] }));
+    expect(html).toContain(
+      'Tenji found the problems below, but could not write fixes for them this time.',
+    );
+    expect(html).toContain('The problems are real. Only the fixes are missing.');
+    expect(html).not.toContain('access to the site’s code');
+    expect(complianceClaims(html)).toEqual([]);
+  });
+
+  it('FR-35: when only some could not be written, the report says how many', () => {
+    const one = render(sample({ previews: [PREVIEW], unwritten: ['image-alt'] }));
+    expect(one).toContain('Tenji could not write 1 other fix this time.');
+    const two = render(sample({ previews: [PREVIEW], unwritten: ['image-alt', 'label'] }));
+    expect(two).toContain('Tenji could not write 2 other fixes this time.');
+    expect(two).not.toContain('could not write fixes for them');
+  });
+
+  it('FR-35: a report with nothing missing says nothing about it', () => {
+    expect(render(sample({ unwritten: [] }))).not.toContain('could not write');
+  });
+});
