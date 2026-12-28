@@ -9,6 +9,7 @@ import type {
   BetaTool,
   MessageCreateParamsNonStreaming as BetaMessageCreateParamsNonStreaming,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { DomainError, type ErrorCode } from '@beacon/core';
 import type { LlmClient, LlmRequest, LlmTurn, Message } from './llm.ts';
 import type { ModelConfig } from './models.ts';
 
@@ -61,6 +62,31 @@ function toParam(m: Message): BetaMessageParam {
   };
 }
 
+/**
+ * Why a call failed, as a stable code (FR-35). An empty balance and a spend cap come back under
+ * several statuses, so they are recognised by their type, code or words.
+ */
+function codeOf(e: unknown): ErrorCode {
+  if (e instanceof Anthropic.APIConnectionError) return 'MODEL_UNAVAILABLE';
+  if (!(e instanceof Anthropic.APIError)) return 'MODEL_ERROR';
+  const status = e.status as number | undefined;
+  if (
+    status === 402 ||
+    e.message.includes('enforced_spend_limit_reached') ||
+    /credit balance|usage limits/i.test(e.message)
+  )
+    return 'MODEL_NO_CREDIT';
+  if (status === 401 || status === 403) return 'MODEL_KEY_REJECTED';
+  return status === 408 || status === 429 || (status ?? 0) >= 500
+    ? 'MODEL_UNAVAILABLE'
+    : 'MODEL_ERROR';
+}
+
+/** Stands in when no key is set, so the reason reaches the operator like any other (FR-35). */
+export const noModel: LlmClient = {
+  complete: () => Promise.reject(new DomainError('MODEL_KEY_MISSING', 'no model key is set')),
+};
+
 export class AnthropicLlm implements LlmClient {
   private readonly api: MessagesApi;
   private readonly model: ModelConfig;
@@ -71,21 +97,25 @@ export class AnthropicLlm implements LlmClient {
   }
 
   async complete(request: LlmRequest): Promise<LlmTurn> {
-    const reply = await this.api.create({
-      model: this.model.id,
-      max_tokens: MAX_TOKENS,
-      output_config: { effort: this.model.effort },
-      // The system prompt is identical on every call, so it is the cache prefix.
-      system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
-      tools: request.tools.map((t) => ({
-        name: t.name,
-        description: t.description,
-        input_schema: t.inputSchema as BetaTool['input_schema'], // zod's JSON Schema, type: object
-      })),
-      messages: request.messages.map(toParam),
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-    });
+    const reply = await this.api
+      .create({
+        model: this.model.id,
+        max_tokens: MAX_TOKENS,
+        output_config: { effort: this.model.effort },
+        // The system prompt is identical on every call, so it is the cache prefix.
+        system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
+        tools: request.tools.map((t) => ({
+          name: t.name,
+          description: t.description,
+          input_schema: t.inputSchema as BetaTool['input_schema'], // zod's JSON Schema, type: object
+        })),
+        messages: request.messages.map(toParam),
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+      })
+      .catch((e: unknown) => {
+        throw new DomainError(codeOf(e), e instanceof Error ? e.message : String(e));
+      });
     if (reply.stop_reason === 'refusal')
       throw new Error(`model refused (${reply.stop_details?.category ?? 'no category'})`);
     if (reply.stop_reason === 'max_tokens') throw new Error('reply cut off at max_tokens');

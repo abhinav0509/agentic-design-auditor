@@ -1,6 +1,6 @@
 // The Anthropic adapter (NFR-12, NFR-05, v1.0 §9.2). No network: a fake `messages` API records the
 // request and returns canned responses. Real calls only happen in the recorded eval runs.
-import Anthropic from '@anthropic-ai/sdk';
+import { APIConnectionError, APIError } from '@anthropic-ai/sdk/error'; // errors only, no client (NFR-11)
 import type {
   BetaMessage,
   MessageCreateParamsNonStreaming as BetaMessageCreateParamsNonStreaming,
@@ -242,7 +242,7 @@ describe('AnthropicLlm', () => {
     [529, 'overloaded_error', 'overloaded', 'MODEL_UNAVAILABLE'],
     [400, 'invalid_request_error', 'messages: field required', 'MODEL_ERROR'],
   ])('FR-35: a %i %s (%s) fails with the stable code %s', async (status, type, message, code) => {
-    const error = Anthropic.APIError.generate(
+    const error = APIError.generate(
       status,
       { type: 'error', error: { type, message } },
       undefined,
@@ -254,7 +254,7 @@ describe('AnthropicLlm', () => {
   });
 
   it('FR-35: reaching the monthly spend cap is no credit, though it is sent as a 429', async () => {
-    const error = Anthropic.APIError.generate(
+    const error = APIError.generate(
       429,
       {
         type: 'error',
@@ -273,7 +273,7 @@ describe('AnthropicLlm', () => {
   });
 
   it('FR-35: no connection is an outage', async () => {
-    const error = new Anthropic.APIConnectionError({ message: 'Connection error.' });
+    const error = new APIConnectionError({ message: 'Connection error.' });
     await expect(
       new AnthropicLlm(new FakeApi(error), opus()).complete(request()),
     ).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
