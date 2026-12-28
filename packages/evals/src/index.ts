@@ -6,3 +6,4 @@ export * from './images.ts';
 export * from './hard.ts';
 export * from './review.ts';
 export * from './names.ts';
+export * from './colours.ts';

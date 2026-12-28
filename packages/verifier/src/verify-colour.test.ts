@@ -152,6 +152,21 @@ describe.concurrent('verifyColour', { timeout: 60_000 }, () => {
     expect(v.pages).toEqual(['mug.html', 'shop.html']);
   });
 
+  it.each([
+    ['the dark theme', '@media (prefers-color-scheme:dark){body{background:#1a1714}}'],
+    ['a phone', '@media (max-width:600px){body{background:#1a1714}}'],
+  ])('FR-18: a colour that turns faint only on %s fails the fix', async (_name, rule) => {
+    const css = `${CSS.replace('#a8643a', '#b8744a')}\n${rule}`;
+    const v = checked(
+      await run({
+        files: { ...SITE, 'style.css': css },
+        patch: { path: 'style.css', after: css.replace('#b8744a', '#8f5128') },
+      }),
+    );
+    expect(v).toMatchObject({ status: 'failed', reasons: ['new_violations'] });
+    expect(v.violationResolved).toBe(true);
+  });
+
   it('FR-18: a change that repaints the page is over the cap', async () => {
     const after = fix().replace('background:#f6f1e8', 'background:#ffffff');
     expect(await run({ patch: { path: 'style.css', after } })).toMatchObject({
