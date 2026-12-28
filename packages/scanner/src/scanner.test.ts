@@ -55,6 +55,12 @@ const extra: Record<string, { html: string; headers?: Record<string, string>; ty
       '<main><h1><span aria-label="Let\'s talk"><span aria-hidden="true">Let\'s talk</span></span></h1></main>',
     ),
   },
+  // axe cannot measure text on a gradient, so it leaves each of these for a person.
+  undecided: {
+    html: doc(
+      '<main style="background:linear-gradient(#fff,#000)"><h1>One</h1><p>Two</p><p>Three</p></main>',
+    ),
+  },
   'strict-csp': {
     html: doc('<img src="x.png">'),
     headers: { 'content-security-policy': "default-src 'none'; script-src 'none'" },
@@ -208,6 +214,22 @@ describe('scanPageContent', { timeout: 60_000 }, () => {
       html: '<a href="/x"></a>',
       help: 'Links must have discernible text',
       tags: expect.arrayContaining(['wcag2a', 'wcag244']) as string[],
+    });
+  });
+
+  it('FR-17: keeps every result axe could not decide, apart from the problems (addendum A.5)', async () => {
+    const { findings, reported, undecided } = await scanPageContent(context, url('undecided'));
+
+    expect([...findings, ...reported].map((r) => r.engine_rule)).not.toContain('color-contrast');
+    expect(undecided.map((u) => [u.engine_rule, u.html])).toEqual([
+      ['color-contrast', '<h1>One</h1>'],
+      ['color-contrast', '<p>Two</p>'],
+      ['color-contrast', '<p>Three</p>'],
+    ]);
+    expect(undecided[0]).toMatchObject({
+      target: 'h1',
+      help: 'Elements must meet minimum color contrast ratio thresholds',
+      reason: expect.stringContaining('gradient') as string,
     });
   });
 

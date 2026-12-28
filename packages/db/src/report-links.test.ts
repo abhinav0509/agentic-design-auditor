@@ -270,3 +270,43 @@ it('FR-35: the report learns which problems a fix could not be written for, with
   expect(input.unwritten).toEqual(['label']);
   expect(JSON.stringify(input)).not.toContain('MODEL_KEY_REJECTED');
 });
+
+it('FR-17: what the checks could not decide is stored apart from the problems, once', async () => {
+  const runId = seed['run'] ?? '';
+  const url = 'https://example.test/undecided';
+  const undecided = {
+    engine_rule: 'color-contrast',
+    target: 'h1',
+    html: '<h1>One</h1>',
+    help: 'Elements must meet minimum color contrast ratio thresholds',
+    reason: 'The background is a gradient',
+  };
+  const save = () =>
+    asApp(db.sql, ORG, (tx) =>
+      savePageScan(tx, {
+        orgId: ORG,
+        runId,
+        url,
+        served: '',
+        text: '',
+        findings: [],
+        undecided: [undecided],
+      }),
+    );
+  await save();
+  await save();
+
+  const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+
+  expect(input.undecided).toEqual([
+    {
+      pageUrl: url,
+      ruleId: 'color-contrast',
+      selector: 'h1',
+      html: '<h1>One</h1>',
+      help: undecided.help,
+      reason: undecided.reason,
+    },
+  ]);
+  expect(input.issues.filter((i) => i.pageUrl === url)).toEqual([]);
+});
