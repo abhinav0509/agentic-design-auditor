@@ -98,7 +98,7 @@ export async function scanRun(
       await asApp(deps.sql, orgId, (tx) => savePageError(tx, { orgId, runId, url, reason }));
       continue;
     }
-    const { served, rendered, text, findings, reported } = page;
+    const { served, rendered, text, findings, reported, undecided } = page;
     // Crops go to the store before the rows that point at them, so a stored ref always resolves.
     const crops: Record<string, string> = {};
     for (const c of page.crops) {
@@ -117,6 +117,7 @@ export async function scanRun(
         text,
         findings,
         reported,
+        undecided,
         crops,
       });
       if (review?.flags)

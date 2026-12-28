@@ -315,5 +315,35 @@ const PLAIN: Record<string, Plain> = {
   'aria-text': { title: 'A link or button sits inside plain text', why: ARIA },
 };
 
+/** Questions for what the checks could not decide (D-094): asked, never stated as a problem. */
+const UNDECIDED: Record<string, Plain> = {
+  'color-contrast': {
+    title: 'Is this text easy to read?',
+    why: 'The check could not measure the colours behind it. This is common when text sits on a picture or on blended colours.',
+  },
+  'video-caption': {
+    title: 'Do these videos have captions?',
+    why: 'People who are deaf need them. The check cannot watch a video.',
+  },
+  'aria-prohibited-attr': {
+    title: 'Is this item read out correctly?',
+    why: 'It has a name that some screen readers may ignore.',
+  },
+  'link-in-text-block': {
+    title: 'Can people tell this link from the text around it?',
+    why: 'Some people do not see the difference in colour.',
+  },
+  'frame-tested': {
+    title: 'Can everyone use what is inside this frame?',
+    why: 'It shows another page, which the check did not look into.',
+  },
+};
+
+export const undecidedOf = (rule: string, help: string): Plain =>
+  (Object.hasOwn(UNDECIDED, rule) ? UNDECIDED[rule] : undefined) ?? {
+    title: `Check by hand: ${help}`,
+    why: 'The check could not decide.',
+  };
+
 export const plainOf = (cause: string): Plain | undefined =>
   Object.hasOwn(PLAIN, cause) ? PLAIN[cause] : undefined;

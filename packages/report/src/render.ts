@@ -150,6 +150,7 @@ summary::marker{color:var(--ink-2)}
 .edit input[type=radio]{margin:6px 8px 6px 0;accent-color:var(--ink)}
 .notice{padding:12px 16px;border-radius:4px;background:var(--label);color:var(--ink);border:2px solid var(--yellow);font-weight:700}
 .reviewer-note{margin:0 0 16px;font-size:.9rem;color:var(--on-wall-2)}
+ul.ask{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:20px}ul.ask>.card{padding:28px 32px}
 ul.plain{padding-left:20px;color:var(--on-wall-2)}
 ul.plain li{margin:4px 0}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
@@ -474,6 +475,39 @@ ${notReviewed}
 </section>`;
 }
 
+/** What the checks could not decide (FR-17, D-094): questions, unnumbered, so none reads as a problem. */
+function undecidedSection(undecided: Report['undecided']): string {
+  const items = undecided
+    .map(
+      (u) => `<li class="card">
+<h3>${esc(u.title)}</h3>
+<p>${esc(u.why)}</p>
+<details>
+<summary>Show ${u.elements.length === 1 ? 'the element' : `the ${String(u.elements.length)} elements`}<span class="visually-hidden"> for ${esc(u.title)}</span></summary>
+<ol class="elements">
+${u.elements
+  .map(
+    (e) => `<li>
+<p class="small">On ${e.pages.map(pageLink).join(', ')}, element <code>${esc(e.selector)}</code></p>
+${e.reason ? `<p class="small">From the check: ${esc(e.reason)}</p>` : ''}
+<code class="snippet">${esc(e.html)}</code>
+</li>`,
+  )
+  .join('\n')}
+</ol>
+</details>
+</li>`,
+    )
+    .join('\n');
+  return `<section aria-labelledby="undecided">
+<h2 id="undecided">A person should check these</h2>
+<p class="note">The automated checks could not decide about these. They are not counted as problems. Someone needs to look at each one.</p>
+<ul class="ask">
+${items}
+</ul>
+</section>`;
+}
+
 /** Fixes the AI service failed to write (FR-35): said plainly, so it never reads as "no fixes". */
 function unwrittenNote(report: Report): string {
   const n = report.unwritten.length;
@@ -600,6 +634,8 @@ ${fixes.length ? fixesSection(fixes, options.cropUrl, stopOf, options.review) : 
 <h2 id="found">What the checks found</h2>
 ${issues}
 </section>
+
+${report.undecided.length ? undecidedSection(report.undecided) : ''}
 
 ${report.review ? reviewSection(report.review, options.cropUrl) : ''}
 

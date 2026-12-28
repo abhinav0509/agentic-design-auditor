@@ -110,6 +110,15 @@ export type ReportRows = {
   previews: (FixPreviewRow & { pageUrl: string })[];
   /** The rule of each fix that could not be written, once per fix (FR-35). */
   unwritten: string[];
+  /** What the checks could not decide, for a person (FR-17, addendum A.5). */
+  undecided: {
+    pageUrl: string;
+    ruleId: string;
+    selector: string;
+    html: string;
+    help: string;
+    reason: string;
+  }[];
 };
 
 /** A run as the report reads it, under the caller's org (asApp with the link's org). */
@@ -180,7 +189,13 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     select (select f.rule_id from findings f
       where f.run_id = j.run_id and f.fingerprint = j.fingerprint limit 1) as rule_id
     from fix_jobs j where j.run_id = ${runId} and j.status = 'failed' order by rule_id`;
+  const undecided = await tx<ReportRows['undecided']>`
+    select p.url as "pageUrl", u.engine_rule as "ruleId", u.target as selector, u.html, u.help, u.reason
+    from pages p, jsonb_to_recordset(p.undecided)
+      as u(engine_rule text, target text, html text, help text, reason text)
+    where p.run_id = ${runId} order by p.url`;
   return {
+    undecided: [...undecided],
     previews: [...previews],
     unwritten: unwritten.map((r) => r.rule_id),
     siteUrl: run.base_url,

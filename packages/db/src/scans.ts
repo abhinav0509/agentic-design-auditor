@@ -17,8 +17,18 @@ export type PageScan = {
   findings: (RawFinding & { engine_rule: string })[];
   /** Violations outside the fixable rules: stored for the report, never fixed (FR-29, D-041). */
   reported?: ReportedIssue[];
+  /** What axe could not decide (addendum A.5): shown for a person to check, never counted. */
+  undecided?: UndecidedCheck[];
   /** Blob refs of element crops by target (FR-29, D-042). */
   crops?: Record<string, string>;
+};
+
+export type UndecidedCheck = {
+  engine_rule: string;
+  target: string;
+  html: string;
+  help: string;
+  reason: string;
 };
 
 export type ReportedIssue = {
@@ -47,8 +57,9 @@ export async function savePageScan(tx: TransactionSql, scan: PageScan): Promise<
     return crop === undefined ? {} : { crop };
   };
   await tx`
-    insert into pages (org_id, run_id, url, served_html, rendered_html, visible_text)
-    values (${orgId}, ${runId}, ${url}, ${scan.served}, ${scan.rendered ?? null}, ${scan.text})
+    insert into pages (org_id, run_id, url, served_html, rendered_html, visible_text, undecided)
+    values (${orgId}, ${runId}, ${url}, ${scan.served}, ${scan.rendered ?? null}, ${scan.text},
+      ${tx.json(scan.undecided ?? [])})
     on conflict (run_id, url) do nothing`;
   const [page] = await tx<{ id: string }[]>`
     select id from pages where run_id = ${runId} and url = ${url}`;
