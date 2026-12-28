@@ -1,6 +1,6 @@
 // The URL-only report as one static, accessible HTML page (FR-17, FR-29, D-044). No script runs on
 // it. Page content (snippets, URLs, axe help text) is untrusted and only ever appears as text.
-import type { Report } from './build.ts';
+import type { ColourChange, Report } from './build.ts';
 import { FONTS, MARK, TOKENS } from './theme.ts';
 
 export type RenderOptions = {
@@ -291,6 +291,18 @@ const announcedTable = (a: {
 <details class="tree"><summary>The accessibility tree, for developers</summary>
 <code class="snippet">${esc(a.before)}</code><code class="snippet">${esc(a.after)}</code></details>`;
 
+/** The text before and after a colour change, with both colour codes and contrasts (FR-18). */
+function colourPictures(
+  c: ColourChange,
+  afterCrop: string | null,
+  cropUrl: (ref: string) => string,
+): string {
+  const on = `on <code>${esc(c.before.background)}</code>`;
+  const shot = (ref: string | null, alt: string, caption: string) =>
+    `<figure class="where">${ref ? `<img src="${esc(cropUrl(ref))}" alt="${alt}">` : ''}<figcaption>${caption}</figcaption></figure>`;
+  return `<div class="shots">${shot(c.beforeCrop, 'Part of the page with the text as it is now', `Before: <code>${esc(c.before.text)}</code> ${on}, ${String(c.before.ratio)} to 1`)}${shot(afterCrop, 'The same part of the page with the new text colour', `After: <code>${esc(c.after)}</code> ${on}, ${String(c.ratio)} to 1`)}</div>`;
+}
+
 /**
  * The fixes Beacon would make, from the URL alone (FR-29, D-056): each made and checked on a copy of
  * the live page. Applying them needs the site's code, which is the next step, not this report.
@@ -310,9 +322,9 @@ function previewsSection(
 <h3 id="p${String(i)}">${esc(p.title)}</h3>
 <ul class="chips" aria-label="Check"><li class="chip">${p.verified ? 'Checked on a copy of the live page' : 'Did not pass the check'}</li></ul>
 <p>${esc(p.rationale)}</p>
-${p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow"><figcaption>On ${pageLink(p.pageUrl)}, outlined in yellow.</figcaption></figure>` : `<p class="small">On ${pageLink(p.pageUrl)}.</p>`}
+${p.colour ? `${colourPictures(p.colour, p.crop, cropUrl)}<p class="small">On ${pageLink(p.pageUrl)}.</p>` : p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow"><figcaption>On ${pageLink(p.pageUrl)}, outlined in yellow.</figcaption></figure>` : `<p class="small">On ${pageLink(p.pageUrl)}.</p>`}
 ${p.announced ? announcedTable(p.announced) : ''}
-<p class="small">The element now:</p>
+<p class="small">${p.colour ? 'The style sheet now:' : 'The element now:'}</p>
 <code class="snippet">${esc(p.before)}</code>
 <p class="small">With the fix:</p>
 <code class="snippet">${esc(p.after)}</code>
@@ -396,12 +408,6 @@ function fixesSection(
 <p class="small" id="hint-${esc(id)}">A code such as #a05d33. Tenji checks it the same way before approving it.</p>
 <button type="submit" class="button secondary">Check and use my colour<span class="visually-hidden">: ${esc(title)}</span></button>
 </form>`;
-  const shot = (ref: string | null, alt: string, caption: string) =>
-    `<figure class="where">${ref ? `<img src="${esc(cropUrl(ref))}" alt="${alt}">` : ''}<figcaption>${caption}</figcaption></figure>`;
-  const colourPictures = (f: Report['fixes'][number], c: NonNullable<typeof f.colour>) => {
-    const on = `on <code>${esc(c.before.background)}</code>`;
-    return `<div class="shots">${shot(c.beforeCrop, 'Part of the page with the text as it is now', `Before: <code>${esc(c.before.text)}</code> ${on}, ${String(c.before.ratio)} to 1`)}${shot(f.crop, 'The same part of the page with the new text colour', `After: <code>${esc(c.after)}</code> ${on}, ${String(c.ratio)} to 1`)}</div>`;
-  };
   const items = fixes
     .map((f, i, all) => {
       const same = i > 0 && stopOf(all[i - 1]?.rule ?? '') === stopOf(f.rule);
@@ -414,7 +420,7 @@ function fixesSection(
       }</p>
 ${
   f.colour
-    ? colourPictures(f, f.colour)
+    ? colourPictures(f.colour, f.crop, cropUrl)
     : f.crop
       ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow">`
       : ''

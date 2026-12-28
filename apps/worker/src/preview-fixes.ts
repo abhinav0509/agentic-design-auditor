@@ -19,14 +19,8 @@ import type { Finding } from '@beacon/scanner';
 import type { SiteFiles } from '@beacon/verifier';
 import { createHash } from 'node:crypto';
 import type { Browser } from 'playwright';
-import { endOf, failure, leftOf, runFixJob } from './fix-job.ts';
-
-/** The file name a static host would serve for this URL: what the mapper looks for. */
-function pageFile(url: string): string {
-  const path = repoPathOf(new URL(url)) ?? '';
-  if (path === '' || path.endsWith('/')) return `${path}index.html`;
-  return path.endsWith('.html') ? path : `${path}.html`;
-}
+import { previewColours } from './colour-preview.ts';
+import { endOf, failure, leftOf, pageFile, runFixJob } from './fix-job.ts';
 
 /**
  * The copy a fix is made on: the HTML as served when the element is in it, else the page as
@@ -74,6 +68,8 @@ export async function previewFixes(
      * stay queued: they wait for the site's code.
      */
     max?: number;
+    /** Suggest colours for faint text too (FR-18). They do not count towards `max` kinds. */
+    colours?: boolean;
   },
   { orgId, runId }: { orgId: string; runId: string },
 ): Promise<void> {
@@ -166,5 +162,6 @@ export async function previewFixes(
   };
   const finished = await Promise.all(Array.from({ length: deps.concurrency ?? 1 }, worker));
   if (finished.includes(false)) return; // a paused run stays unfinished until the org resumes
+  if (deps.colours && !(await previewColours(deps, { orgId, runId, max }))) return;
   await app((tx) => tx`update scan_runs set status = 'ready' where id = ${runId}`);
 }

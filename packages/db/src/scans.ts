@@ -196,6 +196,30 @@ export const loadColourFix = async (
     ? { colour: await loadColourJob(tx, { runId, causeKey }) }
     : {};
 
+/** The colour jobs behind the most faint text, for a check that only tries some (FR-32). */
+export async function mostUsedColourJobs(
+  tx: TransactionSql,
+  { runId, max }: { runId: string; max: number },
+): Promise<string[]> {
+  const rows = await tx<{ fingerprint: string }[]>`
+    select j.fingerprint from fix_jobs j
+      join findings f on f.run_id = j.run_id and f.cause_key = j.cause_key
+    where j.run_id = ${runId} group by j.fingerprint
+    order by count(*) desc, j.fingerprint limit ${max}`;
+  return rows.map((r) => r.fingerprint);
+}
+
+/** Every scanned page as rendered (D-091); null where the copy was too big to keep. */
+export async function loadRenderedPages(
+  tx: TransactionSql,
+  runId: string,
+): Promise<{ url: string; rendered: string | null }[]> {
+  const rows = await tx<{ url: string; rendered: string | null }[]>`
+    select url, rendered_html as rendered from pages
+    where run_id = ${runId} and scan_error is null order by url`;
+  return [...rows];
+}
+
 export async function loadColourJob(
   tx: TransactionSql,
   { runId, causeKey }: { runId: string; causeKey: string },

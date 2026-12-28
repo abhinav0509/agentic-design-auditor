@@ -60,6 +60,13 @@ export async function resolveReportLink(
   return row ? { orgId: row.org_id, runId: row.run_id } : null;
 }
 
+/** A style sheet colour (FR-18): the colours before, the new one, and the picture before. */
+type ColourChange = {
+  before: NonNullable<ReportedIssue['colors']>;
+  after: string;
+  beforeCrop: string | null;
+};
+
 export type ReportRows = {
   siteUrl: string;
   scannedAt: string;
@@ -96,12 +103,7 @@ export type ReportRows = {
     crop: string | null;
     /** FR-24 (D-061): present when the fix is one set_attr op a reviewer may edit. */
     edit?: { name: string; value: string };
-    /** A style sheet colour (FR-18): the colours before, the new one, and the picture before. */
-    colour?: {
-      before: NonNullable<ReportedIssue['colors']>;
-      after: string;
-      beforeCrop: string | null;
-    };
+    colour?: ColourChange;
   }[];
   /** Questions the agent is waiting on a reviewer to answer (addendum 1.3, D-064). */
   questions: {
@@ -114,7 +116,7 @@ export type ReportRows = {
   }[];
   pullRequests: { number: number; url: string; branch: string; proposalIds: string[] }[];
   /** Fixes Beacon would make, verified on a copy of the live page (URL-only report, D-056). */
-  previews: (FixPreviewRow & { pageUrl: string })[];
+  previews: (Omit<FixPreviewRow, 'colour'> & { pageUrl: string; colour?: ColourChange })[];
   /** The rule of each fix that could not be written, once per fix (FR-35). */
   unwritten: string[];
   /**
@@ -201,10 +203,18 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     select e.pr_number, e.pr_url, e.branch, e.proposal_ids from exports e
     where e.status = 'pr_open' and e.proposal_ids && (select coalesce(array_agg(id), '{}') from proposals where run_id = ${runId})
     order by e.created_at`;
-  const previews = await tx<(FixPreviewRow & { pageUrl: string })[]>`
+  const previews = await tx<
+    (Omit<FixPreviewRow, 'colour'> & {
+      pageUrl: string;
+      colour: string | null;
+      beforeCrop: string | null;
+      colors: ReportedIssue['colors'] | null;
+    })[]
+  >`
     select pg.url as "pageUrl", v.rule_id as "ruleId", v.title, v.rationale, v.before_html as before,
       v.after_html as after, v.announced_before as "announcedBefore",
-      v.announced_after as "announcedAfter", v.verified, v.crop
+      v.announced_after as "announcedAfter", v.verified, v.crop,
+      v.colour, v.before_crop as "beforeCrop", f.evidence->'colors' as colors
     from fix_previews v join findings f on f.id = v.finding_id join pages pg on pg.id = f.page_id
     where v.run_id = ${runId} order by pg.url, v.created_at`;
   const unwritten = await tx<{ rule_id: string }[]>`
@@ -243,7 +253,11 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     where p.run_id = ${runId} order by p.url`;
   return {
     undecided: [...undecided],
-    previews: [...previews],
+    previews: previews.map(({ colour, beforeCrop, colors, ...p }) =>
+      colour !== null && colors
+        ? { ...p, colour: { before: colors, after: colour, beforeCrop } }
+        : p,
+    ),
     unwritten: unwritten.map((r) => r.rule_id),
     left: [...left, ...unsafe],
     siteUrl: run.base_url,
@@ -301,7 +315,8 @@ export async function runHasCrop(tx: TransactionSql, runId: string, ref: string)
       or exists (select 1 from proposals where run_id = ${runId}
         and ${ref} in (payload->'evidence'->>'before_screenshot',
           payload->'evidence'->>'after_screenshot'))
-      or exists (select 1 from fix_previews where run_id = ${runId} and crop = ${ref}) as found`;
+      or exists (select 1 from fix_previews where run_id = ${runId}
+        and ${ref} in (crop, before_crop)) as found`;
   return row?.found ?? false;
 }
 
@@ -339,7 +354,7 @@ function colourOf(
   ops: { op: string; value?: string }[] | null,
   before: ReportedIssue['colors'] | null,
   beforeCrop: string | null,
-): Pick<ReportRows['fixes'][number], 'colour'> {
+): { colour?: ColourChange } {
   const [op] = ops ?? [];
   return op?.op === 'set_colour' && op.value !== undefined && before
     ? { colour: { before, after: op.value, beforeCrop } }

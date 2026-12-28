@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // What both verifiers share: a page of the checkout served from memory and checked with axe, and the
-// screenshot comparison. Not part of the package's public API.
+// screenshot comparison. Only withCheckoutPage is part of the package's public API.
 import axe from 'axe-core';
 import type { Browser, Page } from 'playwright';
 
@@ -30,15 +30,16 @@ const TYPES: Record<string, string> = {
 type Violation = { rule: string; target: string };
 
 /**
- * Renders one page of the checkout and runs every axe rule. `inspect` may then read the page, once its
- * screenshot is taken. `requested` holds the files the page asked for.
+ * Opens one page of the checkout. `prepare` runs before it loads; `use` gets what that returned.
+ * `requested` holds the files the page asked for.
  */
-export async function render<T = undefined>(
+export async function withCheckoutPage<S, T>(
   browser: Browser,
   files: SiteFiles,
   page: string,
-  inspect?: (p: Page) => Promise<T>,
-) {
+  prepare: (p: Page) => Promise<S>,
+  use: (p: Page, prepared: S, requested: Set<string>) => Promise<T>,
+): Promise<T> {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     reducedMotion: 'reduce',
@@ -60,7 +61,26 @@ export async function render<T = undefined>(
     });
     const p = await context.newPage();
     await p.clock.setFixedTime(FROZEN_TIME);
+    const prepared = await prepare(p);
     await p.goto(`${ORIGIN}/${page}`, { waitUntil: 'load' });
+    return await use(p, prepared, requested);
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Renders one page of the checkout and runs every axe rule. `inspect` may then read the page, once its
+ * screenshot is taken.
+ */
+export function render<T = undefined>(
+  browser: Browser,
+  files: SiteFiles,
+  page: string,
+  inspect?: (p: Page) => Promise<T>,
+) {
+  const nothing = () => Promise.resolve();
+  return withCheckoutPage(browser, files, page, nothing, async (p, _none, requested) => {
     await p.evaluate(axe.source);
     const results = await p.evaluate(() =>
       (window as unknown as { axe: typeof axe }).axe.run(document, { resultTypes: ['violations'] }),
@@ -70,9 +90,7 @@ export async function render<T = undefined>(
     );
     const png = await p.screenshot({ fullPage: true, animations: 'disabled' });
     return { violations, png, requested, inspected: await inspect?.(p) };
-  } finally {
-    await context.close();
-  }
+  });
 }
 
 /** Noise = pixels that differ between two unpatched renders; their tiles are masked from the diff. */

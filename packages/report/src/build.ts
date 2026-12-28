@@ -10,6 +10,13 @@ export type Question = {
   question: { text: string; options: string[] };
 };
 
+/** `ratio` is the new contrast, on the same background. */
+export type ColourChange = {
+  before: Colors;
+  after: string;
+  ratio: number;
+  beforeCrop: string | null;
+};
 export type Colors = { text: string; background: string; ratio: number; needed: number };
 
 export type ReportInput = {
@@ -65,6 +72,8 @@ export type ReportInput = {
     announcedAfter: string | null;
     verified: boolean;
     crop: string | null;
+    /** As on a fix: a style sheet colour (FR-18). */
+    colour?: { before: Colors; after: string; beforeCrop: string | null };
   }[];
   /** The rule of each fix the AI service failed to write, once per fix (FR-35). */
   unwritten?: string[];
@@ -144,6 +153,7 @@ export type Report = {
     announced: { before: string; after: string } | null;
     verified: boolean;
     crop: string | null;
+    colour?: ColourChange;
   }[];
   fixes: {
     id: string;
@@ -164,8 +174,7 @@ export type Report = {
     announced: { before: string; after: string } | null;
     crop: string | null;
     edit?: { name: string; value: string };
-    /** `ratio` is the new contrast, on the same background. */
-    colour?: { before: Colors; after: string; ratio: number; beforeCrop: string | null };
+    colour?: ColourChange;
   }[];
   questions: Question[];
   /** The rule of each fix that could not be written this time (FR-35). */
@@ -263,9 +272,9 @@ const RISK_LABELS: Record<string, string> = {
 // The colours come from the scanned page, so anything but a plain hex value is dropped (NFR-02).
 const HEX = /^#[0-9a-f]{6}$/i;
 
-function colourOf(
-  c: NonNullable<ReportInput['fixes']>[number]['colour'],
-): Pick<Report['fixes'][number], 'colour'> {
+function colourOf(c: NonNullable<ReportInput['fixes']>[number]['colour']): {
+  colour?: ColourChange;
+} {
   if (!c || ![c.before.text, c.before.background, c.after].every((h) => HEX.test(h))) return {};
   // Rounded down, so the page never claims more contrast than there is.
   const ratio = Math.floor(contrastRatio(c.after, c.before.background) * 100) / 100;
@@ -460,6 +469,7 @@ export function buildReport(input: ReportInput): Report {
           : null,
       verified: p.verified,
       crop: p.crop,
+      ...colourOf(p.colour),
     })),
     fixes: fixesOf(input),
     questions: input.questions ?? [],

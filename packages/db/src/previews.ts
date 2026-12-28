@@ -15,6 +15,8 @@ export type FixPreviewRow = {
   /** The verifier passed it on the copy of the live page. */
   verified: boolean;
   crop: string | null;
+  /** A colour suggestion (FR-18): the new colour, and the picture before it. `crop` is after. */
+  colour?: { after: string; beforeCrop: string | null };
 };
 
 export async function savePreview(
@@ -26,11 +28,14 @@ export async function savePreview(
     preview: p,
   }: { orgId: string; runId: string; findingId: string; preview: FixPreviewRow },
 ): Promise<void> {
-  if (p.crop !== null) parseBlobRef(p.crop); // only blob refs reach the table
+  // Only blob refs reach the table.
+  for (const ref of [p.crop, p.colour?.beforeCrop ?? null]) if (ref !== null) parseBlobRef(ref);
   await tx`
     insert into fix_previews (org_id, run_id, finding_id, rule_id, title, rationale, before_html,
-      after_html, announced_before, announced_after, verified, crop)
+      after_html, announced_before, announced_after, verified, crop,
+      colour, before_crop)
     values (${orgId}, ${runId}, ${findingId}, ${p.ruleId}, ${p.title}, ${p.rationale}, ${p.before},
-      ${p.after}, ${p.announcedBefore}, ${p.announcedAfter}, ${p.verified}, ${p.crop})
+      ${p.after}, ${p.announcedBefore}, ${p.announcedAfter}, ${p.verified}, ${p.crop},
+      ${p.colour?.after ?? null}, ${p.colour?.beforeCrop ?? null})
     on conflict (finding_id) do nothing`;
 }

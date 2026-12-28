@@ -38,21 +38,53 @@ const plural = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? '' : 
 type Made = { proposal: Proposal; status: Status; findingId: string; ops: [ColourOp] };
 
 /** Why there is no fix, in words the report shows (D-098). */
-const leave = (note: string) => ({ left: { reason: 'declined', note } as const });
+export const leave = (note: string) => ({ left: { reason: 'declined', note } as const });
+export const TITLE = 'Make faint text easier to read';
 
-function rationaleOf(
+/** The nearest shade every text of the line can be read in, or why there is none. */
+export function shadeFor(
   texts: ColourJobInput['texts'],
-  colour: string,
-  chosen: boolean,
-  alsoChanged: number | null,
-) {
+  siteColors: string[],
+): { colour: string } | { left: Left } {
+  // One value cannot stand in for several, such as a variable each section sets for itself.
+  const text = texts[0]?.colors.text;
+  if (text === undefined || texts.some((t) => t.colors.text !== text))
+    return leave('One line gives this text different colours in different places.');
+  const colour = nearestPassing({
+    text,
+    backgrounds: texts.map((t) => t.colors.background),
+    needed: Math.max(...texts.map((t) => t.colors.needed)),
+    siteColors,
+  });
+  return colour === null
+    ? leave('No shade of this colour can be read on every background it sits on.')
+    : { colour };
+}
+
+export function rationaleOf({
+  texts,
+  colour,
+  alsoChanged,
+  chosen = false,
+  checked,
+}: {
+  texts: ColourJobInput['texts'];
+  colour: string;
+  alsoChanged: number | null;
+  /** A reviewer typed the colour. */
+  chosen?: boolean;
+  /** How many pages it was tested on, when that is not all of them. */
+  checked?: number;
+}) {
+  const pages =
+    checked === undefined ? 'the scanned pages' : `the ${plural(checked, 'page')} it was tested on`;
   const least = Math.min(...texts.map((t) => contrastRatio(colour, t.colors.background)));
   const worst = texts.map((t) => t.colors).reduce((a, b) => (b.ratio < a.ratio ? b : a));
   const reach =
     alsoChanged === null
       ? 'Some pages differ on every load, so Tenji could not tell if other text changes colour too.'
       : alsoChanged === 0
-        ? 'No other text on the scanned pages changes colour.'
+        ? `No other text on ${pages} changes colour.`
         : `It also changes ${plural(alsoChanged, 'other text')} that was fine.`;
   return [
     `${worst.text} on ${worst.background} has a contrast of ${String(worst.ratio)} to 1. It needs ${String(worst.needed)} to 1.`,
@@ -88,20 +120,11 @@ export async function runColourJob(
       'A scanned page is not in the site’s code, so the change could not be checked there.',
     );
 
-  // One value cannot stand in for several, such as a variable each section sets for itself.
-  const text = first.colors.text;
-  if (texts.some((t) => t.colors.text !== text))
-    return leave('One line gives this text different colours in different places.');
-  const colour =
-    chosen ??
-    nearestPassing({
-      text,
-      backgrounds: texts.map((t) => t.colors.background),
-      needed: Math.max(...texts.map((t) => t.colors.needed)),
-      siteColors: source.match(/#[0-9a-f]{6}\b/gi) ?? [],
-    });
-  if (colour === null)
-    return leave('No shade of this colour can be read on every background it sits on.');
+  const shade = chosen
+    ? { colour: chosen }
+    : shadeFor(texts, source.match(/#[0-9a-f]{6}\b/gi) ?? []);
+  if ('left' in shade) return shade;
+  const { colour } = shade;
   const differs = leave('The style sheet in the site’s code differs from the live one.');
   const after = applyColour(source, cause, colour);
   if (after === null) return differs;
@@ -141,8 +164,13 @@ export async function runColourJob(
       screenshots: { before: await keep(picture?.before), after: await keep(picture?.after) },
       result: {
         kind: 'colour',
-        title: 'Make faint text easier to read',
-        rationale: rationaleOf(texts, colour, chosen !== undefined, v.alsoChanged),
+        title: TITLE,
+        rationale: rationaleOf({
+          texts,
+          colour,
+          alsoChanged: v.alsoChanged,
+          chosen: chosen !== undefined,
+        }),
         after,
         pageUrls: job.pages,
         verification: v,

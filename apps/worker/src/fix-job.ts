@@ -254,3 +254,10 @@ export function endOf(result: FixJobResult): JobEnd {
   console.error(`A fix was not written: ${result.fixer.code}`);
   return { outcome: 'error', code: result.fixer.code };
 }
+
+/** The file name a static host would serve for this URL: what the mapper looks for. */
+export function pageFile(url: string): string {
+  const path = repoPathOf(new URL(url)) ?? '';
+  if (path === '' || path.endsWith('/')) return `${path}index.html`;
+  return path.endsWith('.html') ? path : `${path}.html`;
+}
