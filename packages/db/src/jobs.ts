@@ -3,6 +3,20 @@
 import type { ErrorCode } from '@beacon/core';
 import type { TransactionSql } from 'postgres';
 
+/**
+ * Queues one job for a style sheet line, whichever faint text was found first (FR-18, D-095). The
+ * other texts of that line, on this page or the next, find the job already there.
+ */
+export async function enqueueColourJob(
+  tx: TransactionSql,
+  { orgId, runId, causeKey }: { orgId: string; runId: string; causeKey: string },
+): Promise<void> {
+  await tx`
+    insert into fix_jobs (org_id, run_id, fingerprint, cause_key)
+    values (${orgId}, ${runId}, ${causeKey}, ${causeKey})
+    on conflict (run_id, fingerprint) do nothing`;
+}
+
 /** Queues one fix job for a finding in a run. Enqueuing it again returns the same job. */
 export async function enqueueFixJob(
   tx: TransactionSql,
@@ -28,7 +42,8 @@ export type ClaimedFixJob = { id: string; fingerprint: string; attempts: number 
 
 /**
  * Takes the oldest free job of a run, marks it running and leases it; null when none is free. A job
- * whose lease ran out (its worker died) is free again while it has attempts left.
+ * whose lease ran out (its worker died) is free again while it has attempts left. Colour jobs are
+ * left alone: they edit a style sheet, which this worker cannot (FR-18, D-095).
  */
 export async function claimFixJob(
   tx: TransactionSql,
@@ -46,7 +61,7 @@ export async function claimFixJob(
     update fix_jobs set status = 'running', attempts = attempts + 1,
       locked_until = now() + ${LEASE}::interval
     where id = (
-      select id from fix_jobs where run_id = ${runId}
+      select id from fix_jobs where run_id = ${runId} and cause_key is null
         and (${only ?? null}::text[] is null or fingerprint = any(${only ?? null}::text[]))
         and (status = 'queued'
           or (status = 'running' and locked_until < now() and attempts < ${MAX_ATTEMPTS}))

@@ -1,7 +1,7 @@
 # Plan: fix weak contrast (FR-18)
 
 - **Date:** 2026-12-28
-- **Status:** building. Steps 0 to 2 are done; nothing a user sees has changed.
+- **Status:** building. Steps 0 to 3 are done; nothing a user sees has changed.
 - **Goal:** Tenji suggests a readable colour for faint text, tests it, and a person decides.
 
 ## What the sample shop shows
@@ -59,7 +59,7 @@ Each step starts with a failing test (CLAUDE.md), behind a flag until the last o
 0. **Try it first (throwaway). Done, passed: see "Trial results".** Chromium's `CSS.getMatchedStylesForNode` should give the file and position of the declaration that sets a colour. Prove it on the shop, on inherited colour and on `var()`. If it cannot, stop and rethink step 2.
 1. **Done 2026-12-28. Colour maths** in `packages/core` (`contrast.ts`): ratio, nearest passing shade, same-hue choice.
 2. **Done 2026-12-28, behind the scan's `causes` option, which nothing turns on yet** (`css-cause.ts`). It has to watch the page before it loads, or Chromium gives no positions. Grouping moved to step 3, with the jobs. **Find the cause** in the scanner: declaration, file and position, and group findings by it.
-3. **One job per cause.** Jobs are keyed by finding today, so this probably needs a migration.
+3. **Done 2026-12-28 (D-095, migration 0025). One job per cause.** A line's address and position name its job, and `loadColourJob` gives every faint text it styles. Nothing takes these jobs yet.
 4. **Guard for CSS.** Everything outside the found position must be identical, byte for byte. The new value must be a plain six-digit hex. One file, one value. The text at the found position must be a `color:` declaration, or the guard stops: a script can change a style sheet after it loads. Test a file that starts with a byte order mark, because Chromium leaves it out of its positions.
 5. **Verifier.** All flagged elements resolved, no new violations on any scanned page that uses the file, and before and after pictures.
 6. **Risk, report, review and pull request.** New risk reason `colour_change`, the card above, and undo.

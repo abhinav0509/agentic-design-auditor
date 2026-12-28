@@ -2,7 +2,7 @@
 // transaction that already runs as the app role with app.org_id set.
 import { fingerprint, parseBlobRef, type RawFinding } from '@beacon/core';
 import type { Sql, TransactionSql } from 'postgres';
-import { enqueueFixJob } from './jobs.ts';
+import { enqueueColourJob, enqueueFixJob } from './jobs.ts';
 
 export type PageScan = {
   orgId: string;
@@ -41,6 +41,16 @@ export type ReportedIssue = {
   tags: string[];
   /** Weak contrast only (D-085). */
   colors?: { text: string; background: string; ratio: number; needed: number };
+  /** Weak contrast only: the line that sets the colour, or why it cannot be changed (FR-18). */
+  cause?: ColourLine | { stop: string };
+};
+
+/** A `color` declaration in a style sheet, with zero-based positions as the browser counts them. */
+export type ColourLine = {
+  sheet: string;
+  range: { startLine: number; startColumn: number; endLine: number; endColumn: number };
+  value: string;
+  inherited: boolean;
 };
 
 /**
@@ -77,13 +87,23 @@ export async function savePageScan(tx: TransactionSql, scan: PageScan): Promise<
   }
   for (const r of scan.reported ?? []) {
     const fp = fingerprint({ ...r, rule_id: r.engine_rule });
+    // Without its colours there is nothing to work a shade out from.
+    const line = r.cause && 'sheet' in r.cause && r.colors ? r.cause : null;
+    const causeKey = line
+      ? `${line.sheet}#${String(line.range.startLine)}:${String(line.range.startColumn)}`
+      : null;
     await tx`
       insert into findings (org_id, run_id, page_id, fingerprint, rule_id, engine_rule, impact,
-        selector, html_snippet, actionable, help, tags, evidence)
+        selector, html_snippet, actionable, help, tags, cause_key, evidence)
       values (${orgId}, ${runId}, ${page.id}, ${fp}, ${r.engine_rule}, ${r.engine_rule}, ${r.impact},
-        ${r.target}, ${r.html}, false, ${r.help}, ${r.tags},
-        ${tx.json({ ...evidence(r.target), ...(r.colors ? { colors: r.colors } : {}) })})
+        ${r.target}, ${r.html}, false, ${r.help}, ${r.tags}, ${causeKey},
+        ${tx.json({
+          ...evidence(r.target),
+          ...(r.colors ? { colors: r.colors } : {}),
+          ...(r.cause ? { cause: r.cause } : {}),
+        })})
       on conflict (run_id, fingerprint, page_id) do nothing`;
+    if (causeKey !== null) await enqueueColourJob(tx, { orgId, runId, causeKey });
   }
 }
 
@@ -151,6 +171,40 @@ export async function loadFixJob(
       rendered: row.rendered_html,
       text: row.visible_text,
     },
+  };
+}
+
+/** What a colour job works on: the line, and every faint text it styles on the scanned pages. */
+export type ColourJobInput = {
+  cause: ColourLine;
+  texts: {
+    findingId: string;
+    pageUrl: string;
+    selector: string;
+    colors: NonNullable<ReportedIssue['colors']>;
+  }[];
+};
+
+export async function loadColourJob(
+  tx: TransactionSql,
+  { runId, causeKey }: { runId: string; causeKey: string },
+): Promise<ColourJobInput> {
+  const rows = await tx<(ColourJobInput['texts'][number] & { cause: ColourLine })[]>`
+    select f.id as "findingId", p.url as "pageUrl", f.selector, f.evidence->'colors' as colors,
+      f.evidence->'cause' as cause
+    from findings f join pages p on p.id = f.page_id
+    where f.run_id = ${runId} and f.cause_key = ${causeKey}
+    order by p.url, f.selector`;
+  const [first] = rows;
+  if (!first) throw new Error(`no finding for colour job ${causeKey}`);
+  return {
+    cause: first.cause,
+    texts: rows.map(({ findingId, pageUrl, selector, colors }) => ({
+      findingId,
+      pageUrl,
+      selector,
+      colors,
+    })),
   };
 }
 

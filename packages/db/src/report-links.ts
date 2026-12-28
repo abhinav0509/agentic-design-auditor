@@ -187,7 +187,8 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     where v.run_id = ${runId} order by pg.url, v.created_at`;
   const unwritten = await tx<{ rule_id: string }[]>`
     select (select f.rule_id from findings f
-      where f.run_id = j.run_id and f.fingerprint = j.fingerprint limit 1) as rule_id
+      where f.run_id = j.run_id and (f.fingerprint = j.fingerprint or f.cause_key = j.cause_key)
+      limit 1) as rule_id
     from fix_jobs j where j.run_id = ${runId} and j.status = 'failed' order by rule_id`;
   const undecided = await tx<ReportRows['undecided']>`
     select p.url as "pageUrl", u.engine_rule as "ruleId", u.target as selector, u.html, u.help, u.reason

@@ -273,7 +273,10 @@ describe('one job for each style sheet line (FR-18, D-095)', () => {
     value: 'var(--clay)',
     inherited: false,
   };
-  const faint = (target: string, cause: ReportedIssue['cause'] = LINE): ReportedIssue => ({
+  const faint = (
+    target: string,
+    cause: NonNullable<ReportedIssue['cause']> = LINE,
+  ): ReportedIssue => ({
     page_url: URL_,
     engine_rule: 'color-contrast',
     impact: 'serious',
@@ -282,7 +285,7 @@ describe('one job for each style sheet line (FR-18, D-095)', () => {
     help: 'Elements must meet minimum color contrast ratio thresholds',
     tags: [],
     colors: { text: '#a8643a', background: '#f6f1e8', ratio: 4.1, needed: 4.5 },
-    ...(cause ? { cause } : {}),
+    cause,
   });
   const scanned = async (pages: Record<string, ReportedIssue[]>) => {
     const [run] = await db.sql<{ id: string }[]>`
@@ -314,7 +317,7 @@ describe('one job for each style sheet line (FR-18, D-095)', () => {
         served: '',
         text: '',
         findings: [],
-        reported: pages[SHOP] ?? [],
+        reported: pages[SHOP],
       }),
     );
 
@@ -365,7 +368,8 @@ describe('one job for each style sheet line (FR-18, D-095)', () => {
   });
 
   it('FR-18: a scan that did not look for lines queues no colour job', async () => {
-    const { cause: _, ...plain } = faint('.a');
+    const plain = faint('.a');
+    delete plain.cause;
     expect(await jobsOf(await scanned({ [SHOP]: [plain] }))).toEqual([]);
   });
 

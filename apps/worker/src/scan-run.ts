@@ -65,7 +65,14 @@ async function reviewPage(
 
 export async function scanRun(
   /** Without a blob store, no element crops are taken. */
-  deps: { sql: Sql; context: BrowserContext; blobs?: BlobStore; reviewer?: { llm: LlmClient } },
+  deps: {
+    sql: Sql;
+    context: BrowserContext;
+    blobs?: BlobStore;
+    reviewer?: { llm: LlmClient };
+    /** Find the lines behind weak contrast and queue a job for each (FR-18). Off until they can be fixed. */
+    causes?: boolean;
+  },
   { orgId, runId, urls }: { orgId: string; runId: string; urls: string[] },
 ): Promise<void> {
   if (urls.length > MAX_PAGES)
@@ -91,6 +98,7 @@ export async function scanRun(
       page = await scanPageContent(deps.context, url, {
         crops: deps.blobs !== undefined,
         review: reviewer !== undefined,
+        causes: deps.causes === true,
       });
     } catch (e) {
       // v1.0 §12.3: the page is listed as not scanned with its reason; the run goes on.
