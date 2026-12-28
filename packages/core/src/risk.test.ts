@@ -238,3 +238,16 @@ describe('colourRisk (FR-18, v1.0 §6.3)', () => {
     });
   });
 });
+
+it('FR-38: naming a link or button always needs a person: medium, and high inside a form (D-106)', () => {
+  for (const ruleId of ['link-name', 'button-name']) {
+    expect(classifyRisk(base({ ruleId, ops: [setAttr('aria-label', 'Menu')] }))).toEqual({
+      level: 'medium',
+      reasons: ['generated_text', 'name_changed'],
+    });
+    const context = { ...base({}).context, insideForm: true };
+    expect(classifyRisk(base({ ruleId, ops: [setAttr('alt', 'Basket')], context })).level).toBe(
+      'high',
+    );
+  }
+});

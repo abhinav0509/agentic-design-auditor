@@ -79,6 +79,12 @@ requirements:
       text: 'Small screens, enlarged text, small touch targets and the dark theme; report only',
     }
 
+  - {
+      id: FR-38,
+      phase: 2,
+      text: 'Fixes for links and buttons with no name; asks when nothing proves the name',
+    }
+
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }
   - { id: NFR-03, phase: 1, text: 'Runs resumable; crashes never duplicate proposals' }
