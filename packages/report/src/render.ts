@@ -132,6 +132,7 @@ summary::marker{color:var(--ink-2)}
 .shots img{margin:0;width:100%}.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0 16px}
 .elements{margin:12px 0 0;padding-left:20px;display:grid;gap:18px}
 .elements img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line)}
+.card h3{overflow-wrap:anywhere}
 .left{margin:8px 0 0;padding-left:20px;display:grid;gap:10px;max-width:64ch;overflow-wrap:anywhere}
 .pairs{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}.pairs li{display:flex;gap:14px;align-items:center}
 .swatch{flex:none;width:56px;height:44px;border:1px solid var(--line);border-radius:3px;display:grid;place-items:center}.swatch span{width:28px;height:6px}
@@ -169,7 +170,7 @@ function where(
 ): string {
   const first = instances.find((e) => e.crop);
   return first?.crop
-    ? `<figure class="where"><img src="${esc(cropUrl(first.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow"><figcaption>On ${pageLink(first.pageUrl)}, outlined in yellow.</figcaption></figure>`
+    ? `<figure class="where"><img src="${esc(cropUrl(first.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow"><figcaption>On ${pageLink(first.pageUrl)}, outlined in yellow.${first.view ? ` ${esc(first.view)}.` : ''}</figcaption></figure>`
     : '';
 }
 
@@ -214,7 +215,7 @@ function group(
   const elements = g.elements
     .map(
       (e) => `<li>
-<p class="small">On ${e.pages.map(pageLink).join(', ')}, element <code>${esc(e.selector)}</code></p>
+<p class="small">On ${e.pages.map(pageLink).join(', ')}, element <code>${esc(e.selector)}</code>${e.view ? `. ${esc(e.view)}` : ''}</p>
 ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow">` : ''}
 <code class="snippet">${esc(e.html)}</code>
 </li>`,
@@ -543,6 +544,38 @@ ${items}
 </section>`;
 }
 
+/** The Tab key's path (FR-36): a picture for those who can see it, and the same path in words. */
+function keyboardSection(paths: Report['keyboard'], cropUrl: RenderOptions['cropUrl']): string {
+  const items = paths
+    .map(
+      (p) => `<li class="card">
+<h3>${pageLink(p.pageUrl)}</h3>
+${p.stops.length === 0 ? '<p>The Tab key stops nowhere on this page.</p>' : ''}
+${p.complete ? '' : '<p>Tenji stopped before the end of this page, so the rest was not checked.</p>'}
+${p.blocked ? '<p>When the focus moved, the page tried to send something or open another page. Tenji stopped it, so the path may differ for a real visitor.</p>' : ''}
+${p.picture ? `<img src="${esc(cropUrl(p.picture))}" alt="The page with each stop numbered in order. The list below says the same in words.">` : ''}
+${
+  p.stops.length
+    ? `<details>
+<summary>Show the ${plural(p.stops.length, 'stop')} in words<span class="visually-hidden"> on ${esc(p.pageUrl)}</span></summary>
+<ol class="path">
+${p.stops.map((s) => `<li>${esc(s.kind)}, ${s.name ? `“${esc(s.name)}”` : 'with no name'}${s.notes.length ? `. <strong>${esc(s.notes.join('. '))}</strong>` : ''}</li>`).join('\n')}
+</ol>
+</details>`
+    : ''
+}
+</li>`,
+    )
+    .join('\n');
+  return `<section aria-labelledby="keyboard">
+<h2 id="keyboard">Moving through the pages with a keyboard</h2>
+<p class="note">Some people cannot use a mouse. Tenji pressed only the Tab key, forwards and back, and numbered each place the focus stopped.</p>
+<ul class="ask">
+${items}
+</ul>
+</section>`;
+}
+
 /** Fixes the AI service failed to write (FR-35): said plainly, so it never reads as "no fixes". */
 function unwrittenNote(report: Report): string {
   const n = report.unwritten.length;
@@ -687,6 +720,8 @@ ${fixes.length ? fixesSection(fixes, options.cropUrl, stopOf, options.review) : 
 <h2 id="found">What the checks found</h2>
 ${issues}
 </section>
+
+${report.keyboard.length ? keyboardSection(report.keyboard, options.cropUrl) : ''}
 
 ${report.undecided.length ? undecidedSection(report.undecided) : ''}
 

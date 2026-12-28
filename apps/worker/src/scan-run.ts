@@ -72,6 +72,10 @@ export async function scanRun(
     reviewer?: { llm: LlmClient };
     /** Find the lines behind weak contrast and queue a job for each (FR-18). Off until they can be fixed. */
     causes?: boolean;
+    /** Walk each page with the Tab key too (FR-36). */
+    keyboard?: boolean;
+    /** Look at each page on a small screen, with large text and in the dark theme too (FR-37). */
+    views?: boolean;
   },
   { orgId, runId, urls }: { orgId: string; runId: string; urls: string[] },
 ): Promise<void> {
@@ -99,6 +103,8 @@ export async function scanRun(
         crops: deps.blobs !== undefined,
         review: reviewer !== undefined,
         causes: deps.causes === true,
+        keyboard: deps.keyboard === true,
+        views: deps.views === true,
       });
     } catch (e) {
       // v1.0 §12.3: the page is listed as not scanned with its reason; the run goes on.
@@ -106,12 +112,18 @@ export async function scanRun(
       await asApp(deps.sql, orgId, (tx) => savePageError(tx, { orgId, runId, url, reason }));
       continue;
     }
-    const { served, rendered, text, findings, reported, undecided } = page;
+    const { served, rendered, text, findings, undecided } = page;
+    const reported: NonNullable<Parameters<typeof savePageScan>[1]['reported']> = [];
+    for (const { png, ...r } of page.reported)
+      reported.push(png && deps.blobs ? { ...r, crop: await deps.blobs.put(png, 'image/png') } : r);
     // Crops go to the store before the rows that point at them, so a stored ref always resolves.
     const crops: Record<string, string> = {};
     for (const c of page.crops) {
       if (deps.blobs) crops[c.target] = await deps.blobs.put(c.png, 'image/png');
     }
+    const path = page.keyboard;
+    const picture =
+      path?.picture && deps.blobs ? await deps.blobs.put(path.picture, 'image/png') : null;
     const review = reviewer ? await reviewPage(reviewer.llm, deps.blobs, url, page) : null;
     // The page, its flags and the model cost commit together, so a resumed run (which skips stored
     // pages) never reviews or charges a page twice.
@@ -126,6 +138,8 @@ export async function scanRun(
         findings,
         reported,
         undecided,
+        ...(path ? { keyboard: { ...path, picture } } : {}),
+        views: page.views,
         crops,
       });
       if (review?.flags)

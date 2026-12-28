@@ -82,6 +82,8 @@ try {
       blobs: new FsBlobStore(process.env['BEACON_BLOB_DIR'] ?? '.data/blobs'),
       clock: { now: () => new Date() },
       token: () => randomBytes(32).toString('base64url'),
+      keyboard: true,
+      views: true,
       ...(reviewer ? { reviewer } : {}),
       ...(planned.plan.previewFixes
         ? {

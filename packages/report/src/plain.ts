@@ -28,6 +28,18 @@ const LANGUAGE =
   'Screen readers choose a voice from the language. With the wrong one, the words are hard to understand.';
 
 const PLAIN: Record<string, Plain> = {
+  'keyboard-trap': {
+    title: 'The Tab key gets stuck',
+    why: 'People who use a keyboard cannot get past this control, so the rest of the page is out of reach.',
+  },
+  'focus-not-visible': {
+    title: 'The focus cannot be seen',
+    why: 'People who use a keyboard need to see where they are. Here nothing on the screen changes, so they lose their place.',
+  },
+  'control-not-reachable': {
+    title: 'A control cannot be reached with a keyboard',
+    why: 'It says it is a control, but the Tab key never stops on it. People who cannot use a mouse cannot use it.',
+  },
   [LISTS]: {
     title: 'Menus and lists are not put together properly',
     why: 'Screen readers announce a menu or list as one set, such as “list, 5 items”. Here the pieces do not fit together, so people can lose track of where they are.',
@@ -44,6 +56,22 @@ const PLAIN: Record<string, Plain> = {
   'color-contrast': {
     title: 'Text needs more contrast with its background',
     why: 'People with low vision, or anyone in bright light, may not be able to read it.',
+  },
+  'color-contrast-dark': {
+    title: 'Text is hard to read in the dark theme',
+    why: 'The site changes its colours for people who use a dark theme, and this text does not stand out there.',
+  },
+  'page-scrolls-sideways': {
+    title: 'The page scrolls sideways on a small screen',
+    why: 'People on a phone, or who zoom in a lot, have to scroll across to read every line.',
+  },
+  'words-cut-off': {
+    title: 'Some words are cut off',
+    why: 'People on a small screen, or who make the page bigger, cannot read all of it.',
+  },
+  'target-size': {
+    title: 'Buttons or links are too small to tap',
+    why: 'People with shaky hands, or on a moving bus, can miss them or hit the one next to them.',
   },
   'link-name': {
     title: 'Links need words that say where they go',
@@ -317,9 +345,45 @@ const PLAIN: Record<string, Plain> = {
 
 /** Questions for what the checks could not decide (D-094): asked, never stated as a problem. */
 const UNDECIDED: Record<string, Plain> = {
+  'keyboard-loop': {
+    title: 'Can people leave this part with a keyboard?',
+    why: 'The Tab key kept coming back here. An open window or an editor can do this on purpose, if there is another way out, such as Escape.',
+  },
+  'focus-hard-to-see': {
+    title: 'Is it easy to see where the focus is?',
+    why: 'Something changes when a keyboard user gets here, but only a little.',
+  },
+  'control-skipped': {
+    title: 'Can people do this another way with a keyboard?',
+    why: 'The Tab key does not stop here. That is fine if the arrow keys or another control do the same.',
+  },
+  'click-only': {
+    title: 'Does this do something only when it is clicked?',
+    why: 'It reacts to a mouse, but the Tab key does not stop on it and screen readers do not call it a control.',
+  },
+  'focus-order': {
+    title: 'Does the order make sense?',
+    why: 'The focus jumps when people move through the page with a keyboard.',
+  },
   'color-contrast': {
     title: 'Is this text easy to read?',
     why: 'The check could not measure the colours behind it. This is common when text sits on a picture or on blended colours.',
+  },
+  'color-contrast-dark': {
+    title: 'Is this text easy to read in the dark theme?',
+    why: 'The check could not measure the colours behind it.',
+  },
+  'wide-content': {
+    title: 'Does this need to be so wide?',
+    why: 'It makes the page scroll sideways on a small screen. Some tables, maps and charts need the width. Others can shrink, or scroll in a box of their own.',
+  },
+  'words-shortened': {
+    title: 'Can people still read all of these words?',
+    why: 'Some of the words are hidden. That is fine if they can be read in full somewhere else.',
+  },
+  'target-size': {
+    title: 'Is this easy to tap?',
+    why: 'The check could not measure its size, or the space around it.',
   },
   'video-caption': {
     title: 'Do these videos have captions?',

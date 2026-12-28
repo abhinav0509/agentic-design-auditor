@@ -19,8 +19,20 @@ export type PageScan = {
   reported?: ReportedIssue[];
   /** What axe could not decide (addendum A.5): shown for a person to check, never counted. */
   undecided?: UndecidedCheck[];
+  /** The path the Tab key takes (FR-36, D-103). */
+  keyboard?: KeyboardPath;
+  /** Whether the small, large, touch and dark views were checked (FR-37). */
+  views?: boolean;
   /** Blob refs of element crops by target (FR-29, D-042). */
   crops?: Record<string, string>;
+};
+
+export type KeyboardPath = {
+  stops: { target: string; kind: string; name: string }[];
+  /** Blob ref of the page with its stops numbered. */
+  picture: string | null;
+  complete: boolean;
+  blocked: boolean;
 };
 
 export type UndecidedCheck = {
@@ -43,6 +55,9 @@ export type ReportedIssue = {
   colors?: { text: string; background: string; ratio: number; needed: number };
   /** Weak contrast only: the line that sets the colour, or why it cannot be changed (FR-18). */
   cause?: ColourLine | { stop: string };
+  /** The view it shows up in, and the blob ref of a picture taken there (FR-37). */
+  view?: string;
+  crop?: string;
 };
 
 /** A `color` declaration in a style sheet, with zero-based positions as the browser counts them. */
@@ -61,15 +76,18 @@ export type ColourLine = {
 export async function savePageScan(tx: TransactionSql, scan: PageScan): Promise<void> {
   const { orgId, runId, url } = scan;
   const crops = scan.crops ?? {};
+  const { keyboard } = scan;
+  if (keyboard?.picture) parseBlobRef(keyboard.picture);
   for (const ref of Object.values(crops)) parseBlobRef(ref); // only blob refs reach the table
   const evidence = (target: string) => {
     const crop = crops[target];
     return crop === undefined ? {} : { crop };
   };
   await tx`
-    insert into pages (org_id, run_id, url, served_html, rendered_html, visible_text, undecided)
+    insert into pages (org_id, run_id, url, served_html, rendered_html, visible_text, undecided,
+      keyboard, views)
     values (${orgId}, ${runId}, ${url}, ${scan.served}, ${scan.rendered ?? null}, ${scan.text},
-      ${tx.json(scan.undecided ?? [])})
+      ${tx.json(scan.undecided ?? [])}, ${keyboard ? tx.json(keyboard) : null}, ${scan.views ?? false})
     on conflict (run_id, url) do nothing`;
   const [page] = await tx<{ id: string }[]>`
     select id from pages where run_id = ${runId} and url = ${url}`;
@@ -86,6 +104,7 @@ export async function savePageScan(tx: TransactionSql, scan: PageScan): Promise<
     await enqueueFixJob(tx, { orgId, runId, fingerprint: fp });
   }
   for (const r of scan.reported ?? []) {
+    if (r.crop !== undefined) parseBlobRef(r.crop);
     const fp = fingerprint({ ...r, rule_id: r.engine_rule });
     // Without its colours there is nothing to work a shade out from.
     const line = r.cause && 'sheet' in r.cause && r.colors ? r.cause : null;
@@ -98,7 +117,8 @@ export async function savePageScan(tx: TransactionSql, scan: PageScan): Promise<
       values (${orgId}, ${runId}, ${page.id}, ${fp}, ${r.engine_rule}, ${r.engine_rule}, ${r.impact},
         ${r.target}, ${r.html}, false, ${r.help}, ${r.tags}, ${causeKey},
         ${tx.json({
-          ...evidence(r.target),
+          ...(r.crop === undefined ? evidence(r.target) : { crop: r.crop }),
+          ...(r.view === undefined ? {} : { view: r.view }),
           ...(r.colors ? { colors: r.colors } : {}),
           ...(r.cause ? { cause: r.cause } : {}),
         })})

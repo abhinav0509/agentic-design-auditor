@@ -6,7 +6,7 @@ import { ProposalSchema } from '@beacon/core';
 import type { LeftReason } from './jobs.ts';
 import type { FixPreviewRow } from './previews.ts';
 import type { ReviewFlagRow } from './reviews.ts';
-import type { ReportedIssue } from './scans.ts';
+import type { KeyboardPath, ReportedIssue } from './scans.ts';
 import { asApp } from './session.ts';
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -81,6 +81,8 @@ export type ReportRows = {
     help: string | null;
     tags: string[];
     crop: string | null;
+    /** The view it shows up in, when that is not the wide, light one (FR-37). */
+    view?: string;
     /** Weak contrast only (D-085). */
     colors?: ReportedIssue['colors'];
   }[];
@@ -131,6 +133,10 @@ export type ReportRows = {
     reason: LeftReason | 'colour_line' | null;
     note: string | null;
   }[];
+  /** The path the Tab key takes through each page it was tried on (FR-36). */
+  keyboard: (KeyboardPath & { pageUrl: string })[];
+  /** Whether every page that loaded was also checked in the other views (FR-37). */
+  views: boolean;
   /** What the checks could not decide, for a person (FR-17, addendum A.5). */
   undecided: {
     pageUrl: string;
@@ -161,11 +167,14 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
   const pages = await tx<{ url: string; error: string | null }[]>`
     select url, scan_error as error from pages where run_id = ${runId} order by url`;
   const issues = await tx<
-    (Omit<ReportRows['issues'][number], 'colors'> & { colors: ReportedIssue['colors'] | null })[]
+    (Omit<ReportRows['issues'][number], 'colors' | 'view'> & {
+      colors: ReportedIssue['colors'] | null;
+      view: string | null;
+    })[]
   >`
     select p.url as "pageUrl", f.rule_id as "ruleId", f.actionable, f.impact, f.selector,
       f.html_snippet as html, f.help, f.tags, f.evidence->>'crop' as crop,
-      f.evidence->'colors' as colors
+      f.evidence->>'view' as view, f.evidence->'colors' as colors
     from findings f join pages p on p.id = f.page_id
     where f.run_id = ${runId} order by p.url, f.selector, f.rule_id`;
   const reviewed = await tx<{ url: string }[]>`
@@ -246,12 +255,19 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     from findings f join pages p on p.id = f.page_id
     where f.run_id = ${runId} and f.evidence->'cause'->>'stop' is not null
     order by f.selector, f.html_snippet, f.evidence->'cause'->>'stop', p.url`;
+  const keyboard = await tx<{ pageUrl: string; path: KeyboardPath }[]>`
+    select url as "pageUrl", keyboard as path from pages
+    where run_id = ${runId} and keyboard is not null order by url`;
   const undecided = await tx<ReportRows['undecided']>`
     select p.url as "pageUrl", u.engine_rule as "ruleId", u.target as selector, u.html, u.help, u.reason
     from pages p, jsonb_to_recordset(p.undecided)
       as u(engine_rule text, target text, html text, help text, reason text)
     where p.run_id = ${runId} order by p.url`;
+  const [seen] = await tx<{ views: boolean | null }[]>`
+    select bool_and(views) as views from pages where run_id = ${runId} and scan_error is null`;
   return {
+    views: seen?.views === true,
+    keyboard: keyboard.map(({ pageUrl, path }) => ({ pageUrl, ...path })),
     undecided: [...undecided],
     previews: previews.map(({ colour, beforeCrop, colors, ...p }) =>
       colour !== null && colors
@@ -263,7 +279,11 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     siteUrl: run.base_url,
     scannedAt: run.scanned_at.toISOString(),
     pages: [...pages],
-    issues: issues.map(({ colors, ...i }) => (colors ? { ...i, colors } : i)),
+    issues: issues.map(({ colors, view, ...i }) => ({
+      ...i,
+      ...(colors ? { colors } : {}),
+      ...(view === null ? {} : { view }),
+    })),
     reviewedPages: reviewed.map((r) => r.url),
     reviewFlags: [...flags],
     questions: valid.flatMap((p) =>
@@ -311,6 +331,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
 export async function runHasCrop(tx: TransactionSql, runId: string, ref: string): Promise<boolean> {
   const [row] = await tx<{ found: boolean }[]>`
     select exists (select 1 from findings where run_id = ${runId} and evidence->>'crop' = ${ref})
+      or exists (select 1 from pages where run_id = ${runId} and keyboard->>'picture' = ${ref})
       or exists (select 1 from review_flags where run_id = ${runId} and crop = ${ref})
       or exists (select 1 from proposals where run_id = ${runId}
         and ${ref} in (payload->'evidence'->>'before_screenshot',

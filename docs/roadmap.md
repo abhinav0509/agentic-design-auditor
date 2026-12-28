@@ -17,20 +17,20 @@ are those in `requirements.yaml`; the phases come from v1.0 §17 and the addendu
 The order agreed with the owner on 2026-12-28. It replaces the order of M3 to M6 above; the scope and
 IDs there still stand. Each stage stops for the owner's yes.
 
-| When        | Item                                                                       | ID                  | How it helps a person using a website                                    |
-| ----------- | -------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------ |
-| Next, built | 1. Say so when the AI service fails                                        | FR-35               | The site's owner knows the problems are real, so they do not get ignored |
-| Next, built | 1. Show what the checks could not decide                                   | FR-17               | Someone looks at barriers a tool cannot judge                            |
-| Next, built | 2. Fix weak contrast (plan: `docs/plans/contrast-fix.md`)                  | FR-18               | People with low vision, or in bright light, can read the text            |
-| Next        | 3. Keyboard check, report only                                             | FR-36               | People who cannot use a mouse can reach and see every control            |
-| Later       | 4. Small screens, enlarged text, touch targets and dark theme, report only | FR-37               | People who zoom in, use a phone or have shaky hands can use the page     |
-| Later       | 5. More fixes: links and buttons with no name, vague links, heading order  | FR-18, new          | Screen reader users know where a link goes and can move by heading       |
-| Later       | 6. Proof on three real sites, and a guide to testing with disabled people  | M3                  | Fixes are judged by the people they are for, not only by a tool          |
-| Later       | Pull requests for React and other built sites                              | new                 | More sites get the fix, not only the report                              |
-| Later       | Read a page aloud in order                                                 | new                 | Shows an owner what a blind visitor hears                                |
-| Later       | Scheduled re-checks                                                        | FR-21               | A barrier that comes back is caught before many people meet it           |
-| Later       | Per-rule settings                                                          | FR-20               | Safe fixes reach people sooner                                           |
-| Not now     | Billing, notifications, teams, WordPress, the Review Kit package           | FR-19, FR-22, FR-23 | They do not remove a barrier for anyone yet                              |
+| When        | Item                                                                                                             | ID                  | How it helps a person using a website                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------ |
+| Next, built | 1. Say so when the AI service fails                                                                              | FR-35               | The site's owner knows the problems are real, so they do not get ignored |
+| Next, built | 1. Show what the checks could not decide                                                                         | FR-17               | Someone looks at barriers a tool cannot judge                            |
+| Next, built | 2. Fix weak contrast (plan: `docs/plans/contrast-fix.md`)                                                        | FR-18               | People with low vision, or in bright light, can read the text            |
+| Next, built | 3. Keyboard check, report only (plan: `docs/plans/keyboard-check.md`)                                            | FR-36               | People who cannot use a mouse can reach and see every control            |
+| Next, built | 4. Small screens, enlarged text, touch targets and dark theme, report only (plan: `docs/plans/small-screens.md`) | FR-37               | People who zoom in, use a phone or have shaky hands can use the page     |
+| Later       | 5. More fixes: links and buttons with no name, vague links, heading order                                        | FR-18, new          | Screen reader users know where a link goes and can move by heading       |
+| Later       | 6. Proof on three real sites, and a guide to testing with disabled people                                        | M3                  | Fixes are judged by the people they are for, not only by a tool          |
+| Later       | Pull requests for React and other built sites                                                                    | new                 | More sites get the fix, not only the report                              |
+| Later       | Read a page aloud in order                                                                                       | new                 | Shows an owner what a blind visitor hears                                |
+| Later       | Scheduled re-checks                                                                                              | FR-21               | A barrier that comes back is caught before many people meet it           |
+| Later       | Per-rule settings                                                                                                | FR-20               | Safe fixes reach people sooner                                           |
+| Not now     | Billing, notifications, teams, WordPress, the Review Kit package                                                 | FR-19, FR-22, FR-23 | They do not remove a barrier for anyone yet                              |
 
 "New" items get an ID when their plan is agreed.
 
@@ -73,4 +73,5 @@ verified fix previews, the gated agent review, real-model evals, the reviewer pa
 - 2026-12-28 Contrast plan, and its throwaway trial passed: the browser names the exact line that sets a colour (`docs/plans/contrast-fix.md`).
 - 2026-12-28 Stage 1. FR-35: when the AI service fails, the demo, the free check and the report say the fixes could not be written, and the reason is stored and logged for the operator (D-093). FR-17: what the checks could not decide is listed for a person, apart from the problems (D-094). Deployed 2026-12-28.
 - 2026-12-28 FR-29: the report names each element that got no fix and says why, and a partly fixed problem no longer reads as done (D-098).
-- 2026-12-28 Stage 2. FR-18, contrast part: Tenji finds the style sheet line behind faint text and suggests one tested shade, with the code or from the address alone. A person confirms each colour (D-095 to D-102). Not deployed yet.
+- 2026-12-28 Stage 2. FR-18, contrast part: Tenji finds the style sheet line behind faint text and suggests one tested shade, with the code or from the address alone. A person confirms each colour (D-095 to D-102). Deployed 2026-12-28.
+- 2026-12-28 Stage 3. FR-36: Tenji moves through each page with the Tab key, shows the path as a picture and in words, and reports only what it can prove (D-103). Not deployed yet.

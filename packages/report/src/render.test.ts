@@ -3,6 +3,7 @@ import { guardContext, scanPageContent } from '@beacon/scanner';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildReport, type ReportInput } from './build.ts';
+import { plainOf, undecidedOf } from './plain.ts';
 import { renderReport, spoken } from './render.ts';
 
 const SITE = 'https://acme.test/';
@@ -1337,4 +1338,151 @@ describe('renderReport: a colour fix (FR-18)', () => {
       }
     },
   );
+});
+
+describe('the keyboard path (FR-36)', () => {
+  const walk = (o: Partial<NonNullable<ReportInput['keyboard']>[number]> = {}) => ({
+    pageUrl: SITE,
+    complete: true,
+    blocked: false,
+    picture: CROP,
+    stops: [
+      { target: '#a', kind: 'link', name: 'Our mugs' },
+      { target: '#b', kind: 'button', name: '' },
+    ],
+    ...o,
+  });
+  const hidden = {
+    pageUrl: SITE,
+    ruleId: 'focus-not-visible',
+    actionable: false,
+    impact: 'serious',
+    selector: '#b',
+    html: '<button id="b"></button>',
+    help: 'Focus must be visible',
+    tags: ['wcag247'],
+    crop: null,
+  };
+  const section = (html: string) =>
+    /<section aria-labelledby="keyboard">[^]*?<\/section>/.exec(html)?.[0] ?? '';
+
+  it('FR-36: shows the numbered picture, and the same path in words', () => {
+    const html = render(sample({ keyboard: [walk()], issues: [hidden] }));
+    const s = section(html);
+    expect(s).toContain('Moving through the pages with a keyboard');
+    expect(s).toMatch(/<img src="\/r\/tok\/crops\/[^"]+" alt="[^"]*numbered[^"]*"/);
+    expect(s).toMatch(/<li>link, “Our mugs”<\/li>/);
+    expect(s).toMatch(
+      /<li>button, with no name\. <strong>[^<]*cannot be seen[^<]*<\/strong><\/li>/,
+    );
+    expect(html).toContain('WCAG 2.4.7');
+    expect(complianceClaims(html)).toEqual([]);
+  });
+
+  it('FR-36: says when a walk ended early, and when the page tried to send something', () => {
+    const s = section(render(sample({ keyboard: [walk({ complete: false, blocked: true })] })));
+    expect(s).toContain('Tenji stopped before the end of this page, so the rest was not checked.');
+    expect(s).toContain('Tenji stopped it');
+    expect(section(render(sample({ keyboard: [walk()] })))).not.toContain('was not checked');
+  });
+
+  it('FR-36: the report says what the keyboard check covers, and what it does not', () => {
+    const words = (keyboard: NonNullable<ReportInput['keyboard']>) =>
+      buildReport(sample({ keyboard })).coverage;
+    const { checked, notChecked } = words([walk()]);
+    expect(checked.join(' ')).toMatch(/Tab key/);
+    expect(notChecked.join(' ')).toMatch(/Enter, Space and the arrow keys/);
+    expect(notChecked).not.toContain('Using the site with a keyboard alone, and where focus goes');
+    expect(words([]).notChecked).toContain(
+      'Using the site with a keyboard alone, and where focus goes',
+    );
+    expect(words([]).checked.join(' ')).not.toMatch(/Tab key/);
+  });
+
+  it('NFR-02: a control’s name is shown as text, never as markup', () => {
+    const stops = [{ target: '#a', kind: '<i>', name: '<script>x()</script>' }];
+    const s = section(render(sample({ keyboard: [walk({ stops })] })));
+    expect(s).toContain('&lt;script&gt;');
+    expect(s).not.toMatch(/<script|<i>/);
+  });
+
+  it('FR-36: every rule has plain words, for problems and for a person', () => {
+    const problems = ['keyboard-trap', 'focus-not-visible', 'control-not-reachable'];
+    const checks = [
+      ...['keyboard-loop', 'focus-hard-to-see', 'control-skipped', 'click-only', 'focus-order'],
+    ];
+    for (const rule of problems) expect(plainOf(rule)?.why, rule).toBeTruthy();
+    for (const rule of checks) expect(undecidedOf(rule, 'x').title, rule).toMatch(/\?$/);
+  });
+
+  it.each([390, 1440])(
+    'NFR-06: the keyboard section has no axe violations and fits (%i wide)',
+    { timeout: 60_000 },
+    async (width) => {
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      try {
+        const url = 'https://report.test/r/tok';
+        const body = render(
+          sample({ keyboard: [walk(), walk({ pageUrl: `${SITE}${'a'.repeat(60)}` })] }),
+        );
+        await context.route('**/*', (route) =>
+          route.request().url() === url
+            ? route.fulfill({ contentType: 'text/html', body })
+            : route.abort(),
+        );
+        await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+        const { findings, reported } = await scanPageContent(context, url, { keyboard: true });
+        expect([...findings, ...reported]).toEqual([]);
+        const page = await context.newPage();
+        await page.goto(url);
+        const wide = await page.evaluate('document.documentElement.scrollWidth');
+        expect(wide).toBeLessThanOrEqual(width);
+      } finally {
+        await context.close();
+      }
+    },
+  );
+});
+
+describe('small screens and themes (FR-37)', () => {
+  const issue = {
+    pageUrl: SITE,
+    ruleId: 'page-scrolls-sideways',
+    actionable: false,
+    impact: 'serious',
+    selector: '#wide',
+    html: '<div id="wide"></div>',
+    help: 'Content must fit a narrow screen',
+    tags: ['wcag1410'],
+    crop: CROP,
+    view: 'At 320 pixels wide',
+  };
+
+  it('FR-37: says which view a problem is in, and where the guidelines cover it', () => {
+    const html = render(sample({ issues: [issue], views: true }));
+    expect(html).toContain('The page scrolls sideways on a small screen');
+    expect(html).toContain('At 320 pixels wide');
+    expect(html).toContain('WCAG 1.4.10');
+    expect(complianceClaims(html)).toEqual([]);
+  });
+
+  it('FR-37: the report says what these checks cover, only when they ran', () => {
+    const words = (views: boolean) => buildReport(sample({ views })).coverage;
+    expect(words(true).checked.join(' ')).toMatch(/320 pixels wide/);
+    expect(words(true).notChecked.join(' ')).toMatch(/real phone/);
+    expect(words(false).checked.join(' ')).not.toMatch(/320 pixels/);
+    expect(words(false).notChecked.join(' ')).toMatch(/small screen/i);
+  });
+
+  it('FR-37: does not say every axe rule ran, since axe leaves some off', () => {
+    expect(render()).not.toContain('Every automated rule');
+  });
+
+  it('FR-37: every rule has plain words, for problems and for a person', () => {
+    const problems = ['page-scrolls-sideways', 'words-cut-off', 'target-size'];
+    for (const rule of [...problems, 'color-contrast-dark'])
+      expect(plainOf(rule)?.why, rule).toBeTruthy();
+    for (const rule of ['wide-content', 'words-shortened', 'target-size', 'color-contrast-dark'])
+      expect(undecidedOf(rule, 'x').title, rule).toMatch(/\?$/);
+  });
 });

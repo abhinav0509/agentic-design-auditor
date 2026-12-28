@@ -33,6 +33,8 @@ export type ReportInput = {
     help: string | null;
     tags: string[];
     crop: string | null;
+    /** The view it shows up in, when that is not the wide, light one (FR-37). */
+    view?: string | undefined;
     /** Weak contrast only: the two colours, their ratio and the ratio the text needs (D-085). */
     colors?: Colors | undefined;
   }[];
@@ -79,6 +81,16 @@ export type ReportInput = {
   unwritten?: string[];
   /** Elements a finished job made no fix for, and why (D-098). */
   left?: Left[];
+  /** The path the Tab key takes through each page it was tried on (FR-36). */
+  /** Whether every page was also checked small, large, for touch and dark (FR-37). */
+  views?: boolean;
+  keyboard?: {
+    pageUrl: string;
+    stops: { target: string; kind: string; name: string }[];
+    picture: string | null;
+    complete: boolean;
+    blocked: boolean;
+  }[];
   /** What the checks could not decide, for a person (addendum A.5). */
   undecided?: {
     pageUrl: string;
@@ -116,7 +128,13 @@ export type Left = {
   /** The agent's own question or explanation. */
   note: string | null;
 };
-type Instance = { pageUrl: string; selector: string; html: string; crop: string | null };
+type Instance = {
+  pageUrl: string;
+  selector: string;
+  html: string;
+  crop: string | null;
+  view?: string;
+};
 export type Report = {
   /** One entry per cause (D-085): a rule, or the rules that one mistake sets off together. */
   groups: {
@@ -181,6 +199,14 @@ export type Report = {
   unwritten: string[];
   /** Elements that got no fix, under the rule whose group lists them (D-098). */
   left: { rule: string; pageUrl: string; selector: string; why: string }[];
+  /** The Tab key's path through each page (FR-36); `notes` say what is wrong or unsure at a stop. */
+  keyboard: {
+    pageUrl: string;
+    stops: { kind: string; name: string; notes: string[] }[];
+    picture: string | null;
+    complete: boolean;
+    blocked: boolean;
+  }[];
   /** What the checks could not decide, by rule (D-094): never part of groups or totals. */
   undecided: {
     title: string;
@@ -229,15 +255,18 @@ const REASONS: Record<string, string> = {
   SCAN_FAILED: 'The page could not be loaded.',
 };
 
+const ALONE = 'Using the site with a keyboard alone, and where focus goes';
+const SMALL = 'The pages on a small screen, with large text or in a dark theme';
 const COVERAGE = {
   summary:
     'Automated checks find only part of the barriers on a site. A human review, and testing with disabled people, are still needed before relying on these results.',
   checked: [
     'The rendered pages listed below, as a visitor would load them',
-    'Every automated rule in axe-core, a widely used accessibility engine',
+    'The rules that axe-core, a widely used accessibility engine, runs by default',
   ],
   notChecked: [
-    'Using the site with a keyboard alone, and where focus goes',
+    ALONE,
+    SMALL,
     'How the pages sound in a screen reader, in order',
     'Whether text alternatives and labels actually make sense',
     'Video, audio, PDFs and other documents',
@@ -245,6 +274,60 @@ const COVERAGE = {
     'Pages not in the list below',
   ],
 };
+
+/** The Tab key's (FR-36) and the other views' (FR-37) parts of the coverage, only when they ran. */
+const coverageOf = (keyboard: boolean, views: boolean): Report['coverage'] => ({
+  ...COVERAGE,
+  checked: [
+    ...COVERAGE.checked,
+    ...(keyboard ? ['Moving through the pages with the Tab key, on a wide screen'] : []),
+    ...(views
+      ? [
+          'The pages at 320 pixels wide, zoomed to 200%, and with only the text twice as big',
+          'The size of buttons and links for touch, at 320 pixels wide',
+          'Text contrast in the dark theme, when the site follows the device',
+        ]
+      : []),
+  ],
+  notChecked: [
+    ...(keyboard
+      ? [
+          'Enter, Space and the arrow keys, and whatever they open',
+          'Whether a focus mark that can be seen is strong enough',
+        ]
+      : []),
+    ...(views
+      ? ['The pages on a real phone, or turned sideways', 'A dark theme that a button switches on']
+      : []),
+    ...COVERAGE.notChecked.filter((c) => !(keyboard && c === ALONE) && !(views && c === SMALL)),
+  ],
+});
+
+/** The rules that speak about one stop on the path. */
+const AT_A_STOP = new Set([
+  'keyboard-trap',
+  'focus-not-visible',
+  'keyboard-loop',
+  'focus-hard-to-see',
+  'focus-order',
+]);
+
+function pathsOf(input: ReportInput): Report['keyboard'] {
+  const said = [
+    ...input.issues.map((i) => ({ ...i, title: plainOf(i.ruleId)?.title })),
+    ...(input.undecided ?? []).map((u) => ({ ...u, title: undecidedOf(u.ruleId, '').title })),
+  ].filter((x) => AT_A_STOP.has(x.ruleId));
+  return (input.keyboard ?? []).map(({ stops, ...path }) => ({
+    ...path,
+    stops: stops.map(({ target, kind, name }) => ({
+      kind,
+      name,
+      notes: said.flatMap((x) =>
+        x.pageUrl === path.pageUrl && x.selector === target && x.title ? [x.title] : [],
+      ),
+    })),
+  }));
+}
 
 const REVIEW_KINDS = {
   unhelpful_alt: { title: 'Alt text that does not describe the image', label: 'Alt text' },
@@ -338,7 +421,7 @@ function reviewOf(input: ReportInput): Report['review'] {
 function elementsOf(instances: Instance[]): Report['groups'][number]['elements'] {
   const seen = new Map<string, Report['groups'][number]['elements'][number]>();
   for (const { pageUrl, ...e } of instances) {
-    const key = `${e.selector}\n${e.html}`;
+    const key = `${e.selector}\n${e.html}\n${e.view ?? ''}`;
     const same = seen.get(key);
     if (!same) seen.set(key, { ...e, pages: [pageUrl] });
     else {
@@ -427,7 +510,8 @@ export function buildReport(input: ReportInput): Report {
     if (counted.has(key)) continue;
     counted.add(key);
     g.count++;
-    g.instances.push({ pageUrl: i.pageUrl, selector: i.selector, html: i.html, crop: i.crop });
+    const { pageUrl, selector, html, crop } = i;
+    g.instances.push({ pageUrl, selector, html, crop, ...(i.view ? { view: i.view } : {}) });
     addColors(g.colors, i.colors);
   }
   for (const g of groups.values()) {
@@ -455,7 +539,8 @@ export function buildReport(input: ReportInput): Report {
       url: p.url,
       reason: REASONS[p.error ?? ''] ?? 'The page could not be scanned.',
     })),
-    coverage: COVERAGE,
+    coverage: coverageOf((input.keyboard ?? []).length > 0, input.views === true),
+    keyboard: pathsOf(input),
     previews: (input.previews ?? []).map((p) => ({
       rule: p.ruleId,
       pageUrl: p.pageUrl,
