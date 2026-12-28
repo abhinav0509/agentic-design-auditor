@@ -127,16 +127,38 @@ function readTooWide(): (Found & { mayNeedWidth: boolean })[] {
     (el) => el.checkVisibility({ visibilityProperty: true }) && !contained(el),
   );
   const tooWide = new Set(all.filter((el) => beyond(el.getBoundingClientRect())));
+  // One wide element stretches its column, and everything in it that fills the column. Those would fit
+  // on their own, so only the one that would not is the cause.
+  const fits = (el: Element) => {
+    if (!(el instanceof HTMLElement)) return false;
+    if (getComputedStyle(el).maxWidth.endsWith('%')) return true;
+    const style = el.getAttribute('style');
+    el.style.setProperty('width', 'min-content', 'important');
+    const ok = !beyond(el.getBoundingClientRect());
+    if (style === null) el.removeAttribute('style');
+    else el.setAttribute('style', style);
+    return ok;
+  };
+  /** The innermost elements that are too wide on their own. */
+  const inside = (el: Element): Element[] => {
+    if (el.matches(WIDE)) return [el];
+    const deeper = Array.from(el.children).filter((x) => tooWide.has(x) && !fits(x));
+    if (deeper.length) return deeper.flatMap(inside);
+    // A picture or table can stretch the box around it: then it is the cause, not the box.
+    const { width } = el.getBoundingClientRect();
+    const filler = Array.from(el.querySelectorAll(WIDE)).find(
+      (x) =>
+        tooWide.has(x) &&
+        !getComputedStyle(x).maxWidth.endsWith('%') &&
+        x.getBoundingClientRect().width > width - 40,
+    );
+    return [filler ?? el];
+  };
   const causes = new Set<Element>();
   for (const el of all) {
     if (tooWide.has(el)) {
       if (el.parentElement && tooWide.has(el.parentElement)) continue; // it is only inside one
-      // A picture or table can stretch the box around it: then it is the cause, not the box.
-      const { width } = el.getBoundingClientRect();
-      const inner = Array.from(el.querySelectorAll(WIDE)).find(
-        (x) => tooWide.has(x) && x.getBoundingClientRect().width > width - 40,
-      );
-      causes.add(inner ?? el);
+      for (const x of inside(el)) causes.add(x);
       continue;
     }
     const spills = Array.from(el.childNodes).some((n) => {
@@ -147,9 +169,22 @@ function readTooWide(): (Found & { mayNeedWidth: boolean })[] {
     });
     if (spills) causes.add(el);
   }
+  const right = (el: Element) => el.getBoundingClientRect().right;
+  const stretched = Array.from(causes).filter(
+    (el) =>
+      fits(el) &&
+      Array.from(causes).some(
+        (x) =>
+          x !== el &&
+          x.parentElement === el.parentElement &&
+          Math.abs(right(x) - right(el)) <= 1 &&
+          !fits(x),
+      ),
+  );
+  for (const el of stretched) causes.delete(el);
   const found = Array.from(causes, (el) => {
     const special = el.closest(WIDE);
-    const plain = !el.textContent?.trim() && !el.matches('input,select,textarea,button');
+    const plain = !el.textContent.trim() && !el.matches('input,select,textarea,button');
     const shown = special ?? el;
     return {
       target: pathOf(shown),
@@ -263,7 +298,7 @@ export async function checkViews(
   const lost = (words: [string, Words][], where: string, provable: boolean) => {
     for (const [target, w] of words) {
       const before = onWide.get(target);
-      if (!w.box || before?.state === 'part' || before?.state === 'none') continue;
+      if (!w.box || before?.state === 'none') continue;
       if (!first('words', w.box.target)) continue;
       if (provable && before && w.box.own && w.state === 'part' && !w.box.onPurpose)
         problem('words-cut-off', w.box, where);

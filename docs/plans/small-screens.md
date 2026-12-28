@@ -1,7 +1,7 @@
 # Plan: small screens, large text, touch targets and dark theme (FR-37, report only)
 
 - **Date:** 2026-12-29
-- **Status:** waiting for the owner's yes. No code has changed.
+- **Status:** built 2026-12-29 with the three suggested answers (D-105).
 - **Goal:** Tenji looks at each page in the ways it misses today: on a very narrow screen, with text twice as big, with a finger instead of a mouse, and in the site's dark theme. It fixes nothing.
 
 ## Who it helps

@@ -301,6 +301,12 @@ export const UNSEEN_VIEW_CASES: ViewCase[] = [
     `<div id="g"><div><form id="f"><label for="q">Name</label> <input id="q" size="10"></form><img id="i" src="${PIXEL}" alt="Kiln"><button id="b" type="button">Call us about a workshop</button></div></div>`,
     '#g{display:grid;grid-template-columns:1fr}#f{min-width:520px}img{max-width:100%;height:auto}#b{display:block;width:100%;min-height:32px}',
   ),
+  good(
+    'label-for-screen-readers-on-phones',
+    'On a phone the button shows only its picture, and keeps its words for screen readers.',
+    '<button id="b"><span aria-hidden="true">★</span> <span id="s">Save this mug</span></button>',
+    '#b{min-height:32px;min-width:32px}@media (max-width:400px){#s{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}',
+  ),
   make(
     'min-width-page',
     'The whole page may not get narrower than 900 pixels.',
