@@ -2,6 +2,8 @@
 // revoked; only the token's hash is stored, and holding a token reveals that one link, nothing else.
 import { blobRef, fingerprint, type RawFinding } from '@beacon/core';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { finishFixJob } from './jobs.ts';
+import { savePreview } from './previews.ts';
 import {
   createReportLink,
   loadReportInput,
@@ -309,4 +311,94 @@ it('FR-17: what the checks could not decide is stored apart from the problems, o
     },
   ]);
   expect(input.issues.filter((i) => i.pageUrl === url)).toEqual([]);
+});
+
+it('FR-29: the report learns which elements got no fix, and why (D-098)', async () => {
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'fixing', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  const url = 'https://example.test/left';
+  const targets = ['fixed', 'asked', 'older', 'waiting'];
+  await asApp(db.sql, ORG, (tx) =>
+    savePageScan(tx, {
+      orgId: ORG,
+      runId,
+      url,
+      served: '',
+      text: '',
+      findings: targets.map((t) => ({
+        page_url: url,
+        rule_id: 'image-alt',
+        engine_rule: 'image-alt',
+        impact: 'critical',
+        target: `#${t}`,
+        html: `<img id="${t}">`,
+      })),
+    }),
+  );
+  const left = () => asApp(db.sql, ORG, async (tx) => (await loadReportInput(tx, runId)).left);
+  const end = async (target: string, why?: { reason: 'question'; note: string }) => {
+    await db.sql`
+      update fix_jobs set status = 'running', attempts = 1 where run_id = ${runId}
+        and fingerprint = (select fingerprint from findings where run_id = ${runId} and selector = ${target})`;
+    const [job] = await db.sql<{ id: string }[]>`
+      select id from fix_jobs where run_id = ${runId} and status = 'running'`;
+    await asApp(db.sql, ORG, (tx) =>
+      finishFixJob(tx, {
+        id: job?.id ?? '',
+        attempt: 1,
+        outcome: 'done',
+        ...(why ? { left: why } : {}),
+      }),
+    );
+  };
+
+  await end('#older'); // ended before reasons were kept
+  expect(await left()).toEqual([]); // a run without previews says nothing it does not know
+
+  await end('#asked', { reason: 'question', note: 'What does the chart show?' });
+  await end('#fixed');
+  const [finding] = await db.sql<{ id: string }[]>`
+    select id from findings where run_id = ${runId} and selector = '#fixed'`;
+  await asApp(db.sql, ORG, (tx) =>
+    savePreview(tx, {
+      orgId: ORG,
+      runId,
+      findingId: finding?.id ?? '',
+      preview: {
+        ruleId: 'image-alt',
+        title: 't',
+        rationale: 'r',
+        before: 'b',
+        after: 'a',
+        announcedBefore: null,
+        announcedAfter: null,
+        verified: true,
+        crop: null,
+      },
+    }),
+  );
+
+  // Not the fixed one, and not the one still waiting.
+  expect(await left()).toEqual([
+    {
+      pageUrl: url,
+      ruleId: 'image-alt',
+      selector: '#asked',
+      html: '<img id="asked">',
+      reason: 'question',
+      note: 'What does the chart show?',
+    },
+    {
+      pageUrl: url,
+      ruleId: 'image-alt',
+      selector: '#older',
+      html: '<img id="older">',
+      reason: null,
+      note: null,
+    },
+  ]);
 });

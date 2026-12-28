@@ -1093,3 +1093,119 @@ describe('what the checks could not decide (FR-17, D-094)', () => {
     },
   );
 });
+
+describe('elements left for a person (FR-29, D-098)', () => {
+  const PREVIEW = {
+    pageUrl: SITE,
+    ruleId: 'image-alt',
+    title: 'Add alt text to the hero photo',
+    rationale: 'It shows the shop.',
+    before: '<img>',
+    after: '<img alt="The shop">',
+    announcedBefore: null,
+    announcedAfter: null,
+    verified: true,
+    crop: null,
+  };
+  type Left = NonNullable<ReportInput['left']>[number];
+  const left = (o: Partial<Left> = {}): Left => ({
+    pageUrl: 'https://acme.test/about.html',
+    ruleId: 'image-alt',
+    selector: '.chart',
+    html: '<img class="chart">',
+    reason: 'question',
+    note: 'What does the chart show?',
+    ...o,
+  });
+  const only = sample().issues.filter((i) => i.ruleId === 'image-alt');
+  const routeOf = (html: string) =>
+    html.slice(html.indexOf('class="route"'), html.indexOf('</ol>'));
+
+  it('FR-29: a problem that is only partly fixed never reads as "Fix ready"', () => {
+    const html = render(sample({ previews: [PREVIEW], left: [left()] }));
+    expect(routeOf(html)).toContain('1 of 2 fixes ready');
+    expect(routeOf(html)).not.toContain('Fix ready');
+    expect(html).toContain('1 of 2 fixes are ready.');
+    expect(html).toContain('1 more needs a person, and this report says which.');
+  });
+
+  it('FR-29: an outage and a failed check count as missing too', () => {
+    const outage = render(sample({ previews: [PREVIEW], unwritten: ['image-alt'] }));
+    expect(routeOf(outage)).toContain('1 of 2 fixes ready');
+    const failed = render(sample({ previews: [PREVIEW, { ...PREVIEW, verified: false }] }));
+    expect(routeOf(failed)).toContain('1 of 2 fixes ready');
+  });
+
+  it('FR-29: names the element and gives the question, as text', () => {
+    const html = render(
+      sample({ previews: [PREVIEW], left: [left({ note: 'Is it <script>alert(1)</script>?' })] }),
+    );
+    expect(html).toContain('<code>.chart</code>');
+    expect(html).toContain('Tenji asks: Is it &lt;script&gt;alert(1)&lt;/script&gt;?');
+    expect(html).not.toContain('<script>alert(1)');
+  });
+
+  it.each<[Left['reason'], string | null, string]>([
+    [
+      'declined',
+      'It may be a trap for bots.',
+      'Tenji chose not to change it: It may be a trap for bots.',
+    ],
+    ['blocked', null, 'The fix Tenji wrote broke its safety rules, so it was dropped.'],
+    ['unmapped', null, 'Tenji could not repeat the problem on a copy of the page.'],
+    ['unsettled', null, 'Tenji did not settle on a fix.'],
+    [null, null, 'Tenji did not make a fix for this one.'],
+  ])('FR-29: says why in plain words: %s', (reason, note, words) => {
+    expect(render(sample({ previews: [PREVIEW], left: [left({ reason, note })] }))).toContain(
+      words,
+    );
+  });
+
+  it('FR-29: with no fix at all, the problem needs a person, and code access is not promised', () => {
+    const html = render(sample({ issues: only, left: [left()] }));
+    expect(routeOf(html)).toContain('Needs a person');
+    expect(html).toContain('1 needs a person, and this report says which.');
+    expect(html).not.toContain('access to the site’s code');
+  });
+
+  it('FR-29: never says every problem is fixed while some are left', () => {
+    const html = render(sample({ issues: only, previews: [PREVIEW], left: [left(), left()] }));
+    expect(html).not.toMatch(/made (?:the fix on|a fix for every)/);
+    expect(html).toContain('It has already made 1 fix');
+    expect(html).toContain('2 more need a person, and this report says which.');
+  });
+
+  it('FR-29: with nothing left, the report reads as before', () => {
+    const html = render(sample({ previews: [PREVIEW], left: [] }));
+    expect(routeOf(html)).toContain('Fix ready');
+    expect(html).not.toMatch(/needs? a person/i);
+  });
+
+  it.each([390, 1440])(
+    'FR-29, NFR-06: passes axe and fits at %i wide',
+    { timeout: 60_000 },
+    async (width) => {
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      try {
+        const url = 'https://report.test/r/tok';
+        const items = [left(), left({ reason: null, note: null })];
+        const body = render(sample({ previews: [PREVIEW], left: items }));
+        expect(body).toContain('Tenji asks:');
+        await context.route('**/*', (route) =>
+          route.request().url() === url
+            ? route.fulfill({ contentType: 'text/html', body })
+            : route.abort(),
+        );
+        await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+        const { findings, reported } = await scanPageContent(context, url);
+        expect([...findings, ...reported]).toEqual([]);
+        const page = await context.newPage();
+        await page.goto(url);
+        const wide = await page.evaluate('document.documentElement.scrollWidth');
+        expect(wide).toBeLessThanOrEqual(width);
+      } finally {
+        await context.close();
+      }
+    },
+  );
+});
