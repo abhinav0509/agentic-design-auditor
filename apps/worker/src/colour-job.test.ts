@@ -2,12 +2,17 @@
 // From a real scan to the saved proposal.
 import { FakeLlm } from '@beacon/agent/testing';
 import { InMemoryBlobStore } from '@beacon/core/testing';
+import { asApp, decideProposal, ensureOperator, loadReportInput } from '@beacon/db';
 import { createTestDb, seedOrg, type TestDb } from '@beacon/db/testing';
+import { FakeGitProvider } from '@beacon/exporter/testing';
 import { guardContext } from '@beacon/scanner';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { editAndApprove } from './edit-approve.ts';
+import { exportRun } from './export-run.ts';
 import { runFixJobs } from './run-fix-jobs.ts';
 import { scanRun } from './scan-run.ts';
+import { undoFix } from './undo-fix.ts';
 
 const ORG = '00000000-0000-4000-8000-0000000000c9';
 const ORIGIN = 'https://shop.example';
@@ -87,7 +92,7 @@ async function run({
     select status from fix_jobs where run_id = ${runId}`;
   const [status] = await db.sql<{ status: string }[]>`
     select status from scan_runs where id = ${runId}`;
-  return { proposals, jobs, llm, blobs, status: status?.status };
+  return { proposals, jobs, llm, blobs, status: status?.status, runId };
 }
 
 describe('colour job', { timeout: 120_000 }, () => {
@@ -195,5 +200,152 @@ describe('colour job', { timeout: 120_000 }, () => {
     const { proposals, jobs } = await run({ causes: false });
     expect(proposals).toEqual([]);
     expect(jobs).toEqual([]);
+  });
+});
+
+describe('a reviewer decides on a colour', { timeout: 120_000 }, () => {
+  const AT = clock.now().toISOString();
+  const pending = async () => {
+    const made = await run();
+    const userId = await ensureOperator(db.sql, { orgId: ORG, email: 'operator@beacon.test' });
+    const [p] = await db.sql<{ id: string }[]>`
+      select id from proposals where run_id = ${made.runId}`;
+    const id = p?.id ?? '';
+    const statusOf = async (of = id) =>
+      (await db.sql<{ status: string }[]>`select status from proposals where id = ${of}`)[0]
+        ?.status;
+    const edit = (value: string) =>
+      editAndApprove(
+        {
+          sql: db.sql,
+          browser,
+          checkout: () => Promise.resolve(SITE),
+          clock,
+          ids,
+          blobs: made.blobs,
+        },
+        {
+          orgId: ORG,
+          proposalId: id,
+          userId,
+          key: 'e1',
+          expectedVersion: 1,
+          edits: [{ index: 0, value }],
+        },
+      );
+    const approve = () =>
+      asApp(db.sql, ORG, (tx) =>
+        decideProposal(tx, {
+          orgId: ORG,
+          proposalId: id,
+          userId,
+          input: { action: 'approve', key: 'k1', expectedVersion: 1 },
+          at: AT,
+        }),
+      );
+    const send = (files: Files = SITE) => {
+      const git = new FakeGitProvider(files);
+      const deps = { sql: db.sql, browser, git, checkout: () => Promise.resolve(files), clock };
+      return exportRun(deps, { orgId: ORG, runId: made.runId }).then((result) => ({ git, result }));
+    };
+    return { ...made, id, userId, statusOf, edit, approve, send };
+  };
+
+  it('FR-18: an approved colour becomes a pull request, and undo takes it out again', async () => {
+    const { id, userId, approve, send, statusOf } = await pending();
+    await approve();
+    const { git, result } = await send();
+
+    if (result.status !== 'pr_open') throw new Error(result.status);
+    const changed = git.file(result.branch, 'style.css') ?? '';
+    expect(changed).toMatch(/^\.price\{color:#[0-9a-f]{6}\}$/m);
+    expect(changed.replace(/(\.price\{color:)#[0-9a-f]{6}/, '$1var(--clay)')).toBe(CSS);
+    expect(git.file('main', 'style.css')).toBe(CSS);
+    expect(await statusOf()).toBe('applied');
+
+    const undone = await undoFix(
+      { sql: db.sql, git, clock },
+      { orgId: ORG, proposalId: id, userId },
+    );
+    expect(undone.status).toBe('reverted_on_branch');
+    expect(git.file(result.branch, 'style.css')).toBe(CSS);
+  });
+
+  it('FR-18: no pull request opens when the site changed and the colour is no longer readable', async () => {
+    const { approve, send } = await pending();
+    await approve();
+    const { git, result } = await send({
+      ...SITE,
+      'mug.html': page('<div style="background:#5c4a3e"><p class="price">£18</p></div>'),
+    });
+    expect(result).toEqual({ status: 'verification_failed' });
+    expect(git.prs).toEqual([]);
+  });
+
+  it('FR-24: a reviewer’s own colour goes through the same checks, then replaces the suggestion', async () => {
+    const { edit, statusOf, send, blobs } = await pending();
+    const r = await edit('#7A3E1D');
+
+    if (r.status !== 'approved') throw new Error(r.status);
+    expect(await statusOf()).toBe('superseded');
+    const [next] = await db.sql<
+      { status: string; risk_level: string; rationale: string; shot: string }[]
+    >`
+      select status, risk_level, payload->>'rationale' as rationale,
+        payload->'evidence'->>'after_screenshot' as shot
+      from proposals where id = ${r.revisionId}`;
+    expect(next).toMatchObject({ status: 'approved', risk_level: 'high' });
+    expect(next?.rationale).toContain('A reviewer chose #7a3e1d.');
+    expect(next?.rationale).not.toContain('shade of the same colour');
+    expect(await blobs.get(next?.shot ?? '')).not.toBeNull();
+
+    const { git, result } = await send();
+    if (result.status !== 'pr_open') throw new Error(result.status);
+    expect(git.file(result.branch, 'style.css')).toBe(
+      CSS.replace('color:var(--clay)', 'color:#7a3e1d'),
+    );
+  });
+
+  it.each([
+    ['too faint', '#c08a66', 'failed_verification'],
+    ['not a colour code', 'red;} body{display:none', 'not_a_colour'],
+    ['a colour name', 'maroon', 'not_a_colour'],
+  ])(
+    'FR-24: a colour that is %s is not approved, and the suggestion stays',
+    async (_n, value, status) => {
+      const { edit, statusOf } = await pending();
+      expect(await edit(value)).toMatchObject({ status });
+      expect(await statusOf()).toBe('pending');
+    },
+  );
+
+  it.each<[string, Parameters<typeof run>[0], string]>([
+    [
+      'the page is not in the code',
+      {
+        repo: {
+          'shop.html': SITE['shop.html'] ?? '',
+          'mug.html': SITE['mug.html'] ?? '',
+          'style.css': CSS,
+        },
+      },
+      'A scanned page is not in the site’s code, so the change could not be checked there.',
+    ],
+    [
+      'no shade works',
+      {
+        live: {
+          ...SITE,
+          'mug.html': page('<div style="background:#5c4a3e"><p class="price">£18</p></div>'),
+        },
+      },
+      'No shade of this colour can be read on every background it sits on.',
+    ],
+  ])('FR-29: the report says why there is no colour fix when %s', async (_n, input, note) => {
+    const { runId } = await run(input);
+    const { left } = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+    expect(left).toEqual([
+      expect.objectContaining({ ruleId: 'color-contrast', reason: 'declined', note }),
+    ]);
   });
 });

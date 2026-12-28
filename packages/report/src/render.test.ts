@@ -1209,3 +1209,104 @@ describe('elements left for a person (FR-29, D-098)', () => {
     },
   );
 });
+
+describe('renderReport: a colour fix (FR-18)', () => {
+  const COLOUR = {
+    id: 'c1',
+    status: 'pending',
+    title: 'Make faint text easier to read',
+    rationale: 'Hover, focus and dark theme colours were not checked.',
+    ruleId: 'color-contrast',
+    pageUrl: 'https://acme.test/shop.html',
+    file: 'style.css',
+    diff: '-.price{color:var(--clay)}\n+.price{color:#a05d33}\n',
+    risk: 'high',
+    announcedBefore: null,
+    announcedAfter: null,
+    crop: 'blob://after',
+    colour: {
+      before: { text: '#a8643a', background: '#f6f1e8', ratio: 4.1, needed: 4.5 },
+      after: '#a05d33',
+      beforeCrop: 'blob://before',
+    },
+  };
+  const card = (over: object = {}, review = true) => {
+    const input = sample({ fixes: [{ ...COLOUR, ...over }], pullRequests: [] });
+    return renderReport(buildReport(input), {
+      siteUrl: SITE,
+      scannedAt: input.scannedAt,
+      expiresAt: '2026-11-29T10:00:00.000Z',
+      cropUrl: (ref) => `/crops/${ref.slice('blob://'.length)}`,
+      ...(review ? { review: { actionBase: '/review/tok' } } : {}),
+    });
+  };
+
+  it('FR-18: shows both pictures, both colour codes and what each contrast is', () => {
+    const html = card();
+    expect(html).toContain('src="/crops/before"');
+    expect(html).toContain('src="/crops/after"');
+    expect(html).toContain('Before: <code>#a8643a</code> on <code>#f6f1e8</code>, 4.1 to 1');
+    expect(html).toContain('After: <code>#a05d33</code> on <code>#f6f1e8</code>, 4.54 to 1');
+    expect(html).not.toContain('outlined in yellow');
+    expect(html).toContain('Hover, focus and dark theme colours were not checked.');
+  });
+
+  it('FR-18: a person confirms it alone, or types another colour', () => {
+    const html = card();
+    expect(html).toContain('action="/review/tok/approve/c1"');
+    expect(html).toContain('Use this colour');
+    expect(html).not.toContain('approve-all');
+    expect(html).toContain('action="/review/tok/edit/c1"');
+    expect(html).toContain('<label for="edit-c1">Or type another colour</label>');
+    expect(html).toContain('pattern="#[0-9a-fA-F]{6}"');
+    expect(card({}, false)).not.toContain('<form');
+  });
+
+  it('NFR-02: colours that are not plain codes are left out, never put in the page', () => {
+    const html = card({ colour: { ...COLOUR.colour, after: 'red"><script>' } });
+    expect(html).not.toContain('red&quot;');
+    expect(html).not.toContain('"><script>');
+  });
+
+  it.each([
+    ['important', '!important'],
+    ['conditional', 'only applies in some'],
+    ['inline_style', 'in the page itself'],
+    ['style_tag', 'in the page itself'],
+    ['other_site', 'another site'],
+    ['see_through', 'see-through'],
+    ['not_found', 'could not find'],
+    ['something new', 'could not change this colour safely'],
+  ])('FR-29: a line Tenji leaves alone (%s) is explained in plain words', (note, words) => {
+    const left = { pageUrl: SITE, ruleId: 'color-contrast', selector: 'p', html: '<p>' };
+    const report = buildReport(sample({ left: [{ ...left, reason: 'colour_line', note }] }));
+    expect(report.left[0]?.why).toContain(words);
+  });
+
+  it.each([390, 1440])(
+    'NFR-06: the card has no axe violations or sideways scroll at %i wide',
+    { timeout: 60_000 },
+    async (width) => {
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      try {
+        const url = 'https://report.test/r/tok';
+        await context.route('**/*', (route) =>
+          route.request().url() === url
+            ? route.fulfill({ contentType: 'text/html', body: card() })
+            : route.fulfill({ contentType: 'image/png', body: Buffer.alloc(0) }),
+        );
+        await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+        const page = await context.newPage();
+        await page.goto(url);
+        const { findings, reported } = await scanPageContent(context, url);
+        const found = [...findings, ...reported].map((f) => `${f.engine_rule} ${f.target}`);
+        expect(found).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+          true,
+        );
+      } finally {
+        await context.close();
+      }
+    },
+  );
+});
