@@ -1,5 +1,6 @@
 // The fix-job queue (v1.0 §9.1 step 6, NFR-03, D-037). Callers pass a transaction that already runs
 // as the app role with app.org_id set.
+import type { ErrorCode } from '@beacon/core';
 import type { TransactionSql } from 'postgres';
 
 /** Queues one fix job for a finding in a run. Enqueuing it again returns the same job. */
@@ -60,13 +61,19 @@ export async function claimFixJob(
  * or a needs_input answer is a finished job (`done`), never retried (v1.0 §9.2).
  * `attempt` is the one the caller claimed. Returns false, changing nothing, when the caller no longer
  * holds the job (its lease ran out and another worker took it); the caller drops its result.
+ * `code` says why it failed, for the operator (FR-35).
  */
 export async function finishFixJob(
   tx: TransactionSql,
-  { id, attempt, outcome }: { id: string; attempt: number; outcome: 'done' | 'error' },
+  {
+    id,
+    attempt,
+    outcome,
+    code,
+  }: { id: string; attempt: number; outcome: 'done' | 'error'; code?: ErrorCode | undefined },
 ): Promise<boolean> {
   const rows = await tx`
-    update fix_jobs set locked_until = null, status = case
+    update fix_jobs set locked_until = null, error_code = ${code ?? null}, status = case
       when ${outcome} = 'done' then 'done'
       when attempts < ${MAX_ATTEMPTS} then 'queued'
       else 'failed' end

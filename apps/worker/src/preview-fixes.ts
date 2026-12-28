@@ -19,7 +19,7 @@ import type { Finding } from '@beacon/scanner';
 import type { SiteFiles } from '@beacon/verifier';
 import { createHash } from 'node:crypto';
 import type { Browser } from 'playwright';
-import { runFixJob, type FixJobResult } from './fix-job.ts';
+import { endOf, failure, runFixJob } from './fix-job.ts';
 
 /** The file name a static host would serve for this URL: what the mapper looks for. */
 function pageFile(url: string): string {
@@ -57,9 +57,6 @@ function beforeAfter(diff: string, rendered: boolean): { before: string; after: 
       .join('\n');
   return { before: pick('-'), after: pick('+') };
 }
-
-const transient = (r: FixJobResult) =>
-  r.kind === 'no_proposal' && r.fixer.kind === 'failed' && r.fixer.reason === 'LLM_ERROR';
 
 export async function previewFixes(
   deps: {
@@ -156,13 +153,13 @@ export async function previewFixes(
           await finishFixJob(tx, {
             id: job.id,
             attempt,
-            outcome: transient(result) ? 'error' : 'done',
+            ...endOf(result),
           });
         });
       } catch (e) {
-        // shortcut: the error itself is not stored yet (D-039); the job is retried once, then failed.
+        // The job is retried once, then failed (D-039).
         console.error(e);
-        await app((tx) => finishFixJob(tx, { id: job.id, attempt, outcome: 'error' }));
+        await app((tx) => finishFixJob(tx, { id: job.id, attempt, ...failure(e) }));
       }
     }
   };

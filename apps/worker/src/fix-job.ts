@@ -12,10 +12,12 @@ import {
 } from '@beacon/agent';
 import {
   buildProposal,
+  DomainError,
   parseNodes,
   type BuildInput,
   type BlobStore,
   type Clock,
+  type ErrorCode,
   type IdGen,
   type Proposal,
   type Status,
@@ -219,4 +221,21 @@ export async function runFixJob(
     deps,
   );
   return { kind: 'proposal', ...built, fixer, ...(announced ? { announced } : {}) };
+}
+
+type JobEnd = { outcome: 'done' } | { outcome: 'error'; code?: ErrorCode };
+
+/** An error thrown around the model (the browser, the database): only a stable code is kept. */
+export const failure = (e: unknown): JobEnd =>
+  e instanceof DomainError ? { outcome: 'error', code: e.code } : { outcome: 'error' };
+
+/**
+ * How a job ends in the queue. Only a model error is transient (v1.0 §9.2: one retry); every other
+ * result is a finished job. The reason goes to the operator: stored with the job and logged (FR-35).
+ */
+export function endOf(result: FixJobResult): JobEnd {
+  if (result.kind !== 'no_proposal' || result.fixer.kind !== 'failed') return { outcome: 'done' };
+  if (result.fixer.reason !== 'LLM_ERROR') return { outcome: 'done' };
+  console.error(`A fix was not written: ${result.fixer.code}`);
+  return { outcome: 'error', code: result.fixer.code };
 }

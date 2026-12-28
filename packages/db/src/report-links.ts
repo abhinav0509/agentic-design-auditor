@@ -108,6 +108,8 @@ export type ReportRows = {
   pullRequests: { number: number; url: string; branch: string; proposalIds: string[] }[];
   /** Fixes Beacon would make, verified on a copy of the live page (URL-only report, D-056). */
   previews: (FixPreviewRow & { pageUrl: string })[];
+  /** The rule of each fix that could not be written, once per fix (FR-35). */
+  unwritten: string[];
 };
 
 /** A run as the report reads it, under the caller's org (asApp with the link's org). */
@@ -174,8 +176,13 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
       v.announced_after as "announcedAfter", v.verified, v.crop
     from fix_previews v join findings f on f.id = v.finding_id join pages pg on pg.id = f.page_id
     where v.run_id = ${runId} order by pg.url, v.created_at`;
+  const unwritten = await tx<{ rule_id: string }[]>`
+    select (select f.rule_id from findings f
+      where f.run_id = j.run_id and f.fingerprint = j.fingerprint limit 1) as rule_id
+    from fix_jobs j where j.run_id = ${runId} and j.status = 'failed' order by rule_id`;
   return {
     previews: [...previews],
+    unwritten: unwritten.map((r) => r.rule_id),
     siteUrl: run.base_url,
     scannedAt: run.scanned_at.toISOString(),
     pages: [...pages],
