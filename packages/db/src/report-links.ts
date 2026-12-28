@@ -81,6 +81,8 @@ export type ReportRows = {
     help: string | null;
     tags: string[];
     crop: string | null;
+    /** The view it shows up in, when that is not the wide, light one (FR-37). */
+    view?: string;
     /** Weak contrast only (D-085). */
     colors?: ReportedIssue['colors'];
   }[];
@@ -133,6 +135,8 @@ export type ReportRows = {
   }[];
   /** The path the Tab key takes through each page it was tried on (FR-36). */
   keyboard: (KeyboardPath & { pageUrl: string })[];
+  /** Whether every page that loaded was also checked in the other views (FR-37). */
+  views: boolean;
   /** What the checks could not decide, for a person (FR-17, addendum A.5). */
   undecided: {
     pageUrl: string;
@@ -163,11 +167,14 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
   const pages = await tx<{ url: string; error: string | null }[]>`
     select url, scan_error as error from pages where run_id = ${runId} order by url`;
   const issues = await tx<
-    (Omit<ReportRows['issues'][number], 'colors'> & { colors: ReportedIssue['colors'] | null })[]
+    (Omit<ReportRows['issues'][number], 'colors' | 'view'> & {
+      colors: ReportedIssue['colors'] | null;
+      view: string | null;
+    })[]
   >`
     select p.url as "pageUrl", f.rule_id as "ruleId", f.actionable, f.impact, f.selector,
       f.html_snippet as html, f.help, f.tags, f.evidence->>'crop' as crop,
-      f.evidence->'colors' as colors
+      f.evidence->>'view' as view, f.evidence->'colors' as colors
     from findings f join pages p on p.id = f.page_id
     where f.run_id = ${runId} order by p.url, f.selector, f.rule_id`;
   const reviewed = await tx<{ url: string }[]>`
@@ -256,7 +263,10 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     from pages p, jsonb_to_recordset(p.undecided)
       as u(engine_rule text, target text, html text, help text, reason text)
     where p.run_id = ${runId} order by p.url`;
+  const [seen] = await tx<{ views: boolean | null }[]>`
+    select bool_and(views) as views from pages where run_id = ${runId} and scan_error is null`;
   return {
+    views: seen?.views === true,
     keyboard: keyboard.map(({ pageUrl, path }) => ({ pageUrl, ...path })),
     undecided: [...undecided],
     previews: previews.map(({ colour, beforeCrop, colors, ...p }) =>
@@ -269,7 +279,11 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     siteUrl: run.base_url,
     scannedAt: run.scanned_at.toISOString(),
     pages: [...pages],
-    issues: issues.map(({ colors, ...i }) => (colors ? { ...i, colors } : i)),
+    issues: issues.map(({ colors, view, ...i }) => ({
+      ...i,
+      ...(colors ? { colors } : {}),
+      ...(view === null ? {} : { view }),
+    })),
     reviewedPages: reviewed.map((r) => r.url),
     reviewFlags: [...flags],
     questions: valid.flatMap((p) =>

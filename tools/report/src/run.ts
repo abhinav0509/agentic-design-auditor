@@ -27,6 +27,8 @@ export type RunReportDeps = {
   colours?: boolean;
   /** Walk each page with the Tab key too (FR-36), report only. */
   keyboard?: boolean;
+  /** Look at each page on a small screen, with large text and in the dark theme too (FR-37). */
+  views?: boolean;
   /** The fix step (D-054): the fixer on the checkout of the repo that serves the site. */
   fix?: {
     llm: LlmClient;
@@ -81,6 +83,7 @@ export async function runReport(
       ...(reviewer ? { reviewer } : {}),
       causes: deps.colours === true,
       keyboard: deps.keyboard === true,
+      views: deps.views === true,
     },
     { orgId, runId, urls: plan.urls },
   );

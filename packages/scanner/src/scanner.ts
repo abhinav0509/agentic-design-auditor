@@ -8,6 +8,7 @@ import type { BrowserContext, Page } from 'playwright';
 import { watchColours, type ColourCause } from './css-cause.ts';
 import { checkKeyboard, type KeyboardResult } from './keyboard.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
+import { checkViews } from './views.ts';
 
 export type RuleId =
   'html-has-lang' | 'image-alt' | 'label' | 'label-content-name-mismatch' | 'aria-prohibited-attr';
@@ -138,7 +139,7 @@ const SURROUNDINGS_PX = 120;
  * around it, outlined in yellow. A page-wide target (html, body) is the page's first screen, and
  * an element bigger than the screen is shown from its top-left corner, one screen in size.
  */
-async function whereOf(page: Page, targets: string[]): Promise<PageContent['crops']> {
+export async function whereOf(page: Page, targets: string[]): Promise<PageContent['crops']> {
   const screen = page.viewportSize() ?? { width: 1280, height: 720 };
   const shots: PageContent['crops'] = [];
   for (const target of targets) {
@@ -214,6 +215,9 @@ export type ReportedIssue = {
   colors?: { text: string; background: string; ratio: number; needed: number };
   /** Weak contrast only, when asked for: the line that sets the colour, or why there is none (FR-18). */
   cause?: ColourCause;
+  /** The view it shows up in, when that is not the wide, light one (FR-37), and a picture from there. */
+  view?: string;
+  png?: Uint8Array;
 };
 
 /** What axe could not decide (addendum A.5): for a person to check, never a problem or a fix. */
@@ -251,6 +255,8 @@ export type PageContent = {
   undecided: UndecidedCheck[];
   /** The path the Tab key takes (FR-36); null when not asked for, or when it could not be walked. */
   keyboard: Omit<KeyboardResult, 'reported' | 'undecided'> | null;
+  /** Whether the small, large, touch and dark views were checked too (FR-37). */
+  views: boolean;
   /** PNG crops of flagged elements by target, when asked for (FR-29). */
   crops: { target: string; png: Uint8Array }[];
   /** What the review agent may judge, when asked for (FR-29, D-046). */
@@ -340,6 +346,8 @@ export async function scanPageContent(
     causes?: boolean;
     /** Walk the page with the Tab key too, in a tab of its own (FR-36). */
     keyboard?: boolean;
+    /** Look at the page on a small screen, with large text and in the dark theme too (FR-37). */
+    views?: boolean;
   } = {},
 ): Promise<PageContent> {
   const { url } = await checkUrl(rawUrl, guardResolver(context));
@@ -423,11 +431,34 @@ export async function scanPageContent(
       complete: walked.complete,
       blocked: walked.blocked,
     };
+    const views = options.views
+      ? await checkViews(context, url).catch((e: unknown) => {
+          console.error(e);
+          return null;
+        })
+      : null;
+    if (views) {
+      reported.push(...views.reported);
+      undecided.push(...views.undecided);
+    }
     const text = await page.evaluate(() => document.body.innerText);
-    const targets = [...new Set([...findings, ...reported].map((f) => f.target))];
+    // A problem in another view brings its own picture.
+    const here = [...findings, ...reported.filter((r) => r.view === undefined)];
+    const targets = [...new Set(here.map((f) => f.target))];
     const crops = options.crops ? await whereOf(page, targets) : [];
     const review = options.review ? await reviewOf(page) : { candidates: [], images: [] };
-    return { served, rendered, text, findings, reported, undecided, keyboard, crops, review };
+    return {
+      served,
+      rendered,
+      text,
+      findings,
+      reported,
+      undecided,
+      keyboard,
+      views: views !== null,
+      crops,
+      review,
+    };
   } finally {
     await page.close();
   }

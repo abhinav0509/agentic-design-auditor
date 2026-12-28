@@ -170,7 +170,7 @@ function where(
 ): string {
   const first = instances.find((e) => e.crop);
   return first?.crop
-    ? `<figure class="where"><img src="${esc(cropUrl(first.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow"><figcaption>On ${pageLink(first.pageUrl)}, outlined in yellow.</figcaption></figure>`
+    ? `<figure class="where"><img src="${esc(cropUrl(first.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow"><figcaption>On ${pageLink(first.pageUrl)}, outlined in yellow.${first.view ? ` ${esc(first.view)}.` : ''}</figcaption></figure>`
     : '';
 }
 
@@ -215,7 +215,7 @@ function group(
   const elements = g.elements
     .map(
       (e) => `<li>
-<p class="small">On ${e.pages.map(pageLink).join(', ')}, element <code>${esc(e.selector)}</code></p>
+<p class="small">On ${e.pages.map(pageLink).join(', ')}, element <code>${esc(e.selector)}</code>${e.view ? `. ${esc(e.view)}` : ''}</p>
 ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow">` : ''}
 <code class="snippet">${esc(e.html)}</code>
 </li>`,

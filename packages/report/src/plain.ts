@@ -57,6 +57,22 @@ const PLAIN: Record<string, Plain> = {
     title: 'Text needs more contrast with its background',
     why: 'People with low vision, or anyone in bright light, may not be able to read it.',
   },
+  'color-contrast-dark': {
+    title: 'Text is hard to read in the dark theme',
+    why: 'The site changes its colours for people who use a dark theme, and this text does not stand out there.',
+  },
+  'page-scrolls-sideways': {
+    title: 'The page scrolls sideways on a small screen',
+    why: 'People on a phone, or who zoom in a lot, have to scroll across to read every line.',
+  },
+  'words-cut-off': {
+    title: 'Some words are cut off',
+    why: 'People on a small screen, or who make the page bigger, cannot read all of it.',
+  },
+  'target-size': {
+    title: 'Buttons or links are too small to tap',
+    why: 'People with shaky hands, or on a moving bus, can miss them or hit the one next to them.',
+  },
   'link-name': {
     title: 'Links need words that say where they go',
     why: 'A screen reader says only “link”, so people cannot tell where it leads.',
@@ -352,6 +368,22 @@ const UNDECIDED: Record<string, Plain> = {
   'color-contrast': {
     title: 'Is this text easy to read?',
     why: 'The check could not measure the colours behind it. This is common when text sits on a picture or on blended colours.',
+  },
+  'color-contrast-dark': {
+    title: 'Is this text easy to read in the dark theme?',
+    why: 'The check could not measure the colours behind it.',
+  },
+  'wide-content': {
+    title: 'Does this need to be so wide?',
+    why: 'It makes the page scroll sideways on a small screen. Some tables, maps and charts need the width. Others can shrink, or scroll in a box of their own.',
+  },
+  'words-shortened': {
+    title: 'Can people still read all of these words?',
+    why: 'Some of the words are hidden. That is fine if they can be read in full somewhere else.',
+  },
+  'target-size': {
+    title: 'Is this easy to tap?',
+    why: 'The check could not measure its size, or the space around it.',
   },
   'video-caption': {
     title: 'Do these videos have captions?',

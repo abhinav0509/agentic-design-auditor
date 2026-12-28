@@ -83,6 +83,7 @@ try {
       clock: { now: () => new Date() },
       token: () => randomBytes(32).toString('base64url'),
       keyboard: true,
+      views: true,
       ...(reviewer ? { reviewer } : {}),
       ...(planned.plan.previewFixes
         ? {

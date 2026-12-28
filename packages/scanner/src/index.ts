@@ -7,3 +7,4 @@ export * from './keyboard.ts';
 export * from './scanner.ts';
 export * from './sitemap.ts';
 export * from './url-safety.ts';
+export * from './views.ts';

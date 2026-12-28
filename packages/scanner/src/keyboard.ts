@@ -3,6 +3,7 @@
 // as someone who cannot use a mouse does. Report only. It says "problem" only for what it can prove;
 // the rest is for a person. No other key is pressed, and once it starts the page can send nothing.
 import type { BrowserContext, CDPSession, Page, Route } from 'playwright';
+import { installPathOf, type PathOf } from './path-of.ts';
 import type { ReportedIssue, UndecidedCheck } from './scanner.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
 
@@ -55,25 +56,7 @@ type At = KeyboardStop & {
 function watcher() {
   document.documentElement.style.scrollBehavior = 'auto'; // or the mark is still gliding into view
   const seen: Element[] = [];
-  const pathOf = (el: Element): string => {
-    if (el.id && document.querySelectorAll(`#${CSS.escape(el.id)}`).length === 1)
-      return `#${CSS.escape(el.id)}`;
-    const root = el.getRootNode();
-    if (root instanceof ShadowRoot) return pathOf(root.host);
-    const parts: string[] = [];
-    for (let e: Element | null = el; e; e = e.parentElement) {
-      const { tagName } = e;
-      const same = Array.from(e.parentElement?.children ?? [e]).filter(
-        (x) => x.tagName === tagName,
-      );
-      parts.unshift(
-        e.parentElement
-          ? `${e.tagName.toLowerCase()}:nth-of-type(${String(same.indexOf(e) + 1)})`
-          : e.tagName.toLowerCase(),
-      );
-    }
-    return parts.join(' > ');
-  };
+  const pathOf = (window as unknown as { tenjiPathOf: PathOf }).tenjiPathOf;
   const snippet = (el: Element) => el.outerHTML.slice(0, 300);
   const kindOf = (el: Element) => {
     const type = el instanceof HTMLInputElement ? el.type : '';
@@ -331,6 +314,7 @@ export async function checkKeyboard(
 
     const cdp = await context.newCDPSession(page);
     const clickable = await clickableOf(page, cdp);
+    await page.evaluate(installPathOf);
     const keys = await page.evaluateHandle(watcher);
     const shot = () => page.screenshot({ animations: 'disabled' });
 

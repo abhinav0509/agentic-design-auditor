@@ -130,7 +130,7 @@ export const VIEW_CASES: ViewCase[] = [
     'tight-line',
     'The box is a hair shorter than the line, and no letter is lost.',
     '<p id="p">Mugs and jars</p>',
-    '#p{height:22px;overflow:hidden}',
+    '#p{height:1.375em;overflow:hidden}',
   ),
   good(
     'logo-words',
