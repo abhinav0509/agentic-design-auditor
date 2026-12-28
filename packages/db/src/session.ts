@@ -5,20 +5,22 @@ import type { Sql, TransactionSql } from 'postgres';
 export type { Sql, TransactionSql };
 
 /** Runs fn in a transaction as beacon_app with app.org_id set (or unset when org is null). */
+/** Settings for this transaction only. Always await it before asking anything that relies on them. */
+export async function setLocal(tx: TransactionSql, settings: Record<string, string>) {
+  await tx`
+    select set_config(key, value, true) from jsonb_each_text(${tx.json(settings)}::jsonb)`;
+}
+
 export function asApp<T>(
   sql: Sql,
   org: string | null,
   fn: (tx: TransactionSql) => Promise<T>,
+  settings: Record<string, string> = {},
 ): Promise<T> {
   return sql.begin(async (tx) => {
-    // Sent together with the first question, in this order on one connection, to save crossings to a
-    // far-away database (D-107). If the role or the org cannot be set, the transaction is broken and
-    // the database refuses every question after it, so nothing runs without them.
-    const [, , result] = await Promise.all([
-      tx.unsafe('set local role beacon_app'),
-      org ? tx`select set_config('app.org_id', ${org}, true)` : null,
-      fn(tx),
-    ]);
-    return result;
+    // One question, and awaited: the driver may reorder questions sent together, so nothing may be
+    // asked before the role and the org are in place (D-107).
+    await setLocal(tx, { role: 'beacon_app', ...(org ? { 'app.org_id': org } : {}), ...settings });
+    return fn(tx);
   }) as Promise<T>;
 }
