@@ -39,6 +39,7 @@ type Made = { proposal: Proposal; status: Status; findingId: string; ops: [Colou
 
 /** Why there is no fix, in words the report shows (D-098). */
 export const leave = (note: string) => ({ left: { reason: 'declined', note } as const });
+export const FAILED = leave('Tenji found a readable shade, but testing it showed another problem.');
 export const TITLE = 'Make faint text easier to read';
 
 /** The nearest shade every text of the line can be read in, or why there is none. */
@@ -198,10 +199,17 @@ export async function runColourJobs(
       const made = await runColourJob(deps, { runId, site, job });
       await app(async (tx) => {
         if ('proposal' in made) await saveProposal(tx, { orgId, ...made });
+        // The refused proposal is kept as a record, but nobody sees it, so the report must say why.
+        const { left } =
+          'left' in made
+            ? made
+            : made.status === 'failed_verification'
+              ? FAILED
+              : { left: undefined };
         await finishFixJob(tx, {
           ...end,
           outcome: 'done',
-          ...('left' in made ? { left: made.left } : {}),
+          left,
         });
       });
     } catch (e) {

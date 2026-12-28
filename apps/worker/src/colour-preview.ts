@@ -19,7 +19,7 @@ import {
 import { watchColours } from '@beacon/scanner';
 import { verifyColour, withCheckoutPage, type SiteFiles } from '@beacon/verifier';
 import type { Browser } from 'playwright';
-import { leave, rationaleOf, shadeFor, TITLE } from './colour-job.ts';
+import { FAILED, leave, rationaleOf, shadeFor, TITLE } from './colour-job.ts';
 import { failure, pageFile, sha } from './fix-job.ts';
 
 type Deps = { sql: Sql; browser: Browser; blobs: BlobStore };
@@ -101,8 +101,7 @@ async function previewColour(
       patch: { path: sheet, after: change.after },
     });
     if (v.status === 'unmapped') return UNMAPPED;
-    if (v.status === 'failed')
-      return leave('Tenji found a readable shade, but testing it showed another problem.');
+    if (v.status === 'failed') return FAILED;
     checked += v.pages.length;
     alsoChanged =
       alsoChanged === null || v.alsoChanged === null ? null : alsoChanged + v.alsoChanged;

@@ -8,6 +8,10 @@ import type { VerifyReason } from './verify.ts';
 
 const RULE = 'color-contrast';
 const PICTURE = { width: 360, height: 180 };
+/** The scan sees a wide, light screen. A fixed colour can still turn faint in these (D-102). */
+const OTHER_VIEWS = [{ colorScheme: 'dark' as const }, { viewport: { width: 390, height: 800 } }];
+/** Signs that a page looks different there; without one, the extra loads would show nothing new. */
+const VARIES = /@media|light-dark\(|matchMedia|\bmedia\s*=/i;
 
 export type ColourVerification =
   | { status: 'unmapped'; code: 'UNMAPPED_LOCAL_MISMATCH' }
@@ -107,7 +111,7 @@ export async function verifyColour(
   let visualDiffRatio = 0;
   let alsoChanged: number | null = 0;
 
-  // shortcut: one page at a time, three loads each; run pages side by side if big sites get slow.
+  // shortcut: one page at a time, three loads each, or seven when it varies; run pages side by side if big sites get slow.
   for (const page of [...new Set([...input.pages, ...input.texts.map((t) => t.page)])].sort()) {
     const targets = input.texts.filter((t) => t.page === page).map((t) => t.target);
     const look = inspect(targets);
@@ -128,6 +132,12 @@ export async function verifyColour(
     const was = counts(before.violations);
     for (const [k, n] of counts(after.violations))
       if (!flagged.has(k)) newViolations += Math.max(0, n - (was.get(k) ?? 0));
+    const varies = [...before.requested].some((f) => VARIES.test(String(input.files[f] ?? '')));
+    for (const view of varies ? OTHER_VIEWS : []) {
+      const old = counts((await render(browser, input.files, page, undefined, view)).violations);
+      const now = counts((await render(browser, patched, page, undefined, view)).violations);
+      for (const [k, n] of now) newViolations += Math.max(0, n - (old.get(k) ?? 0));
+    }
     const seen = await diff(browser, before.png, again.png, after.png);
     visualDiffRatio = Math.max(visualDiffRatio, seen.visualDiffRatio);
     const others = recoloured(before.inspected.texts, again.inspected.texts, after.inspected.texts);

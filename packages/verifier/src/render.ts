@@ -2,7 +2,7 @@
 // What both verifiers share: a page of the checkout served from memory and checked with axe, and the
 // screenshot comparison. Only withCheckoutPage is part of the package's public API.
 import axe from 'axe-core';
-import type { Browser, Page } from 'playwright';
+import type { Browser, BrowserContextOptions, Page } from 'playwright';
 
 /** The checkout: path relative to the site root (no leading slash) -> file contents. */
 export type SiteFiles = Record<string, string | Uint8Array>;
@@ -39,11 +39,14 @@ export async function withCheckoutPage<S, T>(
   page: string,
   prepare: (p: Page) => Promise<S>,
   use: (p: Page, prepared: S, requested: Set<string>) => Promise<T>,
+  /** How the visitor sees it, when not on a wide, light screen. */
+  view: BrowserContextOptions = {},
 ): Promise<T> {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
+    ...view,
   });
   const requested = new Set<string>();
   try {
@@ -78,9 +81,10 @@ export function render<T = undefined>(
   files: SiteFiles,
   page: string,
   inspect?: (p: Page) => Promise<T>,
+  view?: BrowserContextOptions,
 ) {
   const nothing = () => Promise.resolve();
-  return withCheckoutPage(browser, files, page, nothing, async (p, _none, requested) => {
+  const look = async (p: Page, _none: unknown, requested: Set<string>) => {
     await p.evaluate(axe.source);
     const results = await p.evaluate(() =>
       (window as unknown as { axe: typeof axe }).axe.run(document, { resultTypes: ['violations'] }),
@@ -90,7 +94,8 @@ export function render<T = undefined>(
     );
     const png = await p.screenshot({ fullPage: true, animations: 'disabled' });
     return { violations, png, requested, inspected: await inspect?.(p) };
-  });
+  };
+  return withCheckoutPage(browser, files, page, nothing, look, view);
 }
 
 /** Noise = pixels that differ between two unpatched renders; their tiles are masked from the diff. */
