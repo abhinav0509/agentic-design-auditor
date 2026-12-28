@@ -131,6 +131,7 @@ summary::marker{color:var(--ink-2)}
 .where{margin:16px 0 0}.where img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:2px}.where figcaption{font-size:.85rem;color:var(--ink-2);margin-top:6px}
 .elements{margin:12px 0 0;padding-left:20px;display:grid;gap:18px}
 .elements img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line)}
+.left{margin:8px 0 0;padding-left:20px;display:grid;gap:10px;max-width:64ch;overflow-wrap:anywhere}
 .pairs{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}.pairs li{display:flex;gap:14px;align-items:center}
 .swatch{flex:none;width:56px;height:44px;border:1px solid var(--line);border-radius:3px;display:grid;place-items:center}.swatch span{width:28px;height:6px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -200,8 +201,9 @@ function group(
   g: Report['groups'][number],
   i: number,
   cropUrl: (ref: string) => string,
-  fix: string | null,
+  fix: { href: string; made: number; total: number } | null,
   unwritten: boolean,
+  left: Report['left'],
 ): string {
   const refs =
     g.kind === 'best-practice'
@@ -219,7 +221,7 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
     .join('\n');
   // An issue with a fix above points to it, so the reader meets each screenshot once (D-076).
   const shown = fix
-    ? `<p class="small">Tenji has a fix ready for this. <a href="${fix}">See it at stop ${String(i + 1)}<span class="visually-hidden">: ${esc(g.title)}</span></a>.</p>`
+    ? `<p class="small">${fix.made < fix.total ? `${String(fix.made)} of ${String(fix.total)} fixes are ready.` : 'Tenji has a fix ready for this.'} <a href="${fix.href}">See it at stop ${String(i + 1)}<span class="visually-hidden">: ${esc(g.title)}</span></a>.</p>`
     : where(g.instances, cropUrl);
   return `<li class="card" data-stop="${String(i + 1)}">
 <h3 id="g${String(i)}">${esc(g.title)}</h3>
@@ -228,12 +230,18 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
 </ul>
 ${g.why ? `<p>${esc(g.why)}</p>` : ''}
 <p class="small">${plural(g.count, 'element')} flagged${different < g.count ? `, ${String(different)} of them different. The rest repeat on other pages, so one change may fix several` : ''}.${
-    g.fixable && !fix && !unwritten
+    g.fixable && !fix && !unwritten && !left.length
       ? ' With access to the site’s code, Tenji can propose a tested fix.'
       : ''
   }</p>
 ${colorPairs(g.colors)}
 ${shown}
+${
+  left.length
+    ? `<p>${left.length === 1 ? 'This one needs' : 'These need'} a person:</p>
+<ul class="left">${left.map((l) => `<li>On ${pageLink(l.pageUrl)}, element <code>${esc(l.selector)}</code><br>${esc(l.why)}</li>`).join('')}</ul>`
+    : ''
+}
 <details>
 <summary>Show ${different === 1 ? 'the element' : `the ${String(different)}${different < g.count ? ' different' : ''} elements`}<span class="visually-hidden"> for ${esc(g.title)}</span></summary>
 <ol class="elements">
@@ -533,23 +541,37 @@ export function renderReport(report: Report, options: RenderOptions): string {
   const previews = [...report.previews].sort(
     (a, b) => (stopOf(a.rule) || Infinity) - (stopOf(b.rule) || Infinity),
   );
+  const leftOf = (rule: string) => report.left.filter((l) => l.rule === rule);
   /** Where an issue's fix is and what state it is in: a checked preview, or a fix for the code. */
-  const fixOf = (rule: string): { href: string; state: string } | null => {
+  const fixOf = (
+    rule: string,
+  ): { href: string; state: string; made: number; total: number } | null => {
     const preview = previews.findIndex((p) => p.rule === rule && p.verified);
-    if (preview >= 0) return { href: `#p${String(preview)}`, state: 'Fix ready' };
+    if (preview >= 0) {
+      // Whatever was tried and has no working fix counts, so a partly fixed problem never reads as done.
+      const tried = previews.filter((p) => p.rule === rule);
+      const made = tried.filter((p) => p.verified).length;
+      const total =
+        tried.length + leftOf(rule).length + report.unwritten.filter((r) => r === rule).length;
+      const state = made < total ? `${String(made)} of ${String(total)} fixes ready` : 'Fix ready';
+      return { href: `#p${String(preview)}`, state, made, total };
+    }
     const i = fixes.findIndex((f) => f.rule === rule && Object.hasOwn(FIX_STATE, f.status));
     const fix = fixes[i];
-    return fix ? { href: `#f${String(i)}`, state: FIX_STATE[fix.status] ?? '' } : null;
+    return fix
+      ? { href: `#f${String(i)}`, state: FIX_STATE[fix.status] ?? '', made: 1, total: 1 }
+      : null;
   };
   const issues =
     report.groups.length === 0
       ? '<p>No issues were flagged on the scanned pages. That does not mean the pages have no barriers: see what this report does not cover.</p>'
-      : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl, fixOf(g.rule)?.href ?? null, report.unwritten.includes(g.rule))).join('\n')}\n</ol>`;
+      : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl, fixOf(g.rule), report.unwritten.includes(g.rule), leftOf(g.rule))).join('\n')}\n</ol>`;
   const ready = report.groups.filter((g) => fixOf(g.rule)).length;
   const made = previews.filter((p) => p.verified).length + fixes.length;
   // Problems Tenji could fix but has not yet: the code is what it needs (FR-32, D-090).
   const more = report.groups.filter(
-    (g) => g.fixable && !fixOf(g.rule) && !report.unwritten.includes(g.rule),
+    (g) =>
+      g.fixable && !fixOf(g.rule) && !report.unwritten.includes(g.rule) && !leftOf(g.rule).length,
   ).length;
   const route = report.groups.length
     ? `<ol class="route" aria-label="Every kind of issue, in order">${report.groups
@@ -560,7 +582,7 @@ export function renderReport(report: Report, options: RenderOptions): string {
             pages.length === 1
               ? pagePath(pages[0] ?? '', options.siteUrl)
               : `${String(pages.length)} pages`;
-          return `<li class="${fix ? 'ready' : 'found'}"><a href="${fix?.href ?? `#g${String(i)}`}"><span class="stop" aria-hidden="true">${String(i + 1)}</span><span class="what">${esc(g.title)}<span class="page">${esc(where)}${g.count > 1 ? `, ${plural(g.count, 'element')}` : ''}</span></span><span class="state">${fix?.state ?? 'Found'}</span></a></li>`;
+          return `<li class="${fix ? 'ready' : 'found'}"><a href="${fix?.href ?? `#g${String(i)}`}"><span class="stop" aria-hidden="true">${String(i + 1)}</span><span class="what">${esc(g.title)}<span class="page">${esc(where)}${g.count > 1 ? `, ${plural(g.count, 'element')}` : ''}</span></span><span class="state">${fix?.state ?? (leftOf(g.rule).length ? 'Needs a person' : 'Found')}</span></a></li>`;
         })
         .join('')}</ol>`
     : '';
@@ -603,11 +625,15 @@ ${options.review?.notice ? `<p class="notice" role="status">${esc(options.review
   }${
     ready === 0
       ? ''
-      : ready === report.groups.length
+      : ready === report.groups.length && !report.left.length && !report.unwritten.length
         ? report.groups.length === 1
           ? ' It has already made the fix on a copy of the page and checked that it works.'
           : ' It has already made a fix for every problem below, on a copy of the page, and checked that each one works.'
         : ` It has already made ${plural(made, 'fix', 'fixes')}, each on a copy of the page, and checked that ${made === 1 ? 'it works' : 'each one works'}.`
+  }${
+    report.left.length === 0
+      ? ''
+      : ` ${String(report.left.length)}${ready ? ' more' : ''} ${report.left.length === 1 ? 'needs' : 'need'} a person, and this report says which.`
   }${
     more === 0 || options.review
       ? ''
