@@ -12,6 +12,11 @@ const ORIGIN = 'https://checkout.beacon.invalid';
 const NOISE_K = 3;
 export const HARD_CAP = 0.2;
 const TILE = 16;
+/** One see-through pixel. It keeps the size the page asks for; a broken picture would not shrink. */
+const BLANK_PICTURE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=',
+  'base64',
+);
 const FROZEN_TIME = new Date('2026-01-01T00:00:00Z');
 const TYPES: Record<string, string> = {
   html: 'text/html',
@@ -52,11 +57,15 @@ export async function withCheckoutPage<S, T>(
   try {
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
-      if (url.origin !== ORIGIN) return route.abort();
+      const missing =
+        route.request().resourceType() === 'image'
+          ? { contentType: 'image/png', body: BLANK_PICTURE }
+          : null;
+      if (url.origin !== ORIGIN) return missing ? route.fulfill(missing) : route.abort();
       const path = decodeURIComponent(url.pathname).replace(/^\/+/, '');
       requested.add(path);
       const body = Object.hasOwn(files, path) ? files[path] : undefined;
-      if (body === undefined) return route.fulfill({ status: 404, body: '' });
+      if (body === undefined) return route.fulfill(missing ?? { status: 404, body: '' });
       return route.fulfill({
         contentType: TYPES[path.split('.').pop() ?? ''] ?? 'application/octet-stream',
         body: typeof body === 'string' ? body : Buffer.from(body),
