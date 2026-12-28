@@ -95,3 +95,14 @@ it('NFR-04: the demo page asks its questions together too', async () => {
     });
   expect(await count(demo)).toBeLessThanOrEqual(9);
 });
+
+it('NFR-04: the first report on a new connection does not wait once for every question', async () => {
+  const cold = await farAway(db);
+  try {
+    const res = await handleReportRequest({ sql: cold.sql, blobs, clock }, `/r/${TOKEN}`);
+    expect(res.status).toBe(200);
+    expect(cold.crossings()).toBeLessThanOrEqual(20);
+  } finally {
+    await cold.close();
+  }
+});
