@@ -366,3 +366,31 @@ it('FR-35: when the AI service fails, the run still ends and each job keeps the 
   const [status] = await db.sql`select status from scan_runs where id = ${runId}`;
   expect(status).toEqual({ status: 'ready' });
 }, 120_000);
+
+it('FR-18: a waiting colour job is never given to the model', async () => {
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  const blobs = new InMemoryBlobStore();
+  await scanRun({ sql: db.sql, context, blobs }, { orgId: ORG, runId, urls: [URL_] });
+  await db.sql`
+    insert into fix_jobs (org_id, run_id, fingerprint, cause_key)
+    values (${ORG}, ${runId}, 'https://studio.example/s.css#1:7',
+      'https://studio.example/s.css#1:7')`;
+
+  await previewFixes(
+    { sql: db.sql, browser, llm: noModel, clock, ids, blobs },
+    { orgId: ORG, runId },
+  );
+
+  const jobs = await db.sql`
+    select status, cause_key is not null as colour from fix_jobs where run_id = ${runId}
+    order by colour`;
+  expect(jobs).toEqual([
+    { status: 'failed', colour: false },
+    { status: 'queued', colour: true },
+  ]);
+}, 120_000);
