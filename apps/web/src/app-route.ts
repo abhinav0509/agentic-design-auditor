@@ -269,7 +269,7 @@ const signInPage = (demo: boolean, check: boolean): WebResponse =>
 <ol class="intro">
 ${
   check
-    ? `<li><span class="stop" aria-hidden="true">1</span><span><strong>Check any site, without an account</strong><span class="small">Paste its address. Tenji lists what stops people using it and tests fixes for the three most serious kinds of problem.</span></span></li>
+    ? `<li><span class="stop" aria-hidden="true">1</span><span><strong>Check any site, without an account</strong><span class="small">Paste its address. Tenji lists what stops people using it and tests fixes for the three most serious kinds of problem. It also suggests tested colours for faint text.</span></span></li>
 <li><span class="stop" aria-hidden="true">2</span><span><strong>Connect the code, and prove the site is yours</strong><span class="small">Sign in, add a meta tag, a file or a DNS record, and pick the repository. Tenji then makes and tests a fix for every problem it can.</span></span></li>`
     : `<li><span class="stop" aria-hidden="true">1</span><span><strong>Prove the site is yours</strong><span class="small">A meta tag, a file or a DNS record. Nobody can scan a site that is not theirs.</span></span></li>
 <li><span class="stop" aria-hidden="true">2</span><span><strong>Tenji checks it and makes the fixes</strong><span class="small">Each fix is tried on a copy of the page: the problem must be gone and nothing new may appear.</span></span></li>`
@@ -790,7 +790,7 @@ function checkForm(error?: string, status = 400): WebResponse {
     'Check a site',
     null,
     `<h1>Check a site for accessibility problems</h1>
-<p class="lede">Paste a site’s address. Tenji opens up to 10 of its pages, finds what stops people using them, and makes and tests fixes for the three most serious kinds of problem. It takes a few minutes and needs no account.</p>
+<p class="lede">Paste a site’s address. Tenji opens up to 10 of its pages, finds what stops people using them, and makes and tests fixes for the three most serious kinds of problem. It also suggests tested colours for faint text. It takes a few minutes and needs no account.</p>
 ${error ? `<p class="notice" role="alert">${esc(error)}</p>` : ''}
 <form method="post" action="/check" class="card check">
 <label for="url">Site address</label>
@@ -1012,7 +1012,7 @@ async function demoRequest(
   const name = `${site.host}${site.pathname.replace(/\/$/, '')}`;
   const title = demo.free ? `A free check of ${name}` : 'Watch Tenji check a sample shop';
   const lede = demo.free
-    ? 'Tenji opens up to 10 pages of the site, finds what stops people using them, and makes and tests fixes for the three most serious kinds of problem. It takes a few minutes. Keep this page’s address to come back to the report.'
+    ? 'Tenji opens up to 10 pages of the site, finds what stops people using them, and makes and tests fixes for the three most serious kinds of problem. It also suggests tested colours for faint text. It takes a few minutes. Keep this page’s address to come back to the report.'
     : 'This shop was built with real accessibility problems. Start a check and watch Tenji open each page, find what stops people using it, write a repair and test it on a copy of the page. It takes about three minutes.';
   const stoppedNote = demo.free
     ? 'This check stopped before it finished. You can start it again from the free check page.'

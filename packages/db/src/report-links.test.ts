@@ -402,3 +402,48 @@ it('FR-29: the report learns which elements got no fix, and why (D-098)', async 
     },
   ]);
 });
+
+it('FR-18: faint text whose colour cannot be changed safely says why, once for each element', async () => {
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'fixing', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  for (const url of ['https://example.test/a', 'https://example.test/b'])
+    await asApp(db.sql, ORG, (tx) =>
+      savePageScan(tx, {
+        orgId: ORG,
+        runId,
+        url,
+        served: '',
+        text: '',
+        findings: [],
+        reported: [
+          {
+            page_url: url,
+            engine_rule: 'color-contrast',
+            impact: 'serious',
+            target: '.note',
+            html: '<p class="note">',
+            help: 'Contrast',
+            tags: [],
+            cause: { stop: 'important' },
+          },
+        ],
+      }),
+    );
+
+  const { left } = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+
+  expect(left).toEqual([
+    {
+      pageUrl: 'https://example.test/a',
+      ruleId: 'color-contrast',
+      selector: '.note',
+      html: '<p class="note">',
+      reason: 'colour_line',
+      note: 'important',
+    },
+  ]);
+});

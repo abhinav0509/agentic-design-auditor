@@ -20,6 +20,11 @@ export type RunReportDeps = {
   reviewer?: { llm: LlmClient };
   /** The fix preview step (D-056): the fixes Beacon would make, from the URL alone. */
   preview?: { llm: LlmClient; ids: IdGen; /** At most this many fixes (FR-32). */ max?: number };
+  /**
+   * Colours for faint text (FR-18): finds the lines behind it and suggests a colour for each. The
+   * app and the command line turn it on (D-102).
+   */
+  colours?: boolean;
   /** The fix step (D-054): the fixer on the checkout of the repo that serves the site. */
   fix?: {
     llm: LlmClient;
@@ -67,7 +72,13 @@ export async function runReport(
   if (plan.agentReview && !reviewer)
     throw new Error('the plan asks for the agent review but no model was given');
   await scanRun(
-    { sql, context: deps.context, blobs: deps.blobs, ...(reviewer ? { reviewer } : {}) },
+    {
+      sql,
+      context: deps.context,
+      blobs: deps.blobs,
+      ...(reviewer ? { reviewer } : {}),
+      causes: deps.colours === true,
+    },
     { orgId, runId, urls: plan.urls },
   );
 
@@ -84,6 +95,7 @@ export async function runReport(
         blobs: deps.blobs,
         // Three at once fits 1 vCPU and 2 GiB on Cloud Run (D-081); one at a time took ~40 s a fix.
         concurrency: 3,
+        colours: deps.colours === true,
         ...(deps.preview.max === undefined ? {} : { max: deps.preview.max }),
       },
       { orgId, runId },

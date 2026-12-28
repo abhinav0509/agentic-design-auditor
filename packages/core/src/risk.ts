@@ -4,6 +4,7 @@ import type { EditOp } from './edit-ops.ts';
 
 export type RiskLevel = 'low' | 'medium' | 'high';
 export type RiskReason =
+  | 'colour_change'
   | 'decorative_not_confirmed'
   | 'generated_text'
   | 'inside_form'
@@ -89,6 +90,20 @@ export function modelRisk(confidence: number): Risk {
   if (!(confidence >= 0.5)) return { level: 'high', reasons: ['low_model_confidence'] }; // NaN too
   if (confidence < 0.8) return { level: 'medium', reasons: ['low_model_confidence'] };
   return LOW;
+}
+
+/**
+ * A style sheet colour (FR-18): always high (v1.0 §6.3), so it is never approved in bulk. It has its
+ * own function because one line can touch many pages, and code, not a model, chose the value.
+ */
+export function colourRisk(input: { pageUrls: string[]; visualDiffRatio: number }): Risk {
+  const { visualDiffRatio } = input;
+  return maxRisk([
+    { level: 'high', reasons: ['colour_change'] },
+    ...input.pageUrls.map((pageUrl) =>
+      contextRisk({ pageUrl, insideForm: false, decorativeAgreed: false, visualDiffRatio }),
+    ),
+  ]);
 }
 
 export function classifyRisk(input: RiskInput): Risk {

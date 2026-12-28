@@ -162,6 +162,7 @@ function startScan(job: {
           blobs,
           clock,
           token: () => randomBytes(32).toString('base64url'),
+          colours: true,
           ...(git && head && job.connection
             ? {
                 fix: {

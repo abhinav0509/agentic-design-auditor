@@ -120,3 +120,41 @@ it('FR-24: a fix made of one set_attr op offers its attribute and value for edit
     value: 'Founder holding the product',
   });
 });
+
+it('FR-18: a colour fix comes with both colours and both pictures, for the review card', async () => {
+  const runId = seed['run'] ?? '';
+  const colors = { text: '#a8643a', background: '#f6f1e8', ratio: 4.1, needed: 4.5 };
+  const [finding] = await db.sql<{ id: string }[]>`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector,
+      html_snippet, evidence)
+    values (${ORG}, ${runId}, ${seed['page'] ?? ''}, 'fp-colour', 'color-contrast', 'serious', 'p',
+      '<p>', ${db.sql.json({ colors })})
+    returning id`;
+  const id = '00000000-0000-4000-8000-000000000a03';
+  const [before, after] = [4, 5].map((n) => blobRef(new Uint8Array([n]), 'image/png'));
+  const example = makeProposal({ proposal_id: id, run_id: runId });
+  await asApp(db.sql, ORG, (tx) =>
+    saveProposal(tx, {
+      orgId: ORG,
+      findingId: finding?.id ?? '',
+      proposal: {
+        ...example,
+        evidence: {
+          ...example.evidence,
+          before_screenshot: before ?? null,
+          after_screenshot: after ?? null,
+        },
+      },
+      status: 'pending',
+      ops: [{ op: 'set_colour', value: '#a05d33' }],
+    }),
+  );
+
+  const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+
+  const fix = input.fixes.find((f) => f.id === id);
+  expect(fix?.colour).toEqual({ before: colors, after: '#a05d33', beforeCrop: before });
+  expect(fix?.crop).toBe(after);
+  expect(fix?.edit).toBeUndefined();
+  expect(await asApp(db.sql, ORG, (tx) => runHasCrop(tx, runId, before ?? ''))).toBe(true);
+});

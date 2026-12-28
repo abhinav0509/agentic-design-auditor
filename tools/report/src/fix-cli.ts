@@ -100,6 +100,7 @@ try {
           blobs,
           clock,
           token: () => randomBytes(32).toString('base64url'),
+          colours: true,
           ...(reviewer ? { reviewer } : {}),
           ...(plan.previewOnly
             ? { preview: { llm: fixer.llm, ids: { uuid: () => randomUUID() } } }

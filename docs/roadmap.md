@@ -21,7 +21,7 @@ IDs there still stand. Each stage stops for the owner's yes.
 | ----------- | -------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------ |
 | Next, built | 1. Say so when the AI service fails                                        | FR-35               | The site's owner knows the problems are real, so they do not get ignored |
 | Next, built | 1. Show what the checks could not decide                                   | FR-17               | Someone looks at barriers a tool cannot judge                            |
-| Next        | 2. Fix weak contrast (plan: `docs/plans/contrast-fix.md`)                  | FR-18               | People with low vision, or in bright light, can read the text            |
+| Next, built | 2. Fix weak contrast (plan: `docs/plans/contrast-fix.md`)                  | FR-18               | People with low vision, or in bright light, can read the text            |
 | Next        | 3. Keyboard check, report only                                             | FR-36               | People who cannot use a mouse can reach and see every control            |
 | Later       | 4. Small screens, enlarged text, touch targets and dark theme, report only | FR-37               | People who zoom in, use a phone or have shaky hands can use the page     |
 | Later       | 5. More fixes: links and buttons with no name, vague links, heading order  | FR-18, new          | Screen reader users know where a link goes and can move by heading       |
@@ -73,3 +73,4 @@ verified fix previews, the gated agent review, real-model evals, the reviewer pa
 - 2026-12-28 Contrast plan, and its throwaway trial passed: the browser names the exact line that sets a colour (`docs/plans/contrast-fix.md`).
 - 2026-12-28 Stage 1. FR-35: when the AI service fails, the demo, the free check and the report say the fixes could not be written, and the reason is stored and logged for the operator (D-093). FR-17: what the checks could not decide is listed for a person, apart from the problems (D-094). Deployed 2026-12-28.
 - 2026-12-28 FR-29: the report names each element that got no fix and says why, and a partly fixed problem no longer reads as done (D-098).
+- 2026-12-28 Stage 2. FR-18, contrast part: Tenji finds the style sheet line behind faint text and suggests one tested shade, with the code or from the address alone. A person confirms each colour (D-095 to D-102). Not deployed yet.

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { EditOp } from './edit-ops.ts';
 import {
   classifyRisk,
+  colourRisk,
   contextRisk,
   modelRisk,
   rank,
@@ -215,5 +216,25 @@ describe('risk properties', () => {
         },
       ),
     );
+  });
+});
+
+describe('colourRisk (FR-18, v1.0 §6.3)', () => {
+  it('FR-18: a colour change is always high, so a person confirms each one', () => {
+    expect(colourRisk({ pageUrls: ['https://a.test/'], visualDiffRatio: 0 })).toEqual({
+      level: 'high',
+      reasons: ['colour_change'],
+    });
+  });
+
+  it('FR-18: says when any page it touches is a sensitive one, or changes visibly', () => {
+    const risk = colourRisk({
+      pageUrls: ['https://a.test/', 'https://a.test/checkout'],
+      visualDiffRatio: 0.05,
+    });
+    expect(risk).toEqual({
+      level: 'high',
+      reasons: ['colour_change', 'sensitive_flow', 'visual_change'],
+    });
   });
 });

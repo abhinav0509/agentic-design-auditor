@@ -5,6 +5,7 @@
 // carry the in-app egress guard (guardContext) too.
 import axe from 'axe-core';
 import type { BrowserContext, Page } from 'playwright';
+import { watchColours, type ColourCause } from './css-cause.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
 
 export type RuleId =
@@ -210,6 +211,8 @@ export type ReportedIssue = {
   tags: string[];
   /** Weak contrast only (D-085): the two colours, their ratio and the ratio the text needs. */
   colors?: { text: string; background: string; ratio: number; needed: number };
+  /** Weak contrast only, when asked for: the line that sets the colour, or why there is none (FR-18). */
+  cause?: ColourCause;
 };
 
 /** What axe could not decide (addendum A.5): for a person to check, never a problem or a fix. */
@@ -327,11 +330,17 @@ async function reviewOf(page: Page): Promise<PageContent['review']> {
 export async function scanPageContent(
   context: BrowserContext,
   rawUrl: string,
-  options: { crops?: boolean; review?: boolean } = {},
+  options: {
+    crops?: boolean;
+    review?: boolean;
+    /** Find the style sheet line behind weak contrast (FR-18). Off until contrast fixes are ready. */
+    causes?: boolean;
+  } = {},
 ): Promise<PageContent> {
   const { url } = await checkUrl(rawUrl, guardResolver(context));
   const page = await context.newPage();
   try {
+    const causesOf = options.causes ? await watchColours(page) : undefined; // before it loads
     const response = await page.goto(url, {
       waitUntil: 'networkidle',
       timeout: NAVIGATION_TIMEOUT_MS,
@@ -370,6 +379,14 @@ export async function scanPageContent(
             ...(v.id === 'color-contrast' ? colorsOf(v.nodes[i]?.any[0]?.data) : {}),
           })),
         );
+    }
+    if (causesOf) {
+      const faint = reported.filter((r) => r.engine_rule === 'color-contrast');
+      const causes = await causesOf(faint.map((r) => r.target));
+      for (const r of faint) {
+        const cause = causes.get(r.target);
+        if (cause) r.cause = cause;
+      }
     }
     const undecided = results.incomplete.flatMap((v) =>
       v.nodes.map((n) => ({

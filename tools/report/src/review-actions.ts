@@ -65,14 +65,14 @@ export function reviewActions(o: {
       const git = await need(link);
       return withBrowser((browser) =>
         editAndApprove(
-          { sql, browser, checkout: (sha) => checkout(git, sha), clock, ids },
+          { sql, browser, checkout: (sha) => checkout(git, sha), clock, ids, blobs },
           {
             orgId: link.orgId,
             proposalId: edit.proposalId,
             userId: edit.userId,
             key: edit.key,
             expectedVersion: edit.expectedVersion,
-            // The page offers only fixes made of one set_attr op (D-061).
+            // The page offers only fixes made of one set_attr op (D-061), or one colour (D-100).
             edits: [{ index: 0, value: edit.value }],
           },
         ),

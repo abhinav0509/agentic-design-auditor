@@ -31,7 +31,11 @@ export function repoPathOf(url: URL, siteUrl?: string): string | undefined {
 }
 
 /** The repo file a static host serves for this URL: /, /x, /x/, /x.html, under the site's base path. */
-function fileFor(files: Record<string, string | Uint8Array>, pageUrl: string, siteUrl?: string) {
+export function fileFor(
+  files: Record<string, string | Uint8Array>,
+  pageUrl: string,
+  siteUrl?: string,
+) {
   const path = repoPathOf(new URL(pageUrl), siteUrl);
   if (path === undefined) return undefined;
 

@@ -270,6 +270,7 @@ describe('handleReviewRequest: edit then approve', () => {
 
   it.each([
     ['blocked', 'edit_blocked'],
+    ['not_a_colour', 'edit_not_a_colour'],
     ['failed_verification', 'edit_failed'],
     ['stale', 'stale'],
   ])('FR-24: an edit that comes back %s is reported, not approved', async (status, done) => {

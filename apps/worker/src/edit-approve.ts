@@ -5,8 +5,11 @@
 import {
   buildProposal,
   DomainError,
+  isPlainColour,
   reviseEdit,
+  type BlobStore,
   type Clock,
+  type EditOp,
   type GuardReason,
   type IdGen,
   type ValueEdit,
@@ -14,11 +17,14 @@ import {
 import { asApp, editApproveProposal, loadEditable, type Sql } from '@beacon/db';
 import { verify, type SiteFiles } from '@beacon/verifier';
 import type { Browser } from 'playwright';
+import { runColourJob } from './colour-job.ts';
 import { insideForm, sha } from './fix-job.ts';
 
 export type EditResult =
   | { status: 'approved'; revisionId: string }
   | { status: 'blocked'; reasons: GuardReason[] }
+  /** A colour fix takes a plain six-digit code only (FR-18). */
+  | { status: 'not_a_colour' }
   | { status: 'failed_verification' };
 
 export async function editAndApprove(
@@ -29,6 +35,8 @@ export async function editAndApprove(
     checkout: (sha: string) => Promise<SiteFiles>;
     clock: Clock;
     ids: IdGen;
+    /** Keeps the new pictures of a colour fix. */
+    blobs?: BlobStore;
   },
   input: {
     orgId: string;
@@ -42,8 +50,8 @@ export async function editAndApprove(
   const { orgId, proposalId } = input;
   const stored = await asApp(deps.sql, orgId, (tx) => loadEditable(tx, proposalId));
   if (!stored) throw new DomainError('NOT_FOUND', `no proposal ${proposalId}`);
-  const { proposal: p, ops, engineRule } = stored;
-  if (p.kind !== 'patch' || !ops)
+  const { proposal: p, engineRule, colour: job } = stored;
+  if (p.kind !== 'patch' || !stored.ops)
     throw new DomainError('INVALID_EDIT', 'only a patch can be edited');
 
   // The edit applies to the file the proposal was made against, unchanged since (addendum 1.2).
@@ -53,6 +61,40 @@ export async function editAndApprove(
   if (typeof source !== 'string' || sha(source) !== p.base.content_hash)
     throw new DomainError('STALE_PROPOSAL', `${path} changed since the proposal was made`);
 
+  const approve = async (revision: Parameters<typeof editApproveProposal>[1]['revision']) => {
+    const { revisionId } = await asApp(deps.sql, orgId, (tx) =>
+      editApproveProposal(tx, {
+        orgId,
+        proposalId,
+        userId: input.userId,
+        input: {
+          action: 'edit_approve',
+          key: input.key,
+          expectedVersion: input.expectedVersion,
+          edits: input.edits,
+        },
+        at: deps.clock.now().toISOString(),
+        revision,
+      }),
+    );
+    return { status: 'approved', revisionId } as const;
+  };
+
+  if (job) {
+    const chosen = (input.edits[0]?.value ?? '').trim().toLowerCase();
+    if (!isPlainColour(chosen)) return { status: 'not_a_colour' };
+    const made = await runColourJob(deps, {
+      runId: p.run_id,
+      site: { files, commitSha: p.base.commit_sha, url: stored.siteUrl },
+      job,
+      chosen,
+    });
+    if (!('proposal' in made) || made.status !== 'pending')
+      return { status: 'failed_verification' };
+    return approve(made);
+  }
+
+  const ops = stored.ops.filter((o): o is EditOp => o.op !== 'set_colour');
   const context = {
     pageUrl: p.target.page_url,
     insideForm: insideForm(source, ops[0]?.at ?? -1),
@@ -103,20 +145,5 @@ export async function editAndApprove(
     },
     deps,
   );
-  const { revisionId } = await asApp(deps.sql, orgId, (tx) =>
-    editApproveProposal(tx, {
-      orgId,
-      proposalId,
-      userId: input.userId,
-      input: {
-        action: 'edit_approve',
-        key: input.key,
-        expectedVersion: input.expectedVersion,
-        edits: input.edits,
-      },
-      at: deps.clock.now().toISOString(),
-      revision: { proposal: revision, ops: revised.ops },
-    }),
-  );
-  return { status: 'approved', revisionId };
+  return approve({ proposal: revision, ops: revised.ops });
 }

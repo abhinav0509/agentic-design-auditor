@@ -2,8 +2,10 @@
 // served and its visible text, its findings with their fingerprints, and one fix job per fingerprint,
 // so a crashed run resumes from the database without scanning again.
 import { blobRef, fingerprint, type DomainError, type RawFinding } from '@beacon/core';
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { loadFixJob, savePageScan } from './scans.ts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { claimFixJob } from './jobs.ts';
+import { loadReportInput } from './report-links.ts';
+import { loadColourJob, loadFixJob, savePageScan, type ReportedIssue } from './scans.ts';
 import { asApp, createTestDb, seedOrg, type TestDb } from './test-db.ts';
 
 const ORG = '00000000-0000-4000-8000-0000000000f1';
@@ -262,4 +264,117 @@ it('FR-33: stores the page as rendered, and a fix job loads it with the page (D-
     loadFixJob(tx, { runId, fingerprint: fingerprint(found) }),
   );
   expect(job.page).toEqual({ url: URL_, served: '<div id="root"></div>', rendered, text: '' });
+});
+
+describe('one job for each style sheet line (FR-18, D-095)', () => {
+  const LINE = {
+    sheet: 'https://example.test/style.css',
+    range: { startLine: 30, startColumn: 15, endLine: 30, endColumn: 33 },
+    value: 'var(--clay)',
+    inherited: false,
+  };
+  const faint = (
+    target: string,
+    cause: NonNullable<ReportedIssue['cause']> = LINE,
+  ): ReportedIssue => ({
+    page_url: URL_,
+    engine_rule: 'color-contrast',
+    impact: 'serious',
+    target,
+    html: `<p class="${target}">`,
+    help: 'Elements must meet minimum color contrast ratio thresholds',
+    tags: [],
+    colors: { text: '#a8643a', background: '#f6f1e8', ratio: 4.1, needed: 4.5 },
+    cause,
+  });
+  const scanned = async (pages: Record<string, ReportedIssue[]>) => {
+    const [run] = await db.sql<{ id: string }[]>`
+      insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version,
+        prompt_version, model_name, budget, engine_version)
+      values (${ORG}, ${seed['site'] ?? ''}, 'scanning', 'abc', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+      returning id`;
+    const runId = run?.id ?? '';
+    for (const [url, reported] of Object.entries(pages))
+      await asApp(db.sql, ORG, (tx) =>
+        savePageScan(tx, { orgId: ORG, runId, url, served: '', text: '', findings: [], reported }),
+      );
+    return runId;
+  };
+  const jobsOf = (runId: string) =>
+    db.sql<{ status: string; cause_key: string }[]>`
+      select status, cause_key from fix_jobs where run_id = ${runId} order by cause_key`;
+  const SHOP = 'https://example.test/shop';
+  const MUG = 'https://example.test/mug';
+
+  it('FR-18: texts made faint by one line share one job, across pages and after a retry', async () => {
+    const pages = { [SHOP]: [faint('.a'), faint('.b')], [MUG]: [faint('.c')] };
+    const runId = await scanned(pages);
+    await asApp(db.sql, ORG, (tx) =>
+      savePageScan(tx, {
+        orgId: ORG,
+        runId,
+        url: SHOP,
+        served: '',
+        text: '',
+        findings: [],
+        reported: pages[SHOP],
+      }),
+    );
+
+    const jobs = await jobsOf(runId);
+    expect(jobs).toEqual([{ status: 'queued', cause_key: 'https://example.test/style.css#30:15' }]);
+    const job = await asApp(db.sql, ORG, (tx) =>
+      loadColourJob(tx, { runId, causeKey: jobs[0]?.cause_key ?? '' }),
+    );
+    expect(job.cause).toEqual(LINE);
+    expect(job.texts.map((t) => [t.pageUrl, t.selector])).toEqual([
+      [MUG, '.c'],
+      [SHOP, '.a'],
+      [SHOP, '.b'],
+    ]);
+    expect(job.texts[0]?.colors).toEqual({
+      text: '#a8643a',
+      background: '#f6f1e8',
+      ratio: 4.1,
+      needed: 4.5,
+    });
+  });
+
+  it('FR-18: two lines are two jobs; a line that cannot be changed safely gets none', async () => {
+    const other = { ...LINE, range: { ...LINE.range, startLine: 40, endLine: 40 } };
+    const runId = await scanned({
+      [SHOP]: [faint('.a'), faint('.b', other), faint('.c', { stop: 'important' })],
+    });
+    expect((await jobsOf(runId)).map((j) => j.cause_key)).toEqual([
+      'https://example.test/style.css#30:15',
+      'https://example.test/style.css#40:15',
+    ]);
+    const [stopped] = await db.sql`
+      select evidence->'cause' as cause from findings where run_id = ${runId} and selector = '.c'`;
+    expect(stopped).toEqual({ cause: { stop: 'important' } });
+  });
+
+  it('FR-18: the same element coloured by a different line on each page gives two jobs', async () => {
+    const other = { ...LINE, sheet: 'https://example.test/mug.css' };
+    const runId = await scanned({ [SHOP]: [faint('.a')], [MUG]: [faint('.a', other)] });
+    expect(await jobsOf(runId)).toHaveLength(2);
+  });
+
+  it('FR-18, FR-35: a colour job that failed is reported as weak contrast not fixed', async () => {
+    const runId = await scanned({ [SHOP]: [faint('.a'), faint('.b')] });
+    await db.sql`update fix_jobs set status = 'failed' where run_id = ${runId}`;
+    const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+    expect(input.unwritten).toEqual(['color-contrast']);
+  });
+
+  it('FR-18: a scan that did not look for lines queues no colour job', async () => {
+    const plain = faint('.a');
+    delete plain.cause;
+    expect(await jobsOf(await scanned({ [SHOP]: [plain] }))).toEqual([]);
+  });
+
+  it('FR-18: the worker that edits HTML never takes a colour job', async () => {
+    const runId = await scanned({ [SHOP]: [faint('.a')] });
+    expect(await asApp(db.sql, ORG, (tx) => claimFixJob(tx, { runId }))).toBeNull();
+  });
 });

@@ -1,4 +1,5 @@
 import {
+  applyColour,
   applyEditOps,
   buildProposal,
   complianceClaims,
@@ -287,5 +288,92 @@ describe('exportBatch', () => {
         await refused(new FakeGitProvider({ 'index.html': INDEX }), runId);
       },
     );
+  });
+});
+
+describe('exportBatch: a style sheet colour (FR-18)', () => {
+  const CSS = `:root{--clay:#a8643a}
+.price{color:var(--clay)}
+.gap{margin:0}
+.gap{margin:1px}
+.note{color:#b0703f}
+`;
+  const line = (startLine: number, text: string, value: string) => {
+    const startColumn = (CSS.split('\n')[startLine] ?? '').indexOf(text);
+    return {
+      range: { startLine, startColumn, endLine: startLine, endColumn: startColumn + text.length },
+      value,
+    };
+  };
+  const PRICE = line(1, 'color:var(--clay)', 'var(--clay)');
+  const NOTE = line(4, 'color:#b0703f', '#b0703f');
+  const recolour = (after: string): Proposal => {
+    const ids = { uuid: () => `018f3c1e-0000-7000-8000-${String(++seq).padStart(12, '0')}` };
+    const url = 'https://example.com/';
+    return buildProposal(
+      {
+        runId: RUN,
+        agent: { name: 'beacon-colour', version: '1' },
+        finding: { ruleId: 'color-contrast', impact: 'serious', selector: '.price', pageUrl: url },
+        file: { path: 'style.css', source: CSS, baseHash: hash(CSS), commitSha: 'abc1234' },
+        context: { pageUrl: url, insideForm: false, decorativeAgreed: false, visualDiffRatio: 0 },
+        result: {
+          kind: 'colour',
+          title: 'Make faint text easier to read',
+          rationale: 'It was hard to read.',
+          after,
+          pageUrls: [url],
+          verification: {
+            status: 'passed',
+            violationResolved: true,
+            newViolations: 0,
+            visualDiffRatio: 0,
+          },
+        },
+      },
+      { clock: { now: () => new Date('2026-12-28T00:00:00Z') }, ids },
+    ).proposal;
+  };
+  const price = () => recolour(applyColour(CSS, PRICE, '#a05d33') ?? '');
+
+  it('FR-18: two approved colours in one style sheet go into one pull request, and nothing else changes', async () => {
+    const git = new FakeGitProvider({ 'style.css': CSS });
+    const a = price();
+    const b = recolour(applyColour(CSS, NOTE, '#9a5c2e') ?? '');
+
+    const r = await exportBatch(
+      { git, verify: verifyOk },
+      {
+        runId: RUN,
+        proposals: [a, b],
+        colours: new Map([
+          [a.proposal_id, PRICE],
+          [b.proposal_id, NOTE],
+        ]),
+      },
+    );
+
+    if (r.status !== 'pr_open') throw new Error(r.status);
+    expect(git.file(r.branch, 'style.css')).toBe(
+      CSS.replace('var(--clay)', '#a05d33').replace('#b0703f', '#9a5c2e'),
+    );
+  });
+
+  it('FR-18: a colour whose line is not known is blocked', async () => {
+    const git = new FakeGitProvider({ 'style.css': CSS });
+    const r = await exportBatch({ git, verify: verifyOk }, { runId: RUN, proposals: [price()] });
+    expect(r).toMatchObject({ status: 'blocked' });
+    expect(git.prs).toEqual([]);
+  });
+
+  it('NFR-02: a stored change that reaches past its own colour is blocked, even if it was approved', async () => {
+    const git = new FakeGitProvider({ 'style.css': CSS });
+    const p = recolour(CSS.replace('color:var(--clay)}', 'color:#a05d33;display:none}'));
+    const r = await exportBatch(
+      { git, verify: verifyOk },
+      { runId: RUN, proposals: [p], colours: new Map([[p.proposal_id, PRICE]]) },
+    );
+    expect(r).toMatchObject({ status: 'blocked' });
+    expect(git.prs).toEqual([]);
   });
 });

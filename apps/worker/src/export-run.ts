@@ -4,7 +4,8 @@
 import type { Clock, GitProvider } from '@beacon/core';
 import { agentPaused, asApp, loadApproved, recordExport, type Sql } from '@beacon/db';
 import { exportBatch, type ExportResult } from '@beacon/exporter';
-import { verify, type SiteFiles } from '@beacon/verifier';
+import { fileFor } from '@beacon/mapper';
+import { verify, verifyColour, type SiteFiles } from '@beacon/verifier';
 import type { Browser } from 'playwright';
 
 export async function exportRun(
@@ -33,10 +34,23 @@ export async function exportRun(
         const base = await deps.checkout(head);
         const combined: SiteFiles = { ...base };
         for (const f of changed) combined[f.path] = f.content;
-        for (const { proposal, engineRule } of approved) {
+        for (const { proposal, engineRule, colour, siteUrl } of approved) {
           const path = proposal.target.file;
           const after = combined[path];
           if (typeof after !== 'string') return { ok: false };
+          if (colour) {
+            const page = (url: string) => fileFor(base, url, siteUrl) ?? '';
+            const pages = colour.pages.map(page);
+            if (pages.includes('')) return { ok: false };
+            const v = await verifyColour(deps.browser, {
+              files: base,
+              pages,
+              texts: colour.texts.map((t) => ({ page: page(t.pageUrl), target: t.selector })),
+              patch: { path, after },
+            });
+            if (v.status !== 'passed') return { ok: false };
+            continue;
+          }
           const v = await verify(deps.browser, {
             files: base,
             page: path,
@@ -48,7 +62,15 @@ export async function exportRun(
         return { ok: true };
       },
     },
-    { runId, proposals: approved.map((a) => a.proposal) },
+    {
+      runId,
+      proposals: approved.map((a) => a.proposal),
+      colours: new Map(
+        approved.flatMap((a) =>
+          a.colour ? [[a.proposal.proposal_id, a.colour.cause] as const] : [],
+        ),
+      ),
+    },
   );
 
   const at = deps.clock.now().toISOString();

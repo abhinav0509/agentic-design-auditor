@@ -1,3 +1,4 @@
+import { contrastRatio } from '@beacon/core';
 import { causeOf, plainOf, undecidedOf } from './plain.ts';
 
 export type Question = {
@@ -9,6 +10,13 @@ export type Question = {
   question: { text: string; options: string[] };
 };
 
+/** `ratio` is the new contrast, on the same background. */
+export type ColourChange = {
+  before: Colors;
+  after: string;
+  ratio: number;
+  beforeCrop: string | null;
+};
 export type Colors = { text: string; background: string; ratio: number; needed: number };
 
 export type ReportInput = {
@@ -46,6 +54,8 @@ export type ReportInput = {
     crop: string | null;
     /** FR-24: the one set_attr value a reviewer may edit (D-061). */
     edit?: { name: string; value: string };
+    /** A style sheet colour (FR-18): the colours before, the new one, and the picture before. */
+    colour?: { before: Colors; after: string; beforeCrop: string | null };
   }[];
   /** Questions the agent is waiting on a reviewer to answer (D-064). */
   questions?: Question[];
@@ -62,6 +72,8 @@ export type ReportInput = {
     announcedAfter: string | null;
     verified: boolean;
     crop: string | null;
+    /** As on a fix: a style sheet colour (FR-18). */
+    colour?: { before: Colors; after: string; beforeCrop: string | null };
   }[];
   /** The rule of each fix the AI service failed to write, once per fix (FR-35). */
   unwritten?: string[];
@@ -92,7 +104,15 @@ export type Left = {
   ruleId: string;
   selector: string;
   html: string;
-  reason: 'question' | 'declined' | 'blocked' | 'unmapped' | 'unsettled' | null;
+  reason:
+    | 'question'
+    | 'declined'
+    | 'blocked'
+    | 'unmapped'
+    | 'unsettled'
+    /** Faint text whose style sheet line cannot be changed safely; `note` is the scanner's code. */
+    | 'colour_line'
+    | null;
   /** The agent's own question or explanation. */
   note: string | null;
 };
@@ -133,6 +153,7 @@ export type Report = {
     announced: { before: string; after: string } | null;
     verified: boolean;
     crop: string | null;
+    colour?: ColourChange;
   }[];
   fixes: {
     id: string;
@@ -153,6 +174,7 @@ export type Report = {
     announced: { before: string; after: string } | null;
     crop: string | null;
     edit?: { name: string; value: string };
+    colour?: ColourChange;
   }[];
   questions: Question[];
   /** The rule of each fix that could not be written this time (FR-35). */
@@ -247,6 +269,18 @@ const RISK_LABELS: Record<string, string> = {
   high: 'High risk',
 };
 
+// The colours come from the scanned page, so anything but a plain hex value is dropped (NFR-02).
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function colourOf(c: NonNullable<ReportInput['fixes']>[number]['colour']): {
+  colour?: ColourChange;
+} {
+  if (!c || ![c.before.text, c.before.background, c.after].every((h) => HEX.test(h))) return {};
+  // Rounded down, so the page never claims more contrast than there is.
+  const ratio = Math.floor(contrastRatio(c.after, c.before.background) * 100) / 100;
+  return { colour: { ...c, ratio } };
+}
+
 function fixesOf(input: ReportInput): Report['fixes'] {
   const prs = input.pullRequests ?? [];
   return (input.fixes ?? []).map((f) => {
@@ -273,6 +307,7 @@ function fixesOf(input: ReportInput): Report['fixes'] {
           : null,
       crop: f.crop,
       ...(f.edit ? { edit: f.edit } : {}),
+      ...colourOf(f.colour),
     };
   });
 }
@@ -314,10 +349,26 @@ function elementsOf(instances: Instance[]): Report['groups'][number]['elements']
   return [...seen.values()];
 }
 
+/** Why a line's colour is left alone (FR-18): a change there could miss, or reach too far. */
+const COLOUR_LINE: Record<string, string> = {
+  important: 'Its colour is set with !important, so Tenji leaves it to a person.',
+  conditional: 'Its colour only applies in some conditions, such as certain screen sizes.',
+  inline_style: 'Its colour is set in the page itself, not in a style sheet.',
+  style_tag: 'Its colour is set in the page itself, not in a style sheet.',
+  other_site: 'Its style sheet comes from another site.',
+  see_through: 'The text is faded or see-through, so changing its colour may not be enough.',
+  not_found: 'Tenji could not find the line that sets its colour.',
+};
+
 /** Why an element got no fix, in plain words. The note is the agent's, so it is shown as its words. */
 function whyLeft({ reason, note }: Left): string {
   if (reason === 'question' && note) return `Tenji asks: ${note}`;
   if (reason === 'declined' && note) return `Tenji chose not to change it: ${note}`;
+  if (reason === 'colour_line')
+    return (
+      (Object.hasOwn(COLOUR_LINE, note ?? '') ? COLOUR_LINE[note ?? ''] : undefined) ??
+      'Tenji could not change this colour safely.'
+    );
   if (reason === 'blocked') return 'The fix Tenji wrote broke its safety rules, so it was dropped.';
   if (reason === 'unmapped') return 'Tenji could not repeat the problem on a copy of the page.';
   if (reason === 'unsettled') return 'Tenji did not settle on a fix.';
@@ -335,9 +386,6 @@ function undecidedGroups(input: ReportInput): Report['undecided'] {
   }
   return [...rules.values()];
 }
-
-// The colours come from the scanned page, so anything but a plain hex value is dropped (NFR-02).
-const HEX = /^#[0-9a-f]{6}$/i;
 
 function addColors(pairs: Report['groups'][number]['colors'], c: Colors | undefined) {
   if (!c || !HEX.test(c.text) || !HEX.test(c.background)) return;
@@ -421,6 +469,7 @@ export function buildReport(input: ReportInput): Report {
           : null,
       verified: p.verified,
       crop: p.crop,
+      ...colourOf(p.colour),
     })),
     fixes: fixesOf(input),
     questions: input.questions ?? [],

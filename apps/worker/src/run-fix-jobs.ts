@@ -15,6 +15,7 @@ import {
 import type { Finding } from '@beacon/scanner';
 import type { SiteFiles } from '@beacon/verifier';
 import type { Browser } from 'playwright';
+import { runColourJobs } from './colour-job.ts';
 import { endOf, failure, runFixJob } from './fix-job.ts';
 
 export type FixRunDeps = {
@@ -77,5 +78,6 @@ export async function runFixJobs(
       await app((tx) => finishFixJob(tx, { id: job.id, attempt, ...failure(e) }));
     }
   }
+  if (!(await runColourJobs(deps, { orgId, runId, site }))) return;
   await app((tx) => tx`update scan_runs set status = 'ready' where id = ${runId}`);
 }
