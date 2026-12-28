@@ -22,7 +22,7 @@ IDs there still stand. Each stage stops for the owner's yes.
 | Next, built | 1. Say so when the AI service fails                                        | FR-35               | The site's owner knows the problems are real, so they do not get ignored |
 | Next, built | 1. Show what the checks could not decide                                   | FR-17               | Someone looks at barriers a tool cannot judge                            |
 | Next, built | 2. Fix weak contrast (plan: `docs/plans/contrast-fix.md`)                  | FR-18               | People with low vision, or in bright light, can read the text            |
-| Next        | 3. Keyboard check, report only                                             | FR-36               | People who cannot use a mouse can reach and see every control            |
+| Next        | 3. Keyboard check, report only (plan: `docs/plans/keyboard-check.md`)      | FR-36               | People who cannot use a mouse can reach and see every control            |
 | Later       | 4. Small screens, enlarged text, touch targets and dark theme, report only | FR-37               | People who zoom in, use a phone or have shaky hands can use the page     |
 | Later       | 5. More fixes: links and buttons with no name, vague links, heading order  | FR-18, new          | Screen reader users know where a link goes and can move by heading       |
 | Later       | 6. Proof on three real sites, and a guide to testing with disabled people  | M3                  | Fixes are judged by the people they are for, not only by a tool          |
