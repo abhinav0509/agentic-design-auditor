@@ -380,3 +380,27 @@ it('FR-36: an order axe already reports is not asked about again', async () => {
   expect(page.reported.map((r) => r.engine_rule)).toContain('tabindex');
   expect(page.undecided.map((r) => r.engine_rule)).not.toContain('focus-order');
 }, 60_000);
+
+it('FR-37: with `views`, a run keeps which view a problem is in and its picture', async () => {
+  const url = `${ORIGIN}/small`;
+  PAGES[url] = doc('<main><h1>Shop</h1><div id="wide" style="width:600px">Our mugs</div></main>');
+  const scan = async (views: boolean) => {
+    const [run] = await db.sql<{ id: string }[]>`
+      insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+        model_name, budget, engine_version)
+      values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'abc', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+      returning id`;
+    const runId = run?.id ?? '';
+    const blobs = new InMemoryBlobStore();
+    await scanRun({ sql: db.sql, context, blobs, views }, { orgId: ORG, runId, urls: [url] });
+    const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+    return { blobs, input, wide: input.issues.find((i) => i.selector === '#wide') };
+  };
+  const { blobs, input, wide } = await scan(true);
+  expect(wide).toMatchObject({ ruleId: 'page-scrolls-sideways', view: 'At 320 pixels wide' });
+  expect(await blobs.get(wide?.crop ?? '')).not.toBeNull();
+  expect(input.views).toBe(true);
+  const plain = await scan(false);
+  expect(plain.wide).toBeUndefined();
+  expect(plain.input.views).toBe(false);
+}, 60_000);

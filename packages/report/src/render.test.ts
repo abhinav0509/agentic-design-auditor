@@ -1443,3 +1443,46 @@ describe('the keyboard path (FR-36)', () => {
     },
   );
 });
+
+describe('small screens and themes (FR-37)', () => {
+  const issue = {
+    pageUrl: SITE,
+    ruleId: 'page-scrolls-sideways',
+    actionable: false,
+    impact: 'serious',
+    selector: '#wide',
+    html: '<div id="wide"></div>',
+    help: 'Content must fit a narrow screen',
+    tags: ['wcag1410'],
+    crop: CROP,
+    view: 'At 320 pixels wide',
+  };
+
+  it('FR-37: says which view a problem is in, and where the guidelines cover it', () => {
+    const html = render(sample({ issues: [issue], views: true }));
+    expect(html).toContain('The page scrolls sideways on a small screen');
+    expect(html).toContain('At 320 pixels wide');
+    expect(html).toContain('WCAG 1.4.10');
+    expect(complianceClaims(html)).toEqual([]);
+  });
+
+  it('FR-37: the report says what these checks cover, only when they ran', () => {
+    const words = (views: boolean) => buildReport(sample({ views })).coverage;
+    expect(words(true).checked.join(' ')).toMatch(/320 pixels wide/);
+    expect(words(true).notChecked.join(' ')).toMatch(/real phone/);
+    expect(words(false).checked.join(' ')).not.toMatch(/320 pixels/);
+    expect(words(false).notChecked.join(' ')).toMatch(/small screen/i);
+  });
+
+  it('FR-37: does not say every axe rule ran, since axe leaves some off', () => {
+    expect(render()).not.toContain('Every automated rule');
+  });
+
+  it('FR-37: every rule has plain words, for problems and for a person', () => {
+    const problems = ['page-scrolls-sideways', 'words-cut-off', 'target-size'];
+    for (const rule of [...problems, 'color-contrast-dark'])
+      expect(plainOf(rule)?.why, rule).toBeTruthy();
+    for (const rule of ['wide-content', 'words-shortened', 'target-size', 'color-contrast-dark'])
+      expect(undecidedOf(rule, 'x').title, rule).toMatch(/\?$/);
+  });
+});
