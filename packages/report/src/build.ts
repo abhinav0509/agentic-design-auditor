@@ -79,6 +79,14 @@ export type ReportInput = {
   unwritten?: string[];
   /** Elements a finished job made no fix for, and why (D-098). */
   left?: Left[];
+  /** The path the Tab key takes through each page it was tried on (FR-36). */
+  keyboard?: {
+    pageUrl: string;
+    stops: { target: string; kind: string; name: string }[];
+    picture: string | null;
+    complete: boolean;
+    blocked: boolean;
+  }[];
   /** What the checks could not decide, for a person (addendum A.5). */
   undecided?: {
     pageUrl: string;
@@ -181,6 +189,14 @@ export type Report = {
   unwritten: string[];
   /** Elements that got no fix, under the rule whose group lists them (D-098). */
   left: { rule: string; pageUrl: string; selector: string; why: string }[];
+  /** The Tab key's path through each page (FR-36); `notes` say what is wrong or unsure at a stop. */
+  keyboard: {
+    pageUrl: string;
+    stops: { kind: string; name: string; notes: string[] }[];
+    picture: string | null;
+    complete: boolean;
+    blocked: boolean;
+  }[];
   /** What the checks could not decide, by rule (D-094): never part of groups or totals. */
   undecided: {
     title: string;
@@ -229,6 +245,7 @@ const REASONS: Record<string, string> = {
   SCAN_FAILED: 'The page could not be loaded.',
 };
 
+const ALONE = 'Using the site with a keyboard alone, and where focus goes';
 const COVERAGE = {
   summary:
     'Automated checks find only part of the barriers on a site. A human review, and testing with disabled people, are still needed before relying on these results.',
@@ -237,7 +254,7 @@ const COVERAGE = {
     'Every automated rule in axe-core, a widely used accessibility engine',
   ],
   notChecked: [
-    'Using the site with a keyboard alone, and where focus goes',
+    ALONE,
     'How the pages sound in a screen reader, in order',
     'Whether text alternatives and labels actually make sense',
     'Video, audio, PDFs and other documents',
@@ -245,6 +262,49 @@ const COVERAGE = {
     'Pages not in the list below',
   ],
 };
+
+/** The Tab key's part of the coverage, only when it was tried (FR-36). */
+const coverageOf = (keyboard: boolean): Report['coverage'] =>
+  keyboard
+    ? {
+        ...COVERAGE,
+        checked: [
+          ...COVERAGE.checked,
+          'Moving through the pages with the Tab key, on a wide screen',
+        ],
+        notChecked: [
+          'Enter, Space and the arrow keys, and whatever they open',
+          'Whether a focus mark that can be seen is strong enough',
+          ...COVERAGE.notChecked.filter((c) => c !== ALONE),
+        ],
+      }
+    : COVERAGE;
+
+/** The rules that speak about one stop on the path. */
+const AT_A_STOP = new Set([
+  'keyboard-trap',
+  'focus-not-visible',
+  'keyboard-loop',
+  'focus-hard-to-see',
+  'focus-order',
+]);
+
+function pathsOf(input: ReportInput): Report['keyboard'] {
+  const said = [
+    ...input.issues.map((i) => ({ ...i, title: plainOf(i.ruleId)?.title })),
+    ...(input.undecided ?? []).map((u) => ({ ...u, title: undecidedOf(u.ruleId, '').title })),
+  ].filter((x) => AT_A_STOP.has(x.ruleId));
+  return (input.keyboard ?? []).map(({ stops, ...path }) => ({
+    ...path,
+    stops: stops.map(({ target, kind, name }) => ({
+      kind,
+      name,
+      notes: said.flatMap((x) =>
+        x.pageUrl === path.pageUrl && x.selector === target && x.title ? [x.title] : [],
+      ),
+    })),
+  }));
+}
 
 const REVIEW_KINDS = {
   unhelpful_alt: { title: 'Alt text that does not describe the image', label: 'Alt text' },
@@ -455,7 +515,8 @@ export function buildReport(input: ReportInput): Report {
       url: p.url,
       reason: REASONS[p.error ?? ''] ?? 'The page could not be scanned.',
     })),
-    coverage: COVERAGE,
+    coverage: coverageOf((input.keyboard ?? []).length > 0),
+    keyboard: pathsOf(input),
     previews: (input.previews ?? []).map((p) => ({
       rule: p.ruleId,
       pageUrl: p.pageUrl,

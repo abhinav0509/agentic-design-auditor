@@ -19,8 +19,18 @@ export type PageScan = {
   reported?: ReportedIssue[];
   /** What axe could not decide (addendum A.5): shown for a person to check, never counted. */
   undecided?: UndecidedCheck[];
+  /** The path the Tab key takes (FR-36, D-103). */
+  keyboard?: KeyboardPath;
   /** Blob refs of element crops by target (FR-29, D-042). */
   crops?: Record<string, string>;
+};
+
+export type KeyboardPath = {
+  stops: { target: string; kind: string; name: string }[];
+  /** Blob ref of the page with its stops numbered. */
+  picture: string | null;
+  complete: boolean;
+  blocked: boolean;
 };
 
 export type UndecidedCheck = {
@@ -61,15 +71,18 @@ export type ColourLine = {
 export async function savePageScan(tx: TransactionSql, scan: PageScan): Promise<void> {
   const { orgId, runId, url } = scan;
   const crops = scan.crops ?? {};
+  const { keyboard } = scan;
+  if (keyboard?.picture) parseBlobRef(keyboard.picture);
   for (const ref of Object.values(crops)) parseBlobRef(ref); // only blob refs reach the table
   const evidence = (target: string) => {
     const crop = crops[target];
     return crop === undefined ? {} : { crop };
   };
   await tx`
-    insert into pages (org_id, run_id, url, served_html, rendered_html, visible_text, undecided)
+    insert into pages (org_id, run_id, url, served_html, rendered_html, visible_text, undecided,
+      keyboard)
     values (${orgId}, ${runId}, ${url}, ${scan.served}, ${scan.rendered ?? null}, ${scan.text},
-      ${tx.json(scan.undecided ?? [])})
+      ${tx.json(scan.undecided ?? [])}, ${keyboard ? tx.json(keyboard) : null})
     on conflict (run_id, url) do nothing`;
   const [page] = await tx<{ id: string }[]>`
     select id from pages where run_id = ${runId} and url = ${url}`;

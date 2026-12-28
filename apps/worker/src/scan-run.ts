@@ -72,6 +72,8 @@ export async function scanRun(
     reviewer?: { llm: LlmClient };
     /** Find the lines behind weak contrast and queue a job for each (FR-18). Off until they can be fixed. */
     causes?: boolean;
+    /** Walk each page with the Tab key too (FR-36). */
+    keyboard?: boolean;
   },
   { orgId, runId, urls }: { orgId: string; runId: string; urls: string[] },
 ): Promise<void> {
@@ -99,6 +101,7 @@ export async function scanRun(
         crops: deps.blobs !== undefined,
         review: reviewer !== undefined,
         causes: deps.causes === true,
+        keyboard: deps.keyboard === true,
       });
     } catch (e) {
       // v1.0 §12.3: the page is listed as not scanned with its reason; the run goes on.
@@ -112,6 +115,9 @@ export async function scanRun(
     for (const c of page.crops) {
       if (deps.blobs) crops[c.target] = await deps.blobs.put(c.png, 'image/png');
     }
+    const path = page.keyboard;
+    const picture =
+      path?.picture && deps.blobs ? await deps.blobs.put(path.picture, 'image/png') : null;
     const review = reviewer ? await reviewPage(reviewer.llm, deps.blobs, url, page) : null;
     // The page, its flags and the model cost commit together, so a resumed run (which skips stored
     // pages) never reviews or charges a page twice.
@@ -126,6 +132,7 @@ export async function scanRun(
         findings,
         reported,
         undecided,
+        ...(path ? { keyboard: { ...path, picture } } : {}),
         crops,
       });
       if (review?.flags)

@@ -28,6 +28,18 @@ const LANGUAGE =
   'Screen readers choose a voice from the language. With the wrong one, the words are hard to understand.';
 
 const PLAIN: Record<string, Plain> = {
+  'keyboard-trap': {
+    title: 'The Tab key gets stuck',
+    why: 'People who use a keyboard cannot get past this control, so the rest of the page is out of reach.',
+  },
+  'focus-not-visible': {
+    title: 'The focus cannot be seen',
+    why: 'People who use a keyboard need to see where they are. Here nothing on the screen changes, so they lose their place.',
+  },
+  'control-not-reachable': {
+    title: 'A control cannot be reached with a keyboard',
+    why: 'It says it is a control, but the Tab key never stops on it. People who cannot use a mouse cannot use it.',
+  },
   [LISTS]: {
     title: 'Menus and lists are not put together properly',
     why: 'Screen readers announce a menu or list as one set, such as “list, 5 items”. Here the pieces do not fit together, so people can lose track of where they are.',
@@ -317,6 +329,26 @@ const PLAIN: Record<string, Plain> = {
 
 /** Questions for what the checks could not decide (D-094): asked, never stated as a problem. */
 const UNDECIDED: Record<string, Plain> = {
+  'keyboard-loop': {
+    title: 'Can people leave this part with a keyboard?',
+    why: 'The Tab key kept coming back here. An open window or an editor can do this on purpose, if there is another way out, such as Escape.',
+  },
+  'focus-hard-to-see': {
+    title: 'Is it easy to see where the focus is?',
+    why: 'Something changes when a keyboard user gets here, but only a little.',
+  },
+  'control-skipped': {
+    title: 'Can people do this another way with a keyboard?',
+    why: 'The Tab key does not stop here. That is fine if the arrow keys or another control do the same.',
+  },
+  'click-only': {
+    title: 'Does this do something only when it is clicked?',
+    why: 'It reacts to a mouse, but the Tab key does not stop on it and screen readers do not call it a control.',
+  },
+  'focus-order': {
+    title: 'Does the order make sense?',
+    why: 'The focus jumps when people move through the page with a keyboard.',
+  },
   'color-contrast': {
     title: 'Is this text easy to read?',
     why: 'The check could not measure the colours behind it. This is common when text sits on a picture or on blended colours.',

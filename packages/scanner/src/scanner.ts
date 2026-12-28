@@ -6,6 +6,7 @@
 import axe from 'axe-core';
 import type { BrowserContext, Page } from 'playwright';
 import { watchColours, type ColourCause } from './css-cause.ts';
+import { checkKeyboard, type KeyboardResult } from './keyboard.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
 
 export type RuleId =
@@ -248,6 +249,8 @@ export type PageContent = {
   findings: Finding[];
   reported: ReportedIssue[];
   undecided: UndecidedCheck[];
+  /** The path the Tab key takes (FR-36); null when not asked for, or when it could not be walked. */
+  keyboard: Omit<KeyboardResult, 'reported' | 'undecided'> | null;
   /** PNG crops of flagged elements by target, when asked for (FR-29). */
   crops: { target: string; png: Uint8Array }[];
   /** What the review agent may judge, when asked for (FR-29, D-046). */
@@ -335,6 +338,8 @@ export async function scanPageContent(
     review?: boolean;
     /** Find the style sheet line behind weak contrast (FR-18). Off until contrast fixes are ready. */
     causes?: boolean;
+    /** Walk the page with the Tab key too, in a tab of its own (FR-36). */
+    keyboard?: boolean;
   } = {},
 ): Promise<PageContent> {
   const { url } = await checkUrl(rawUrl, guardResolver(context));
@@ -397,11 +402,32 @@ export async function scanPageContent(
         reason: [...n.any, ...n.all, ...n.none][0]?.message ?? '',
       })),
     );
+    // A page that cannot be walked still has its other results; the report says it was not checked.
+    const walked = options.keyboard
+      ? await checkKeyboard(context, url).catch((e: unknown) => {
+          console.error(e);
+          return null;
+        })
+      : null;
+    if (walked) {
+      reported.push(...walked.reported);
+      // axe already reports a page that sets its own order.
+      const known = reported.some((r) => r.engine_rule === 'tabindex');
+      undecided.push(
+        ...walked.undecided.filter((u) => !(known && u.engine_rule === 'focus-order')),
+      );
+    }
+    const keyboard = walked && {
+      stops: walked.stops,
+      picture: walked.picture,
+      complete: walked.complete,
+      blocked: walked.blocked,
+    };
     const text = await page.evaluate(() => document.body.innerText);
     const targets = [...new Set([...findings, ...reported].map((f) => f.target))];
     const crops = options.crops ? await whereOf(page, targets) : [];
     const review = options.review ? await reviewOf(page) : { candidates: [], images: [] };
-    return { served, rendered, text, findings, reported, undecided, crops, review };
+    return { served, rendered, text, findings, reported, undecided, keyboard, crops, review };
   } finally {
     await page.close();
   }

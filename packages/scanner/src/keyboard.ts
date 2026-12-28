@@ -280,7 +280,8 @@ async function pictureOf(page: Page, stops: At[]): Promise<Uint8Array | null> {
       });
       return { width, height };
     },
-    stops.map(({ box }) => ({ x: box.x, y: box.y + box.height / 2 })),
+    // Beside the control, so the number does not cover its first letters.
+    stops.map(({ box }) => ({ x: box.x - 14, y: box.y + box.height / 2 })),
   );
   const clip = { x: 0, y: 0, width: size.width, height: Math.min(size.height, MAX_PICTURE_HEIGHT) };
   return new Uint8Array(await page.screenshot({ fullPage: true, clip, animations: 'disabled' }));
