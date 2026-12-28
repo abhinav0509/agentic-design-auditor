@@ -19,7 +19,7 @@ import type { Finding } from '@beacon/scanner';
 import type { SiteFiles } from '@beacon/verifier';
 import { createHash } from 'node:crypto';
 import type { Browser } from 'playwright';
-import { endOf, failure, runFixJob } from './fix-job.ts';
+import { endOf, failure, leftOf, runFixJob } from './fix-job.ts';
 
 /** The file name a static host would serve for this URL: what the mapper looks for. */
 function pageFile(url: string): string {
@@ -154,6 +154,7 @@ export async function previewFixes(
             id: job.id,
             attempt,
             ...endOf(result),
+            left: leftOf(result),
           });
         });
       } catch (e) {

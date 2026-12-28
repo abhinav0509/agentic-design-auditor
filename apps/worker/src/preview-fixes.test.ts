@@ -10,6 +10,7 @@ import { guardContext } from '@beacon/scanner';
 import { readFileSync } from 'node:fs';
 import { chromium, type Browser, type BrowserContext } from 'playwright';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { leftOf, type FixJobResult } from './fix-job.ts';
 import { previewFixes } from './preview-fixes.ts';
 import { scanRun } from './scan-run.ts';
 
@@ -366,3 +367,62 @@ it('FR-35: when the AI service fails, the run still ends and each job keeps the 
   const [status] = await db.sql`select status from scan_runs where id = ${runId}`;
   expect(status).toEqual({ status: 'ready' });
 }, 120_000);
+
+it.each([
+  [
+    'a question',
+    {
+      kind: 'needs_input',
+      title: 'Ask',
+      rationale: 'The photo is unclear.',
+      confidence: 0.4,
+      question: { text: 'Who is in this photo?', options: ['Skip'] },
+    },
+    { reason: 'question', note: 'Who is in this photo?' },
+  ],
+  [
+    'a refusal',
+    {
+      kind: 'decline',
+      title: 'Leave it',
+      rationale: 'It may be a trap for bots.',
+      confidence: 0.8,
+    },
+    { reason: 'declined', note: 'It may be a trap for bots.' },
+  ],
+])(
+  'FR-29: when the agent ends with %s, the report input says so (D-098)',
+  async (_n, draft, why) => {
+    const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+    const runId = run?.id ?? '';
+    const blobs = new InMemoryBlobStore();
+    await scanRun({ sql: db.sql, context, blobs }, { orgId: ORG, runId, urls: [URL_] });
+    const llm = new FakeLlm([toolUse(['get_image', {}]), toolUse(['submit_proposal', draft])]);
+
+    await previewFixes({ sql: db.sql, browser, llm, clock, ids, blobs }, { orgId: ORG, runId });
+
+    const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+    expect(input.previews).toEqual([]);
+    expect(input.left).toEqual([expect.objectContaining({ ruleId: 'image-alt', ...why })]);
+  },
+  120_000,
+);
+
+it('FR-29: every way a job can end without a fix has its own reason; a fix or an outage has none', () => {
+  const spent = { steps: 1, usage: { inputTokens: 0, outputTokens: 0, costMicros: 0 }, trace: [] };
+  expect(leftOf({ kind: 'unmapped', reason: 'UNMAPPED_LOCAL_MISMATCH' })).toEqual({
+    reason: 'unmapped',
+  });
+  const ended = (fixer: object) =>
+    leftOf({ kind: 'no_proposal', fixer: { ...spent, ...fixer } } as unknown as FixJobResult);
+  expect(ended({ kind: 'blocked', reasons: ['VALUE_UNSAFE'] })).toEqual({ reason: 'blocked' });
+  expect(ended({ kind: 'failed', reason: 'MAX_STEPS' })).toEqual({ reason: 'unsettled' });
+  expect(ended({ kind: 'failed', reason: 'LLM_ERROR', code: 'MODEL_ERROR' })).toBeUndefined();
+  expect(
+    leftOf({ kind: 'proposal', proposal: { kind: 'patch' } } as unknown as FixJobResult),
+  ).toBeUndefined();
+});

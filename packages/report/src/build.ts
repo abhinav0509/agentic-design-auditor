@@ -65,6 +65,8 @@ export type ReportInput = {
   }[];
   /** The rule of each fix the AI service failed to write, once per fix (FR-35). */
   unwritten?: string[];
+  /** Elements a finished job made no fix for, and why (D-098). */
+  left?: Left[];
   /** What the checks could not decide, for a person (addendum A.5). */
   undecided?: {
     pageUrl: string;
@@ -84,6 +86,15 @@ export type ReportInput = {
     suggestion: string;
     crop: string | null;
   }[];
+};
+export type Left = {
+  pageUrl: string;
+  ruleId: string;
+  selector: string;
+  html: string;
+  reason: 'question' | 'declined' | 'blocked' | 'unmapped' | 'unsettled' | null;
+  /** The agent's own question or explanation. */
+  note: string | null;
 };
 type Instance = { pageUrl: string; selector: string; html: string; crop: string | null };
 export type Report = {
@@ -146,6 +157,8 @@ export type Report = {
   questions: Question[];
   /** The rule of each fix that could not be written this time (FR-35). */
   unwritten: string[];
+  /** Elements that got no fix, under the rule whose group lists them (D-098). */
+  left: { rule: string; pageUrl: string; selector: string; why: string }[];
   /** What the checks could not decide, by rule (D-094): never part of groups or totals. */
   undecided: {
     title: string;
@@ -301,6 +314,16 @@ function elementsOf(instances: Instance[]): Report['groups'][number]['elements']
   return [...seen.values()];
 }
 
+/** Why an element got no fix, in plain words. The note is the agent's, so it is shown as its words. */
+function whyLeft({ reason, note }: Left): string {
+  if (reason === 'question' && note) return `Tenji asks: ${note}`;
+  if (reason === 'declined' && note) return `Tenji chose not to change it: ${note}`;
+  if (reason === 'blocked') return 'The fix Tenji wrote broke its safety rules, so it was dropped.';
+  if (reason === 'unmapped') return 'Tenji could not repeat the problem on a copy of the page.';
+  if (reason === 'unsettled') return 'Tenji did not settle on a fix.';
+  return 'Tenji did not make a fix for this one.';
+}
+
 function undecidedGroups(input: ReportInput): Report['undecided'] {
   const rules = new Map<string, Report['undecided'][number]>();
   for (const { pageUrl, ruleId, help, ...e } of input.undecided ?? []) {
@@ -402,6 +425,12 @@ export function buildReport(input: ReportInput): Report {
     fixes: fixesOf(input),
     questions: input.questions ?? [],
     unwritten: input.unwritten ?? [],
+    left: (input.left ?? []).map((l) => ({
+      rule: causeOf(l.ruleId),
+      pageUrl: l.pageUrl,
+      selector: l.selector,
+      why: whyLeft(l),
+    })),
     undecided: undecidedGroups(input),
     review: reviewOf(input),
   };

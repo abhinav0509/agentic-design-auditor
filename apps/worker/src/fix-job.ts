@@ -22,6 +22,7 @@ import {
   type Proposal,
   type Status,
 } from '@beacon/core';
+import type { Left } from '@beacon/db';
 import { mapFinding, repoPathOf, type UnmappedReason } from '@beacon/mapper';
 import type { Finding } from '@beacon/scanner';
 import { verify, type SiteFiles } from '@beacon/verifier';
@@ -221,6 +222,20 @@ export async function runFixJob(
     deps,
   );
   return { kind: 'proposal', ...built, fixer, ...(announced ? { announced } : {}) };
+}
+
+/** Why a finished job made no fix, for the report (D-098); nothing when it made one, or on an outage. */
+export function leftOf(result: FixJobResult): Left | undefined {
+  if (result.kind === 'unmapped') return { reason: 'unmapped' };
+  if (result.kind === 'no_proposal') {
+    if (result.fixer.kind === 'blocked') return { reason: 'blocked' };
+    return result.fixer.kind === 'failed' && result.fixer.reason === 'LLM_ERROR'
+      ? undefined
+      : { reason: 'unsettled' };
+  }
+  const p = result.proposal;
+  if (p.kind === 'needs_input') return { reason: 'question', note: p.question.text };
+  return p.kind === 'decline' ? { reason: 'declined', note: p.rationale } : undefined;
 }
 
 type JobEnd = { outcome: 'done' } | { outcome: 'error'; code?: ErrorCode };
