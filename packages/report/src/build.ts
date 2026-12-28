@@ -63,6 +63,8 @@ export type ReportInput = {
     verified: boolean;
     crop: string | null;
   }[];
+  /** The rule of each fix the AI service failed to write, once per fix (FR-35). */
+  unwritten?: string[];
   reviewFlags?: {
     pageUrl: string;
     candidate: 'image' | 'link';
@@ -133,6 +135,8 @@ export type Report = {
     edit?: { name: string; value: string };
   }[];
   questions: Question[];
+  /** The rule of each fix that could not be written this time (FR-35). */
+  unwritten: string[];
   review: {
     reviewedPages: number;
     notReviewed: string[];
@@ -370,6 +374,7 @@ export function buildReport(input: ReportInput): Report {
     })),
     fixes: fixesOf(input),
     questions: input.questions ?? [],
+    unwritten: input.unwritten ?? [],
     review: reviewOf(input),
   };
 }
