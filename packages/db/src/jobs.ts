@@ -77,13 +77,17 @@ export async function claimFixJob(
   return job ?? null;
 }
 
+/** Why a finished job made no fix, and the agent's own words when it gave some (FR-29, D-098). */
+export type LeftReason = 'question' | 'declined' | 'blocked' | 'unmapped' | 'unsettled';
+export type Left = { reason: LeftReason; note?: string };
+
 /**
  * Ends a claimed job. `error` is for transient failures only (model timeout, outage): the job goes
  * back to the queue while it has attempts left, else it fails. A guard failure, an unmapped finding
  * or a needs_input answer is a finished job (`done`), never retried (v1.0 §9.2).
  * `attempt` is the one the caller claimed. Returns false, changing nothing, when the caller no longer
  * holds the job (its lease ran out and another worker took it); the caller drops its result.
- * `code` says why it failed, for the operator (FR-35).
+ * `code` says why it failed, for the operator (FR-35). `left` says why a finished job made no fix.
  */
 export async function finishFixJob(
   tx: TransactionSql,
@@ -92,10 +96,18 @@ export async function finishFixJob(
     attempt,
     outcome,
     code,
-  }: { id: string; attempt: number; outcome: 'done' | 'error'; code?: ErrorCode | undefined },
+    left,
+  }: {
+    id: string;
+    attempt: number;
+    outcome: 'done' | 'error';
+    code?: ErrorCode | undefined;
+    left?: Left | undefined;
+  },
 ): Promise<boolean> {
   const rows = await tx`
-    update fix_jobs set locked_until = null, error_code = ${code ?? null}, status = case
+    update fix_jobs set locked_until = null, error_code = ${code ?? null},
+      left_reason = ${left?.reason ?? null}, left_note = ${left?.note ?? null}, status = case
       when ${outcome} = 'done' then 'done'
       when attempts < ${MAX_ATTEMPTS} then 'queued'
       else 'failed' end

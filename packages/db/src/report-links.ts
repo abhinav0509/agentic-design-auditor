@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import type { Sql, TransactionSql } from 'postgres';
 import { ProposalSchema } from '@beacon/core';
+import type { LeftReason } from './jobs.ts';
 import type { FixPreviewRow } from './previews.ts';
 import type { ReviewFlagRow } from './reviews.ts';
 import type { ReportedIssue } from './scans.ts';
@@ -110,6 +111,15 @@ export type ReportRows = {
   previews: (FixPreviewRow & { pageUrl: string })[];
   /** The rule of each fix that could not be written, once per fix (FR-35). */
   unwritten: string[];
+  /** Elements a finished job made no fix for, and why (D-098). `reason` is null for older runs. */
+  left: {
+    pageUrl: string;
+    ruleId: string;
+    selector: string;
+    html: string;
+    reason: LeftReason | null;
+    note: string | null;
+  }[];
   /** What the checks could not decide, for a person (FR-17, addendum A.5). */
   undecided: {
     pageUrl: string;
@@ -190,6 +200,21 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
       where f.run_id = j.run_id and (f.fingerprint = j.fingerprint or f.cause_key = j.cause_key)
       limit 1) as rule_id
     from fix_jobs j where j.run_id = ${runId} and j.status = 'failed' order by rule_id`;
+  // One entry a job, on the first page it was found. A run made from the code saves its questions as
+  // proposals instead, so it has neither a reason nor previews here.
+  const left = await tx<ReportRows['left']>`
+    select f.url as "pageUrl", f.rule_id as "ruleId", f.selector, f.html_snippet as html,
+      j.left_reason as reason, j.left_note as note
+    from fix_jobs j cross join lateral (
+      select p.url, f.rule_id, f.selector, f.html_snippet
+      from findings f join pages p on p.id = f.page_id
+      where f.run_id = j.run_id and f.fingerprint = j.fingerprint order by p.url limit 1) f
+    where j.run_id = ${runId} and j.status = 'done'
+      and (j.left_reason is not null
+        or exists (select 1 from fix_previews where run_id = j.run_id))
+      and not exists (select 1 from fix_previews v join findings g on g.id = v.finding_id
+        where v.run_id = j.run_id and g.fingerprint = j.fingerprint)
+    order by f.url, f.selector`;
   const undecided = await tx<ReportRows['undecided']>`
     select p.url as "pageUrl", u.engine_rule as "ruleId", u.target as selector, u.html, u.help, u.reason
     from pages p, jsonb_to_recordset(p.undecided)
@@ -199,6 +224,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     undecided: [...undecided],
     previews: [...previews],
     unwritten: unwritten.map((r) => r.rule_id),
+    left: [...left],
     siteUrl: run.base_url,
     scannedAt: run.scanned_at.toISOString(),
     pages: [...pages],
