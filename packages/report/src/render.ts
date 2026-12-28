@@ -170,7 +170,7 @@ function where(
 ): string {
   const first = instances.find((e) => e.crop);
   return first?.crop
-    ? `<figure class="where"><img loading="lazy" src="${esc(cropUrl(first.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow"><figcaption>On ${pageLink(first.pageUrl)}, outlined in yellow.${first.view ? ` ${esc(first.view)}.` : ''}</figcaption></figure>`
+    ? `<figure class="where"><img src="${esc(cropUrl(first.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow" loading="lazy"><figcaption>On ${pageLink(first.pageUrl)}, outlined in yellow.${first.view ? ` ${esc(first.view)}.` : ''}</figcaption></figure>`
     : '';
 }
 
@@ -216,7 +216,7 @@ function group(
     .map(
       (e) => `<li>
 <p class="small">On ${e.pages.map(pageLink).join(', ')}, element <code>${esc(e.selector)}</code>${e.view ? `. ${esc(e.view)}` : ''}</p>
-${e.crop ? `<img loading="lazy" src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow">` : ''}
+${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with the flagged element outlined in yellow" loading="lazy">` : ''}
 <code class="snippet">${esc(e.html)}</code>
 </li>`,
     )
@@ -300,7 +300,7 @@ function colourPictures(
 ): string {
   const on = `on <code>${esc(c.before.background)}</code>`;
   const shot = (ref: string | null, alt: string, caption: string) =>
-    `<figure class="where">${ref ? `<img loading="lazy" src="${esc(cropUrl(ref))}" alt="${alt}">` : ''}<figcaption>${caption}</figcaption></figure>`;
+    `<figure class="where">${ref ? `<img src="${esc(cropUrl(ref))}" alt="${alt}" loading="lazy">` : ''}<figcaption>${caption}</figcaption></figure>`;
   return `<div class="shots">${shot(c.beforeCrop, 'Part of the page with the text as it is now', `Before: <code>${esc(c.before.text)}</code> ${on}, ${String(c.before.ratio)} to 1`)}${shot(afterCrop, 'The same part of the page with the new text colour', `After: <code>${esc(c.after)}</code> ${on}, ${String(c.ratio)} to 1`)}</div>`;
 }
 
@@ -323,7 +323,7 @@ function previewsSection(
 <h3 id="p${String(i)}">${esc(p.title)}</h3>
 <ul class="chips" aria-label="Check"><li class="chip">${p.verified ? 'Checked on a copy of the live page' : 'Did not pass the check'}</li></ul>
 <p>${esc(p.rationale)}</p>
-${p.colour ? `${colourPictures(p.colour, p.crop, cropUrl)}<p class="small">On ${pageLink(p.pageUrl)}.</p>` : p.crop ? `<figure class="where"><img loading="lazy" src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow"><figcaption>On ${pageLink(p.pageUrl)}, outlined in yellow.</figcaption></figure>` : `<p class="small">On ${pageLink(p.pageUrl)}.</p>`}
+${p.colour ? `${colourPictures(p.colour, p.crop, cropUrl)}<p class="small">On ${pageLink(p.pageUrl)}.</p>` : p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy"><figcaption>On ${pageLink(p.pageUrl)}, outlined in yellow.</figcaption></figure>` : `<p class="small">On ${pageLink(p.pageUrl)}.</p>`}
 ${p.announced ? announcedTable(p.announced) : ''}
 <p class="small">${p.colour ? 'The style sheet now:' : 'The element now:'}</p>
 <code class="snippet">${esc(p.before)}</code>
@@ -423,7 +423,7 @@ ${
   f.colour
     ? colourPictures(f.colour, f.crop, cropUrl)
     : f.crop
-      ? `<img loading="lazy" src="${esc(cropUrl(f.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow">`
+      ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy">`
       : ''
 }
 ${announced}
@@ -490,7 +490,7 @@ function reviewSection(
 <h3>${esc(f.title)}</h3>
 <ul class="chips" aria-label="Status"><li class="chip">Needs a human to confirm</li></ul>
 <p class="small">On ${pageLink(f.pageUrl)}. ${esc(f.label)} now: <q>${esc(f.current)}</q></p>
-${f.crop ? `<img loading="lazy" src="${esc(cropUrl(f.crop))}" alt="Screenshot of the image on the page">` : ''}
+${f.crop ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the image on the page" loading="lazy">` : ''}
 <p>${esc(f.reason)}</p>
 <p class="suggestion"><span class="suggestion-label">Suggestion, not tested on your site:</span> ${esc(f.suggestion)}</p>
 </li>`,
@@ -553,7 +553,7 @@ function keyboardSection(paths: Report['keyboard'], cropUrl: RenderOptions['crop
 ${p.stops.length === 0 ? '<p>The Tab key stops nowhere on this page.</p>' : ''}
 ${p.complete ? '' : '<p>Tenji stopped before the end of this page, so the rest was not checked.</p>'}
 ${p.blocked ? '<p>When the focus moved, the page tried to send something or open another page. Tenji stopped it, so the path may differ for a real visitor.</p>' : ''}
-${p.picture ? `<img loading="lazy" src="${esc(cropUrl(p.picture))}" alt="The page with each stop numbered in order. The list below says the same in words.">` : ''}
+${p.picture ? `<img src="${esc(cropUrl(p.picture))}" alt="The page with each stop numbered in order. The list below says the same in words." loading="lazy">` : ''}
 ${
   p.stops.length
     ? `<details>
