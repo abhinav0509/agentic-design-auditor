@@ -1262,6 +1262,34 @@ describe('renderReport: a colour fix (FR-18)', () => {
     expect(card({}, false)).not.toContain('<form');
   });
 
+  it('FR-18: a check from the address alone shows the same pictures, and nothing to press', () => {
+    const input = sample({
+      issues: [],
+      previews: [
+        {
+          pageUrl: COLOUR.pageUrl,
+          ruleId: COLOUR.ruleId,
+          title: COLOUR.title,
+          rationale: COLOUR.rationale,
+          before: 'style.css, line 3\ncolor: var(--clay);',
+          after: 'style.css, line 3\ncolor: #a05d33;',
+          announcedBefore: null,
+          announcedAfter: null,
+          verified: true,
+          crop: COLOUR.crop,
+          colour: COLOUR.colour,
+        },
+      ],
+    });
+    const html = render(input);
+    expect(html).toContain('Before: <code>#a8643a</code> on <code>#f6f1e8</code>, 4.1 to 1');
+    expect(html).toContain('After: <code>#a05d33</code> on <code>#f6f1e8</code>, 4.54 to 1');
+    expect(html).toContain('The style sheet now:');
+    expect(html).not.toContain('The element now:');
+    expect(html).not.toContain('outlined in yellow');
+    expect(html).not.toContain('<form');
+  });
+
   it('NFR-02: colours that are not plain codes are left out, never put in the page', () => {
     const html = card({ colour: { ...COLOUR.colour, after: 'red"><script>' } });
     expect(html).not.toContain('red&quot;');

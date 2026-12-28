@@ -77,3 +77,42 @@ it('refuses a crop that is not a blob ref', async () => {
 
   expect(error).toBe('INVALID_BLOB_REF');
 });
+
+it('FR-18: a colour preview keeps the new colour and the picture before, and both can be served', async () => {
+  const runId = seed['run'] ?? '';
+  const colors = { text: '#a8643a', background: '#f6f1e8', ratio: 4.1, needed: 4.5 };
+  const [page] = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url) values (${ORG}, ${runId}, 'https://example.test/shop')
+    returning id`;
+  const [finding] = await db.sql<{ id: string }[]>`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector,
+      html_snippet, evidence)
+    values (${ORG}, ${runId}, ${page?.id ?? ''}, 'fp-colour', 'color-contrast', 'serious', 'p',
+      '<p>', ${db.sql.json({ colors })})
+    returning id`;
+  const beforeCrop = blobRef(new Uint8Array([8]), 'image/png');
+  const save = (ref: string) =>
+    asApp(db.sql, ORG, (tx) =>
+      savePreview(tx, {
+        orgId: ORG,
+        runId,
+        findingId: finding?.id ?? '',
+        preview: {
+          ...PREVIEW,
+          ruleId: 'color-contrast',
+          colour: { after: '#a05d33', beforeCrop: ref },
+        },
+      }),
+    );
+  await expect(save('file:///x')).rejects.toThrow();
+  await save(beforeCrop);
+
+  const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+
+  expect(input.previews.find((p) => p.pageUrl === 'https://example.test/shop')?.colour).toEqual({
+    before: colors,
+    after: '#a05d33',
+    beforeCrop,
+  });
+  expect(await asApp(db.sql, ORG, (tx) => runHasCrop(tx, runId, beforeCrop))).toBe(true);
+});

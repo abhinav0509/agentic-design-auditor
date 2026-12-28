@@ -161,3 +161,60 @@ it(
     expect(html).toContain('Stoneware mugs on a shelf');
   },
 );
+
+it.each([
+  [true, 1],
+  [undefined, 0],
+])(
+  'FR-18: one switch turns colour fixes on; it is off unless asked for (colours: %s)',
+  { timeout: 120_000 },
+  async (colours, suggestions) => {
+    const site = `https://faint-${String(suggestions)}.test/`;
+    const page = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await page.route('**/*', (route) => {
+      const path = route.request().url().slice(site.length);
+      if (path === 'style.css')
+        return route.fulfill({
+          contentType: 'text/css',
+          body: 'body{background:#f6f1e8}\n.price{color:#a8643a}\n',
+        });
+      return path === ''
+        ? route.fulfill({
+            contentType: 'text/html',
+            body: doc('<h1>Shop</h1><p class="price">£24</p>').replace(
+              '</head>',
+              '<link rel="stylesheet" href="/style.css"></head>',
+            ),
+          })
+        : route.abort();
+    });
+    await guardContext(page, () => Promise.resolve(['93.184.215.14']));
+    const planned = planReport(['--requested-by', `jo@faint-${String(suggestions)}.test`, site]);
+    if (!planned.ok) throw new Error(planned.error);
+    let n = 0;
+    try {
+      await runReport(
+        {
+          sql: db.sql,
+          context: page,
+          blobs: new InMemoryBlobStore(),
+          clock: { now: () => NOW },
+          token: () => `Colourscolourscolourscolourscolourscolour${String(suggestions)}`,
+          preview: {
+            llm: new FakeLlm([]),
+            ids: { uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` },
+          },
+          ...(colours ? { colours } : {}),
+        },
+        planned.plan,
+      );
+    } finally {
+      await page.close();
+    }
+    const made = await db.sql`
+      select v.id from fix_previews v join scan_runs r on r.id = v.run_id
+        join sites s on s.id = r.site_id
+      where s.base_url = ${site} and v.rule_id = 'color-contrast'`;
+    expect(made).toHaveLength(suggestions);
+  },
+);
