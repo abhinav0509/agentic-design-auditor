@@ -255,3 +255,96 @@ export const VIEW_CASES: ViewCase[] = [
     `${DARK}{#p{color:#eee;background:linear-gradient(#111,#999)}}`,
   ),
 ];
+
+/** A second round, labelled after the check worked on the first and before it saw these. */
+export const UNSEEN_VIEW_CASES: ViewCase[] = [
+  good(
+    'flex-wrap',
+    'Cards wrap onto new lines.',
+    `<div id="r"><p>${STORY}</p><p>Mug, ₹850</p><p>Jar, €24</p></div>`,
+    '#r{display:flex;flex-wrap:wrap;gap:12px}#r p{flex:1 1 240px}',
+  ),
+  good(
+    'image-slider',
+    'A row of pictures scrolls in its own box.',
+    `<div id="s" tabindex="0"><img src="${PIXEL}" alt="Kiln"><img src="${PIXEL}" alt="Wheel"></div>`,
+    '#s{display:flex;overflow-x:auto}',
+  ),
+  good(
+    'closed-panel',
+    'A closed panel has no height, and its words are not shown yet.',
+    `<button id="b" aria-expanded="false">Delivery</button><div id="p"><p>${STORY}</p></div>`,
+    '#b{min-height:32px}#p{max-height:0;overflow:hidden}',
+  ),
+  good(
+    'rounded-badge',
+    'A round badge clips its corners, not its number.',
+    '<p>Basket <span id="n">3</span></p>',
+    '#n{display:inline-block;width:28px;height:28px;line-height:28px;border-radius:14px;overflow:hidden;text-align:center;background:#eee}@media (min-width:0){#n{width:3em;height:2em;line-height:2em}}',
+  ),
+  good(
+    'sticky-header',
+    'A fixed bar is as wide as the screen.',
+    `<header id="h">Fern and Clay</header><p>${STORY}</p>`,
+    '#h{position:fixed;top:0;left:0;right:0;background:#fff}main{padding-top:60px}',
+  ),
+  good(
+    'dark-variables',
+    'Colours are variables, and both sets are readable.',
+    '<p id="p">€24</p>',
+    `:root{--ink:#222;--paper:#fff}${DARK}{:root{--ink:#ddd;--paper:#111}}#p,body{color:var(--ink);background:var(--paper)}`,
+  ),
+  make(
+    'stretched-column',
+    'One wide form stretches its column, and the picture and button in it.',
+    { problems: [['page-scrolls-sideways', '#f']] },
+    `<div id="g"><div><form id="f"><label for="q">Name</label> <input id="q" size="10"></form><img id="i" src="${PIXEL}" alt="Kiln"><button id="b" type="button">Call us about a workshop</button></div></div>`,
+    '#g{display:grid;grid-template-columns:1fr}#f{min-width:520px}img{max-width:100%;height:auto}#b{display:block;width:100%;min-height:32px}',
+  ),
+  make(
+    'min-width-page',
+    'The whole page may not get narrower than 900 pixels.',
+    { problems: [['page-scrolls-sideways', '#main']] },
+    `<p>${STORY}</p>`,
+    '#main{min-width:900px}',
+  ),
+  make(
+    'long-address',
+    'An email address cannot break.',
+    { problems: [['page-scrolls-sideways', '#e']] },
+    '<p>Write to <a id="e" href="#a">workshopsandprivateevents@fernandclaypottery.example</a></p>',
+  ),
+  make(
+    'video',
+    'An embedded video keeps its size.',
+    { check: [['wide-content', '#v']] },
+    '<video id="v" width="640" height="360" controls></video>',
+  ),
+  make(
+    'hero-cut',
+    'The words of a banner need more height on a phone.',
+    { problems: [['words-cut-off', '#hero']] },
+    `<div id="hero"><h1>Handmade pottery from a small studio by the river</h1><p>${STORY}</p></div>`,
+    '#hero{height:220px;overflow:hidden}',
+  ),
+  make(
+    'tiny-icons',
+    'Three small icon links in a row.',
+    {
+      problems: [
+        ['target-size', '#x'],
+        ['target-size', '#y'],
+        ['target-size', '#z'],
+      ],
+    },
+    '<nav id="n"><a id="x" href="#a" aria-label="Search"></a><a id="y" href="#b" aria-label="Basket"></a><a id="z" href="#c" aria-label="Account"></a></nav>',
+    '#n{display:flex}#n a{width:18px;height:18px;background:#363}',
+  ),
+  make(
+    'dark-link',
+    'Links keep the browser’s blue on a dark page.',
+    { problems: [['color-contrast-dark', '#l']] },
+    `<p>${STORY}</p><p><a id="l" href="#a">Visit us</a></p>`,
+    `#l{color:#00e}${DARK}{body{background:#161616;color:#eee}}`,
+  ),
+];
