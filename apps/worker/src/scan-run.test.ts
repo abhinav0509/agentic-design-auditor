@@ -2,10 +2,10 @@
 // the guarded browser into Postgres, then the run moves on to fixing. Pages are served by Playwright
 // routing; every other request is aborted, so no test touches the network.
 import { createTestDb, seedOrg, type TestDb } from '@beacon/db/testing';
-import { guardContext } from '@beacon/scanner';
+import { guardContext, scanPageContent } from '@beacon/scanner';
 import { chromium, type Browser, type BrowserContext } from 'playwright';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { loadReportInput, savePageScan } from '@beacon/db';
+import { loadReportInput, runHasCrop, savePageScan } from '@beacon/db';
 import { asApp } from '@beacon/db/testing';
 import { FakeLlm, textOnly, toolUse } from '@beacon/agent/testing';
 import { InMemoryBlobStore } from '@beacon/core/testing';
@@ -318,4 +318,65 @@ it('FR-18: with `causes` on, two faint texts from one line queue one job; off, n
 
   expect(await jobs({ causes: true })).toEqual([{ cause_key: `${ORIGIN}/style.css#1:7` }]);
   expect(await jobs({})).toEqual([]);
+}, 60_000);
+
+it('FR-36: with `keyboard`, a run keeps each page’s path, its picture and what it found, once', async () => {
+  const url = `${ORIGIN}/keys`;
+  PAGES[url] = doc(
+    '<main><h1>Shop</h1><a id="a" href="#x">Mugs</a><button id="b" style="outline:0" tabindex="0">Buy</button><div id="c" role="button">Gift</div><button id="d" tabindex="-1">Clear</button></main>',
+  );
+  const scan = async (keyboard: boolean) => {
+    const [run] = await db.sql<{ id: string }[]>`
+      insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+        model_name, budget, engine_version)
+      values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'abc', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+      returning id`;
+    const runId = run?.id ?? '';
+    const blobs = new InMemoryBlobStore();
+    await scanRun({ sql: db.sql, context, blobs, keyboard }, { orgId: ORG, runId, urls: [url] });
+    const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+    const ours = (xs: { ruleId: string; selector: string }[]) =>
+      xs
+        .filter((x) => /focus|keyboard|control/.test(x.ruleId))
+        .map((x) => [x.ruleId, x.selector])
+        .sort();
+    return { runId, blobs, input, issues: ours(input.issues), check: ours(input.undecided) };
+  };
+
+  const { runId, blobs, input, issues, check } = await scan(true);
+  expect(issues).toEqual([
+    ['control-not-reachable', '#c'],
+    ['focus-not-visible', '#b'],
+  ]);
+  expect(check).toEqual([['control-skipped', '#d']]);
+  expect(input.keyboard).toMatchObject([
+    {
+      pageUrl: url,
+      complete: true,
+      blocked: false,
+      stops: [
+        { target: '#a', kind: 'link', name: 'Mugs' },
+        { target: '#b', kind: 'button', name: 'Buy' },
+      ],
+    },
+  ]);
+  const picture = input.keyboard[0]?.picture ?? '';
+  expect(await blobs.get(picture)).not.toBeNull();
+  // The report may serve it, and another run's report may not.
+  const other = await scan(false);
+  expect(await asApp(db.sql, ORG, (tx) => runHasCrop(tx, runId, picture))).toBe(true);
+  expect(await asApp(db.sql, ORG, (tx) => runHasCrop(tx, other.runId, picture))).toBe(false);
+  expect(other).toMatchObject({ issues: [], check: [] });
+  expect(other.input.keyboard).toEqual([]);
+  // Report only: no job tries to fix any of it.
+  const jobs = await db.sql`select id from fix_jobs where run_id = ${runId}`;
+  expect(jobs).toEqual([]);
+}, 60_000);
+
+it('FR-36: an order axe already reports is not asked about again', async () => {
+  const url = `${ORIGIN}/order`;
+  PAGES[url] = doc('<main><h1>Shop</h1><button id="a" tabindex="1">Buy</button></main>');
+  const page = await scanPageContent(context, url, { keyboard: true });
+  expect(page.reported.map((r) => r.engine_rule)).toContain('tabindex');
+  expect(page.undecided.map((r) => r.engine_rule)).not.toContain('focus-order');
 }, 60_000);
