@@ -9,7 +9,12 @@ export type ColourPosition = {
   value: string;
 };
 
+/** A colour fix's new value, stored beside its proposal so a reviewer can type another (FR-24). */
+export type ColourOp = { op: 'set_colour'; value: string };
+
 const HEX = /^#[0-9a-f]{6}$/i;
+/** A plain six-digit colour, the only value a colour fix may write. */
+export const isPlainColour = (value: string) => HEX.test(value);
 const NOT_CODE =
   /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|url\(\s*(?!["'\s])(?:\\[\s\S]|[^)\\])*\)?/gi;
 

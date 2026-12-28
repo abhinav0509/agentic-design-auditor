@@ -1231,7 +1231,7 @@ describe('renderReport: a colour fix (FR-18)', () => {
     },
   };
   const card = (over: object = {}, review = true) => {
-    const input = sample({ fixes: [{ ...COLOUR, ...over }], pullRequests: [] });
+    const input = sample({ issues: [], fixes: [{ ...COLOUR, ...over }], pullRequests: [] });
     return renderReport(buildReport(input), {
       siteUrl: SITE,
       scannedAt: input.scannedAt,

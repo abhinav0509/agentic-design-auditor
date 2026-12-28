@@ -96,6 +96,12 @@ export type ReportRows = {
     crop: string | null;
     /** FR-24 (D-061): present when the fix is one set_attr op a reviewer may edit. */
     edit?: { name: string; value: string };
+    /** A style sheet colour (FR-18): the colours before, the new one, and the picture before. */
+    colour?: {
+      before: NonNullable<ReportedIssue['colors']>;
+      after: string;
+      beforeCrop: string | null;
+    };
   }[];
   /** Questions the agent is waiting on a reviewer to answer (addendum 1.3, D-064). */
   questions: {
@@ -111,13 +117,16 @@ export type ReportRows = {
   previews: (FixPreviewRow & { pageUrl: string })[];
   /** The rule of each fix that could not be written, once per fix (FR-35). */
   unwritten: string[];
-  /** Elements a finished job made no fix for, and why (D-098). `reason` is null for older runs. */
+  /**
+   * Elements a finished job made no fix for, and why (D-098). `reason` is null for older runs;
+   * 'colour_line' is faint text whose line cannot be changed safely, with the scanner's code (D-100).
+   */
   left: {
     pageUrl: string;
     ruleId: string;
     selector: string;
     html: string;
-    reason: LeftReason | null;
+    reason: LeftReason | 'colour_line' | null;
     note: string | null;
   }[];
   /** What the checks could not decide, for a person (FR-17, addendum A.5). */
@@ -172,12 +181,15 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
       announced_before: string | null;
       announced_after: string | null;
       edit_ops: { op: string; name?: string; value?: string }[] | null;
+      colors: ReportedIssue['colors'] | null;
     }[]
   >`
-    select id, status, payload, announced_before, announced_after, edit_ops from proposals
-    where run_id = ${runId}
-      and (kind = 'patch' or (kind = 'needs_input' and status = 'awaiting_input'))
-    order by id`;
+    select p.id, p.status, p.payload, p.announced_before, p.announced_after, p.edit_ops,
+      f.evidence->'colors' as colors
+    from proposals p join findings f on f.id = p.finding_id
+    where p.run_id = ${runId}
+      and (p.kind = 'patch' or (p.kind = 'needs_input' and p.status = 'awaiting_input'))
+    order by p.id`;
   // The payload is checked against the contract, so the report never renders a malformed one.
   const valid = proposals.flatMap((p) => {
     const parsed = ProposalSchema.safeParse(p.payload);
@@ -208,13 +220,22 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     from fix_jobs j cross join lateral (
       select p.url, f.rule_id, f.selector, f.html_snippet
       from findings f join pages p on p.id = f.page_id
-      where f.run_id = j.run_id and f.fingerprint = j.fingerprint order by p.url limit 1) f
+      where f.run_id = j.run_id and (f.fingerprint = j.fingerprint or f.cause_key = j.cause_key)
+      order by p.url, f.selector limit 1) f
     where j.run_id = ${runId} and j.status = 'done'
       and (j.left_reason is not null
         or exists (select 1 from fix_previews where run_id = j.run_id))
       and not exists (select 1 from fix_previews v join findings g on g.id = v.finding_id
-        where v.run_id = j.run_id and g.fingerprint = j.fingerprint)
+        where v.run_id = j.run_id
+          and (g.fingerprint = j.fingerprint or g.cause_key = j.cause_key))
     order by f.url, f.selector`;
+  const unsafe = await tx<ReportRows['left']>`
+    select distinct on (f.selector, f.html_snippet, f.evidence->'cause'->>'stop')
+      p.url as "pageUrl", f.rule_id as "ruleId", f.selector, f.html_snippet as html,
+      'colour_line' as reason, f.evidence->'cause'->>'stop' as note
+    from findings f join pages p on p.id = f.page_id
+    where f.run_id = ${runId} and f.evidence->'cause'->>'stop' is not null
+    order by f.selector, f.html_snippet, f.evidence->'cause'->>'stop', p.url`;
   const undecided = await tx<ReportRows['undecided']>`
     select p.url as "pageUrl", u.engine_rule as "ruleId", u.target as selector, u.html, u.help, u.reason
     from pages p, jsonb_to_recordset(p.undecided)
@@ -224,7 +245,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     undecided: [...undecided],
     previews: [...previews],
     unwritten: unwritten.map((r) => r.rule_id),
-    left: [...left],
+    left: [...left, ...unsafe],
     siteUrl: run.base_url,
     scannedAt: run.scanned_at.toISOString(),
     pages: [...pages],
@@ -261,6 +282,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
         announcedAfter: p.announced_after,
         crop: p.payload.evidence.after_screenshot,
         ...editableOf(p.edit_ops),
+        ...colourOf(p.edit_ops, p.colors, p.payload.evidence.before_screenshot),
       })),
     pullRequests: prs.map((e) => ({
       number: e.pr_number,
@@ -277,7 +299,8 @@ export async function runHasCrop(tx: TransactionSql, runId: string, ref: string)
     select exists (select 1 from findings where run_id = ${runId} and evidence->>'crop' = ${ref})
       or exists (select 1 from review_flags where run_id = ${runId} and crop = ${ref})
       or exists (select 1 from proposals where run_id = ${runId}
-        and payload->'evidence'->>'after_screenshot' = ${ref})
+        and ${ref} in (payload->'evidence'->>'before_screenshot',
+          payload->'evidence'->>'after_screenshot'))
       or exists (select 1 from fix_previews where run_id = ${runId} and crop = ${ref}) as found`;
   return row?.found ?? false;
 }
@@ -308,5 +331,17 @@ function editableOf(
     op.name !== undefined &&
     op.value !== undefined
     ? { edit: { name: op.name, value: op.value } }
+    : {};
+}
+
+/** Both colours and the picture before, when the fix is a style sheet colour (FR-18). */
+function colourOf(
+  ops: { op: string; value?: string }[] | null,
+  before: ReportedIssue['colors'] | null,
+  beforeCrop: string | null,
+): Pick<ReportRows['fixes'][number], 'colour'> {
+  const [op] = ops ?? [];
+  return op?.op === 'set_colour' && op.value !== undefined && before
+    ? { colour: { before, after: op.value, beforeCrop } }
     : {};
 }

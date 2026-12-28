@@ -4,12 +4,14 @@
 import {
   parseProposal,
   transition,
+  type ColourOp,
   type EditOp,
   type Proposal,
   type PullRequest,
   type Status,
 } from '@beacon/core';
 import type { TransactionSql } from 'postgres';
+import { loadColourFix, type ColourJobInput } from './scans.ts';
 
 export type ExportOutcome =
   | { status: 'pr_open'; branch: string; pr: PullRequest; proposalIds: string[] }
@@ -19,19 +21,41 @@ export type ExportOutcome =
 export async function loadApproved(
   tx: TransactionSql,
   runId: string,
-): Promise<{ proposal: Proposal; engineRule: string; version: number }[]> {
+): Promise<
+  {
+    proposal: Proposal;
+    engineRule: string;
+    version: number;
+    siteUrl: string;
+    /** Colour fixes only (FR-18). */
+    colour?: ColourJobInput;
+  }[]
+> {
   const rows = await tx<
-    { payload: unknown; engine_rule: string | null; rule_id: string; version: number }[]
+    {
+      payload: unknown;
+      engine_rule: string | null;
+      rule_id: string;
+      version: number;
+      cause_key: string | null;
+      base_url: string;
+    }[]
   >`
-    select p.payload, f.engine_rule, f.rule_id, p.version
+    select p.payload, f.engine_rule, f.rule_id, p.version, f.cause_key, s.base_url
     from proposals p join findings f on f.id = p.finding_id
+      join scan_runs r on r.id = p.run_id join sites s on s.id = r.site_id
     where p.run_id = ${runId} and p.status = 'approved'
     order by p.id`;
-  return rows.map((r) => ({
-    proposal: parseProposal(r.payload),
-    engineRule: r.engine_rule ?? r.rule_id,
-    version: r.version,
-  }));
+  const approved = [];
+  for (const r of rows)
+    approved.push({
+      proposal: parseProposal(r.payload),
+      engineRule: r.engine_rule ?? r.rule_id,
+      version: r.version,
+      siteUrl: r.base_url,
+      ...(await loadColourFix(tx, { runId, causeKey: r.cause_key, ruleId: r.rule_id })),
+    });
+  return approved;
 }
 
 /** Moves each still-approved proposal to `to`, with a system event; already-moved ones are skipped. */
@@ -149,17 +173,38 @@ export async function recordUndo(
 export async function loadEditable(
   tx: TransactionSql,
   proposalId: string,
-): Promise<{ proposal: Proposal; ops: EditOp[] | null; engineRule: string } | null> {
+): Promise<{
+  proposal: Proposal;
+  ops: (EditOp | ColourOp)[] | null;
+  engineRule: string;
+  siteUrl: string;
+  colour?: ColourJobInput;
+} | null> {
   const [r] = await tx<
-    { payload: unknown; edit_ops: EditOp[] | null; engine_rule: string | null; rule_id: string }[]
+    {
+      payload: unknown;
+      edit_ops: (EditOp | ColourOp)[] | null;
+      engine_rule: string | null;
+      rule_id: string;
+      run_id: string;
+      cause_key: string | null;
+      base_url: string;
+    }[]
   >`
-    select p.payload, p.edit_ops, f.engine_rule, f.rule_id
+    select p.payload, p.edit_ops, f.engine_rule, f.rule_id, p.run_id, f.cause_key, s.base_url
     from proposals p join findings f on f.id = p.finding_id
+      join scan_runs r on r.id = p.run_id join sites s on s.id = r.site_id
     where p.id = ${proposalId}`;
   if (!r) return null;
   return {
     proposal: parseProposal(r.payload),
     ops: r.edit_ops,
     engineRule: r.engine_rule ?? r.rule_id,
+    siteUrl: r.base_url,
+    ...(await loadColourFix(tx, {
+      runId: r.run_id,
+      causeKey: r.cause_key,
+      ruleId: r.rule_id,
+    })),
   };
 }

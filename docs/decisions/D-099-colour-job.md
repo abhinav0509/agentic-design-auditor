@@ -16,9 +16,9 @@
 - No shade can be read on every background, or the line gives texts different colours.
 - The faint text does not show up when the page is loaded from the code.
 
-The problem stays in the report. The reason is not shown yet: it should use the note from D-098 once that is merged.
+The problem stays in the report, with the reason (D-098, D-100).
 
 ## Consequences
 
 - **Still off.** Only a scan with `causes` queues these jobs, and nothing sets it.
-- **Not finished:** the exporter and "edit and approve" still use the HTML guard, so both would refuse a colour fix. That is the safe way round until the second part of step 6.
+- The card, the pull request and undo followed in D-100.

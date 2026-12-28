@@ -6,6 +6,7 @@ import {
   decide,
   DomainError,
   parseProposal,
+  type ColourOp,
   type DecisionInput,
   type DecisionResult,
   type EditOp,
@@ -117,7 +118,7 @@ export async function editApproveProposal(
     userId: string;
     input: DecisionInput & { action: 'edit_approve' };
     at: string;
-    revision: { proposal: Proposal; ops: EditOp[] };
+    revision: { proposal: Proposal; ops: (EditOp | ColourOp)[] };
   },
 ): Promise<{ revisionId: string; replayed: boolean }> {
   const { orgId, proposalId, userId, at } = input;

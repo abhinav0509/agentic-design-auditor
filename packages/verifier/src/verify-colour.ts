@@ -7,7 +7,7 @@ import { counts, diff, HARD_CAP, key, render, type SiteFiles } from './render.ts
 import type { VerifyReason } from './verify.ts';
 
 const RULE = 'color-contrast';
-const PICTURE = { width: 640, height: 320 };
+const PICTURE = { width: 360, height: 180 };
 
 export type ColourVerification =
   | { status: 'unmapped'; code: 'UNMAPPED_LOCAL_MISMATCH' }

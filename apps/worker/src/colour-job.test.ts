@@ -40,6 +40,7 @@ let browser: Browser;
 beforeAll(async () => {
   db = await createTestDb('colour_job');
   seed = await seedOrg(db.sql, ORG);
+  await db.sql`update sites set base_url = ${`${ORIGIN}/`} where org_id = ${ORG}`;
   browser = await chromium.launch();
 }, 60_000);
 afterAll(async () => {

@@ -2,6 +2,8 @@
 import {
   DomainError,
   guard,
+  guardColour,
+  type ColourPosition,
   type GitProvider,
   type GuardReason,
   type Proposal,
@@ -14,7 +16,12 @@ export type ExportDeps = {
   /** Verifies the combined result of the whole batch once (FR-25). */
   verify: (files: { path: string; content: string }[]) => Promise<{ ok: boolean }>;
 };
-export type ExportInput = { runId: string; proposals: Proposal[] };
+export type ExportInput = {
+  runId: string;
+  proposals: Proposal[];
+  /** Where each colour fix's line is, by proposal id. Without it, the fix is blocked (D-100). */
+  colours?: ReadonlyMap<string, ColourPosition>;
+};
 export type ExportResult =
   | { status: 'pr_open'; branch: string; pr: PullRequest }
   | { status: 'apply_failed'; proposalIds: string[] }
@@ -107,7 +114,7 @@ const overlaps = (a: Replacement, b: Replacement) =>
 async function planBatch(
   git: GitProvider,
   head: string,
-  proposals: Proposal[],
+  { proposals, colours }: ExportInput,
 ): Promise<
   | { steps: Step[]; files: Map<string, string[]>; failed: string[] }
   | Extract<ExportResult, { status: 'blocked' }>
@@ -134,11 +141,21 @@ async function planBatch(
     const before = lines.join('');
     lines.splice(r.line + shift, r.remove.length, ...r.add);
     // Each step is guarded on top of the earlier ones, so the combined file is checked too (FR-25).
-    const checked = guard({
-      ruleId: p.rule.id,
-      baseHash: sha256(before),
-      files: [{ path, before, after: lines.join('') }],
-    });
+    // A colour's line is known in the file as it was, so that one change is guarded there, alone.
+    const position = colours?.get(p.proposal_id);
+    const alone = linesOf(original);
+    alone.splice(r.line, r.remove.length, ...r.add);
+    const checked = position
+      ? guardColour({
+          baseHash: sha256(original),
+          files: [{ path, before: original, after: alone.join('') }],
+          position,
+        })
+      : guard({
+          ruleId: p.rule.id,
+          baseHash: sha256(before),
+          files: [{ path, before, after: lines.join('') }],
+        });
     if (!checked.ok)
       return { status: 'blocked', proposalId: p.proposal_id, reasons: checked.reasons };
     files.set(path, lines);
@@ -152,11 +169,11 @@ async function planBatch(
 async function commitBatch(
   deps: ExportDeps,
   base: string,
-  proposals: Proposal[],
+  input: ExportInput,
 ): Promise<string | ExportResult> {
   const head = await deps.git.headSha(base);
   if (head === null) throw new Error(`default branch ${base} has no head`);
-  const plan = await planBatch(deps.git, head, proposals);
+  const plan = await planBatch(deps.git, head, input);
   if ('status' in plan) return plan;
   const { steps, files, failed } = plan;
   if (failed.length > 0) return { status: 'apply_failed', proposalIds: failed };
@@ -195,7 +212,7 @@ export async function exportBatch(deps: ExportDeps, input: ExportInput): Promise
   // The branch is created last, pointing at the finished commits, so it exists only when complete
   // and a retry after any crash just opens the PR (NFR-03).
   if ((await git.headSha(branch)) === null) {
-    const built = await commitBatch(deps, base, proposals);
+    const built = await commitBatch(deps, base, { ...input, proposals });
     if (typeof built !== 'string') return built;
     await git.createBranch(branch, built);
   }

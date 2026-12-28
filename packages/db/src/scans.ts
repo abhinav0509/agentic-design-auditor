@@ -187,6 +187,15 @@ export type ColourJobInput = {
   }[];
 };
 
+/** A colour fix's line and texts, from the finding it is stored under (D-100). */
+export const loadColourFix = async (
+  tx: TransactionSql,
+  { runId, causeKey, ruleId }: { runId: string; causeKey: string | null; ruleId: string },
+): Promise<{ colour?: ColourJobInput }> =>
+  ruleId === 'color-contrast' && causeKey !== null
+    ? { colour: await loadColourJob(tx, { runId, causeKey }) }
+    : {};
+
 export async function loadColourJob(
   tx: TransactionSql,
   { runId, causeKey }: { runId: string; causeKey: string },

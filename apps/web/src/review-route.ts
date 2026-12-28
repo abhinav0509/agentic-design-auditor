@@ -34,7 +34,7 @@ export type ReviewDeps = {
   ) => Promise<{ status: string }>;
   /**
    * Edit then approve (FR-24, D-061): re-runs the guard, verifier and risk on the edited value.
-   * Answers approved, blocked, failed_verification or stale.
+   * Answers approved, blocked, not_a_colour, failed_verification or stale.
    */
   editFix: (
     link: { orgId: string; runId: string },
@@ -87,6 +87,8 @@ const NOTICES: Record<string, string> = {
   edited: 'Your edit passed the checks again and is approved.',
   edit_blocked:
     'Your edit was not approved: it changes more than a value may, so the fix is unchanged.',
+  edit_not_a_colour:
+    'Your colour was not approved: type # and six numbers or letters from a to f, such as #a05d33. The fix is unchanged.',
   edit_failed:
     'Your edit was not approved: the problem was still there when it was checked, so the fix is unchanged.',
   stale: 'That fix is out of date: the file changed since it was made, so nothing changed.',
@@ -212,6 +214,7 @@ export async function handleReviewRequest(
     const done: Record<string, string> = {
       approved: 'edited',
       blocked: 'edit_blocked',
+      not_a_colour: 'edit_not_a_colour',
       failed_verification: 'edit_failed',
       stale: 'stale',
     };
