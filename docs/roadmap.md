@@ -7,10 +7,32 @@ are those in `requirements.yaml`; the phases come from v1.0 §17 and the addendu
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------- |
 | M1 Phase 1 code complete | FR-28 kill switch, FR-12 low-risk bulk approve, FR-15 undo, FR-24 edit then approve, NFR-10 and FR-26 audit export with verifiable chain, FR-04 and FR-04a ownership proofs, FR-03 site registration, NFR-04 performance test, NFR-11 tag, NFR-17 supply chain | No                                                                      | Done 2026-12-11 |
 | M2 Usable by others      | FR-01 sign-in and organisations, hosted web app, FR-02 GitHub App                                                                                                                                                                                              | Host, database, GitHub OAuth app and GitHub App on the owner's accounts | Done 2026-12-13 |
-| M3 Phase 1 exit          | Three real sites end to end; acceptance and edit rates; case study draft. The free check (FR-32) is how pilot sites come in                                                                                                                                    | Three pilot sites                                                       | Next            |
+| M3 Phase 1 exit          | Three real sites end to end; acceptance and edit rates; case study draft. The free check (FR-32) is how pilot sites come in                                                                                                                                    | Three pilot sites                                                       | Later, stage 6  |
 | M4 Phase 2 private beta  | FR-18 contrast and headings, FR-20 autonomy, FR-19 notifications, sitemap crawl, re-propose, eval corpus v1, WordPress connection                                                                                                                              | Email and Slack accounts; go-ahead on WordPress writes                  | Not started     |
 | M5 Phase 3 public launch | FR-22 billing, FR-21 scheduled re-scans, teams and roles, onboarding, public limits pages, public eval dashboard, NFR-15 retention and DSAR, runbooks, backup and restore test, load test                                                                      | Stripe, a domain, an external pen test (NFR-14)                         | Not started     |
 | M6 Review Kit package    | FR-23                                                                                                                                                                                                                                                          | An npm account                                                          | Not started     |
+
+## What comes next
+
+The order agreed with the owner on 2026-12-28. It replaces the order of M3 to M6 above; the scope and
+IDs there still stand. Each stage stops for the owner's yes.
+
+| When        | Item                                                                       | ID                  | How it helps a person using a website                                    |
+| ----------- | -------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------ |
+| Next, built | 1. Say so when the AI service fails                                        | FR-35               | The site's owner knows the problems are real, so they do not get ignored |
+| Next, built | 1. Show what the checks could not decide                                   | FR-17               | Someone looks at barriers a tool cannot judge                            |
+| Next        | 2. Fix weak contrast (plan: `docs/plans/contrast-fix.md`)                  | FR-18               | People with low vision, or in bright light, can read the text            |
+| Next        | 3. Keyboard check, report only                                             | FR-36               | People who cannot use a mouse can reach and see every control            |
+| Later       | 4. Small screens, enlarged text, touch targets and dark theme, report only | FR-37               | People who zoom in, use a phone or have shaky hands can use the page     |
+| Later       | 5. More fixes: links and buttons with no name, vague links, heading order  | FR-18, new          | Screen reader users know where a link goes and can move by heading       |
+| Later       | 6. Proof on three real sites, and a guide to testing with disabled people  | M3                  | Fixes are judged by the people they are for, not only by a tool          |
+| Later       | Pull requests for React and other built sites                              | new                 | More sites get the fix, not only the report                              |
+| Later       | Read a page aloud in order                                                 | new                 | Shows an owner what a blind visitor hears                                |
+| Later       | Scheduled re-checks                                                        | FR-21               | A barrier that comes back is caught before many people meet it           |
+| Later       | Per-rule settings                                                          | FR-20               | Safe fixes reach people sooner                                           |
+| Not now     | Billing, notifications, teams, WordPress, the Review Kit package           | FR-19, FR-22, FR-23 | They do not remove a barrier for anyone yet                              |
+
+"New" items get an ID when their plan is agreed.
 
 ## Done before this plan
 
@@ -48,3 +70,5 @@ verified fix previews, the gated agent review, real-model evals, the reviewer pa
 - 2026-12-13 FR-32 free check: anyone can check a site from its address at /check, without an account or proof. Every issue is shown; fixes are tested for the three most serious kinds; the report says how many more Tenji could fix with the code (D-090).
 - 2026-12-13 M2 done: sign-in, the GitHub App, scans, the demo and the free check are live on Cloud Run. `current_phase` is now 1: all 40 Phase 1 requirements, FR-32 included, have a passing test, and `pnpm trace` now fails if one loses it.
 - 2026-12-18 FR-33: fix previews of a site built in the browser run on the page as rendered, made inert, since its served HTML is an empty shell (D-091). FR-34: two more fixable rules, a name that leaves out the words on screen and a name where none is allowed, with fixer prompt v4 and eight labelled eval cases (D-092). The demo shop gains one of each.
+- 2026-12-28 Contrast plan, and its throwaway trial passed: the browser names the exact line that sets a colour (`docs/plans/contrast-fix.md`).
+- 2026-12-28 Stage 1. FR-35: when the AI service fails, the demo, the free check and the report say the fixes could not be written, and the reason is stored and logged for the operator (D-093). FR-17: what the checks could not decide is listed for a person, apart from the problems (D-094). Not deployed yet.

@@ -1,4 +1,5 @@
 // The bounded fix loop (v1.0 §9.2, §16.5; addendum A.1). No real model: FakeLlm scripts every turn.
+import { DomainError } from '@beacon/core';
 import { describe, expect, it } from 'vitest';
 import { runFixer } from './fixer.ts';
 import type { LlmRequest, Message } from './llm.ts';
@@ -167,6 +168,14 @@ describe('runFixer: bounds', () => {
     const result = await runFixer({ llm, job: aJob(), tools: fakeTools() });
     expect(result).toMatchObject({ kind: 'failed', reason: 'LLM_ERROR' });
     expect(llm.calls).toHaveLength(1);
+  });
+
+  it('FR-35: a model error keeps its stable code, and never its message', async () => {
+    const run = (e: Error) => runFixer({ llm: new FakeLlm([e]), job: aJob(), tools: fakeTools() });
+    const known = await run(new DomainError('MODEL_NO_CREDIT', 'key sk-ant-secret has no credit'));
+    expect(known).toMatchObject({ reason: 'LLM_ERROR', code: 'MODEL_NO_CREDIT' });
+    expect(JSON.stringify(known)).not.toContain('sk-ant');
+    expect(await run(new Error('boom'))).toMatchObject({ code: 'MODEL_ERROR' });
   });
 });
 

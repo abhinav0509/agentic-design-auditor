@@ -15,7 +15,7 @@ import {
 import type { Finding } from '@beacon/scanner';
 import type { SiteFiles } from '@beacon/verifier';
 import type { Browser } from 'playwright';
-import { runFixJob, type FixJobResult } from './fix-job.ts';
+import { endOf, failure, runFixJob } from './fix-job.ts';
 
 export type FixRunDeps = {
   sql: Sql;
@@ -27,10 +27,6 @@ export type FixRunDeps = {
   /** Where the verifier's crops go (FR-10); without it proposals carry no screenshot. */
   blobs?: BlobStore;
 };
-
-/** A model error is transient (v1.0 §9.2: one retry); every other outcome is a finished job. */
-const transient = (r: FixJobResult) =>
-  r.kind === 'no_proposal' && r.fixer.kind === 'failed' && r.fixer.reason === 'LLM_ERROR';
 
 export async function runFixJobs(
   deps: FixRunDeps,
@@ -73,12 +69,12 @@ export async function runFixJobs(
         await finishFixJob(tx, {
           id: job.id,
           attempt,
-          outcome: transient(result) ? 'error' : 'done',
+          ...endOf(result),
         });
       });
-    } catch {
-      // shortcut: the error itself is not recorded yet; the run trace (NFR-08) will carry it.
-      await app((tx) => finishFixJob(tx, { id: job.id, attempt, outcome: 'error' }));
+    } catch (e) {
+      console.error(e);
+      await app((tx) => finishFixJob(tx, { id: job.id, attempt, ...failure(e) }));
     }
   }
   await app((tx) => tx`update scan_runs set status = 'ready' where id = ${runId}`);

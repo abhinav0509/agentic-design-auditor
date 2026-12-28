@@ -150,6 +150,7 @@ summary::marker{color:var(--ink-2)}
 .edit input[type=radio]{margin:6px 8px 6px 0;accent-color:var(--ink)}
 .notice{padding:12px 16px;border-radius:4px;background:var(--label);color:var(--ink);border:2px solid var(--yellow);font-weight:700}
 .reviewer-note{margin:0 0 16px;font-size:.9rem;color:var(--on-wall-2)}
+ul.ask{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:20px}ul.ask>.card{padding:28px 32px}
 ul.plain{padding-left:20px;color:var(--on-wall-2)}
 ul.plain li{margin:4px 0}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
@@ -200,6 +201,7 @@ function group(
   i: number,
   cropUrl: (ref: string) => string,
   fix: string | null,
+  unwritten: boolean,
 ): string {
   const refs =
     g.kind === 'best-practice'
@@ -226,7 +228,9 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
 </ul>
 ${g.why ? `<p>${esc(g.why)}</p>` : ''}
 <p class="small">${plural(g.count, 'element')} flagged${different < g.count ? `, ${String(different)} of them different. The rest repeat on other pages, so one change may fix several` : ''}.${
-    g.fixable && !fix ? ' With access to the site’s code, Tenji can propose a tested fix.' : ''
+    g.fixable && !fix && !unwritten
+      ? ' With access to the site’s code, Tenji can propose a tested fix.'
+      : ''
   }</p>
 ${colorPairs(g.colors)}
 ${shown}
@@ -471,6 +475,51 @@ ${notReviewed}
 </section>`;
 }
 
+/** What the checks could not decide (FR-17, D-094): questions, unnumbered, so none reads as a problem. */
+function undecidedSection(undecided: Report['undecided']): string {
+  const items = undecided
+    .map(
+      (u) => `<li class="card">
+<h3>${esc(u.title)}</h3>
+<p>${esc(u.why)}</p>
+<details>
+<summary>Show ${u.elements.length === 1 ? 'the element' : `the ${String(u.elements.length)} elements`}<span class="visually-hidden"> for ${esc(u.title)}</span></summary>
+<ol class="elements">
+${u.elements
+  .map(
+    (e) => `<li>
+<p class="small">On ${e.pages.map(pageLink).join(', ')}, element <code>${esc(e.selector)}</code></p>
+${e.reason ? `<p class="small">From the check: ${esc(e.reason)}</p>` : ''}
+<code class="snippet">${esc(e.html)}</code>
+</li>`,
+  )
+  .join('\n')}
+</ol>
+</details>
+</li>`,
+    )
+    .join('\n');
+  return `<section aria-labelledby="undecided">
+<h2 id="undecided">A person should check these</h2>
+<p class="note">The automated checks could not decide about these. They are not counted as problems. Someone needs to look at each one.</p>
+<ul class="ask">
+${items}
+</ul>
+</section>`;
+}
+
+/** Fixes the AI service failed to write (FR-35): said plainly, so it never reads as "no fixes". */
+function unwrittenNote(report: Report): string {
+  const n = report.unwritten.length;
+  if (n === 0) return '';
+  const some = report.previews.length + report.fixes.length + report.questions.length > 0;
+  return `<p class="notice">${
+    some
+      ? `Tenji could not write ${plural(n, 'other fix', 'other fixes')} this time.`
+      : 'Tenji found the problems below, but could not write fixes for them this time.'
+  } The problems are real. Only the fixes are missing.</p>`;
+}
+
 export function renderReport(report: Report, options: RenderOptions): string {
   const site = host(options.siteUrl);
   const t = report.totals;
@@ -495,11 +544,13 @@ export function renderReport(report: Report, options: RenderOptions): string {
   const issues =
     report.groups.length === 0
       ? '<p>No issues were flagged on the scanned pages. That does not mean the pages have no barriers: see what this report does not cover.</p>'
-      : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl, fixOf(g.rule)?.href ?? null)).join('\n')}\n</ol>`;
+      : `<ol class="issues">\n${report.groups.map((g, i) => group(g, i, options.cropUrl, fixOf(g.rule)?.href ?? null, report.unwritten.includes(g.rule))).join('\n')}\n</ol>`;
   const ready = report.groups.filter((g) => fixOf(g.rule)).length;
   const made = previews.filter((p) => p.verified).length + fixes.length;
   // Problems Tenji could fix but has not yet: the code is what it needs (FR-32, D-090).
-  const more = report.groups.filter((g) => g.fixable && !fixOf(g.rule)).length;
+  const more = report.groups.filter(
+    (g) => g.fixable && !fixOf(g.rule) && !report.unwritten.includes(g.rule),
+  ).length;
   const route = report.groups.length
     ? `<ol class="route" aria-label="Every kind of issue, in order">${report.groups
         .map((g, i) => {
@@ -568,6 +619,7 @@ ${options.review?.notice ? `<p class="notice" role="status">${esc(options.review
       ? `\n<p>An AI agent also noticed ${plural(report.review.flags.length, 'likely issue')} for a human to confirm.</p>`
       : ''
   }
+${unwrittenNote(report)}
 ${route}
 <p class="note">${esc(report.coverage.summary)}</p>
 </section>
@@ -582,6 +634,8 @@ ${fixes.length ? fixesSection(fixes, options.cropUrl, stopOf, options.review) : 
 <h2 id="found">What the checks found</h2>
 ${issues}
 </section>
+
+${report.undecided.length ? undecidedSection(report.undecided) : ''}
 
 ${report.review ? reviewSection(report.review, options.cropUrl) : ''}
 

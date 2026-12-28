@@ -212,6 +212,16 @@ export type ReportedIssue = {
   colors?: { text: string; background: string; ratio: number; needed: number };
 };
 
+/** What axe could not decide (addendum A.5): for a person to check, never a problem or a fix. */
+export type UndecidedCheck = {
+  engine_rule: string;
+  target: string;
+  html: string;
+  help: string;
+  /** Why it could not decide, in axe's words. */
+  reason: string;
+};
+
 /** What axe measured for weak contrast, when it could tell. Page data, so each part is checked. */
 function colorsOf(data: unknown): Pick<ReportedIssue, 'colors'> {
   const d = (data ?? {}) as Record<string, unknown>;
@@ -234,6 +244,7 @@ export type PageContent = {
   text: string;
   findings: Finding[];
   reported: ReportedIssue[];
+  undecided: UndecidedCheck[];
   /** PNG crops of flagged elements by target, when asked for (FR-29). */
   crops: { target: string; png: Uint8Array }[];
   /** What the review agent may judge, when asked for (FR-29, D-046). */
@@ -332,7 +343,9 @@ export async function scanPageContent(
     // evaluate() goes through the devtools protocol, so a page CSP cannot block the injection.
     await page.evaluate(axe.source);
     const results = await page.evaluate(() =>
-      (window as unknown as { axe: typeof axe }).axe.run(document, { resultTypes: ['violations'] }),
+      (window as unknown as { axe: typeof axe }).axe.run(document, {
+        resultTypes: ['violations', 'incomplete'],
+      }),
     );
     // shortcut: iframe and shadow-DOM targets are nested arrays; MVP pages are static HTML.
     const nodesOf = (v: (typeof results.violations)[number]) =>
@@ -358,11 +371,20 @@ export async function scanPageContent(
           })),
         );
     }
+    const undecided = results.incomplete.flatMap((v) =>
+      v.nodes.map((n) => ({
+        engine_rule: v.id,
+        target: String(n.target[0]),
+        html: n.html,
+        help: v.help,
+        reason: [...n.any, ...n.all, ...n.none][0]?.message ?? '',
+      })),
+    );
     const text = await page.evaluate(() => document.body.innerText);
     const targets = [...new Set([...findings, ...reported].map((f) => f.target))];
     const crops = options.crops ? await whereOf(page, targets) : [];
     const review = options.review ? await reviewOf(page) : { candidates: [], images: [] };
-    return { served, rendered, text, findings, reported, crops, review };
+    return { served, rendered, text, findings, reported, undecided, crops, review };
   } finally {
     await page.close();
   }

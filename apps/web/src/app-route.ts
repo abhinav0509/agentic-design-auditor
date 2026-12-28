@@ -1073,7 +1073,7 @@ async function demoView(
         : shown
           ? 'done'
           : 'idle';
-    const empty = { siteUrl, now, pages: [], fixes: [], bench: [], issues: [] };
+    const empty = { siteUrl, now, pages: [], fixes: [], bench: [], issues: [], unwritten: 0 };
     if (!shown || phase === 'starting') return { phase, elapsed: 0, ...empty };
     const id = shown.id;
     const rows = await tx<(Omit<DemoPage, 'problems'> & { rules: string[] })[]>`
@@ -1089,6 +1089,8 @@ async function demoView(
       select title, verified, created_at, rationale, announced_before, announced_after, crop, rule_id
       from fix_previews where run_id = ${id} order by created_at, id`;
     const issues = await tx<DemoIssue[]>`select rule_id, impact from findings where run_id = ${id}`;
+    const [failed] = await tx<{ n: number }[]>`
+      select count(*)::int as n from fix_jobs where run_id = ${id} and status = 'failed'`;
     // shortcut: while pages are being checked, the newest finding is taken by its row's place in
     // the table (findings carry no time); give findings a created_at if this ever looks wrong.
     const bench =
@@ -1113,6 +1115,6 @@ async function demoView(
               order by f.ctid desc limit 1`
           : [];
     const elapsed = active ? (now.getTime() - active.started_at.getTime()) / 1000 : 0;
-    return { phase, elapsed, siteUrl, now, pages, fixes, bench, issues };
+    return { phase, elapsed, siteUrl, now, pages, fixes, bench, issues, unwritten: failed?.n ?? 0 };
   });
 }

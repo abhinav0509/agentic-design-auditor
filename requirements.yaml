@@ -63,6 +63,21 @@ requirements:
       phase: 1,
       text: 'Fixes for a name that leaves out the words on screen, and a name where none is allowed',
     }
+  - {
+      id: FR-35,
+      phase: 1,
+      text: 'When the AI service fails, the demo, free check and report say fixes could not be written; the reason is kept for the operator',
+    }
+  - {
+      id: FR-36,
+      phase: 2,
+      text: 'Keyboard check: controls out of reach, hidden focus, focus traps and a jumping order; report only',
+    }
+  - {
+      id: FR-37,
+      phase: 2,
+      text: 'Small screens, enlarged text, small touch targets and the dark theme; report only',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }

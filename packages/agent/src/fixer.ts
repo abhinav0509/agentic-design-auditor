@@ -6,6 +6,7 @@ import {
   DomainError,
   reviseEdit,
   type EditOp,
+  type ErrorCode,
   type GuardReason,
   type Risk,
   type RiskContext,
@@ -58,7 +59,9 @@ type Ending =
   | (Common & { kind: 'needs_input'; question: { text: string; options: string[] } })
   | (Common & { kind: 'decline' })
   | { kind: 'blocked'; reasons: GuardReason[] }
-  | { kind: 'failed'; reason: 'MAX_STEPS' | 'BUDGET_EXCEEDED' | 'LLM_ERROR' | 'INVALID_PROPOSAL' };
+  | { kind: 'failed'; reason: 'MAX_STEPS' | 'BUDGET_EXCEEDED' | 'INVALID_PROPOSAL' }
+  /** The code only (FR-35): the provider's message may hold details that must not be stored. */
+  | { kind: 'failed'; reason: 'LLM_ERROR'; code: ErrorCode };
 
 export type FixerResult = Ending & { steps: number; usage: Usage; trace: TraceEntry[] };
 
@@ -291,8 +294,9 @@ export async function runFixer(input: {
     let turn;
     try {
       turn = await llm.complete({ system: SYSTEM_PROMPT, messages, tools: TOOL_SPECS });
-    } catch {
-      return done({ kind: 'failed', reason: 'LLM_ERROR' });
+    } catch (e) {
+      const code = e instanceof DomainError ? e.code : 'MODEL_ERROR';
+      return done({ kind: 'failed', reason: 'LLM_ERROR', code });
     }
     usage.inputTokens += turn.usage.inputTokens;
     usage.outputTokens += turn.usage.outputTokens;

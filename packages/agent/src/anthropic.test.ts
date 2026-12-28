@@ -1,11 +1,12 @@
 // The Anthropic adapter (NFR-12, NFR-05, v1.0 §9.2). No network: a fake `messages` API records the
 // request and returns canned responses. Real calls only happen in the recorded eval runs.
+import { APIConnectionError, APIError } from '@anthropic-ai/sdk/error'; // errors only, no client (NFR-11)
 import type {
   BetaMessage,
   MessageCreateParamsNonStreaming as BetaMessageCreateParamsNonStreaming,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { describe, expect, it } from 'vitest';
-import { AnthropicLlm, type MessagesApi } from './anthropic.ts';
+import { AnthropicLlm, noModel, type MessagesApi } from './anthropic.ts';
 import type { LlmRequest } from './llm.ts';
 import { fixerModel, MODELS } from './models.ts';
 
@@ -230,5 +231,55 @@ describe('AnthropicLlm', () => {
     await expect(
       new AnthropicLlm(new FakeApi(new Error('overloaded')), opus()).complete(request()),
     ).rejects.toThrow('overloaded');
+  });
+
+  it.each([
+    [401, 'authentication_error', 'invalid x-api-key', 'MODEL_KEY_REJECTED'],
+    [403, 'permission_error', 'not allowed', 'MODEL_KEY_REJECTED'],
+    [402, 'billing_error', 'check your payment details', 'MODEL_NO_CREDIT'],
+    [400, 'invalid_request_error', 'Your credit balance is too low', 'MODEL_NO_CREDIT'],
+    [429, 'rate_limit_error', 'slow down', 'MODEL_UNAVAILABLE'],
+    [529, 'overloaded_error', 'overloaded', 'MODEL_UNAVAILABLE'],
+    [400, 'invalid_request_error', 'messages: field required', 'MODEL_ERROR'],
+  ])('FR-35: a %i %s (%s) fails with the stable code %s', async (status, type, message, code) => {
+    const error = APIError.generate(
+      status,
+      { type: 'error', error: { type, message } },
+      undefined,
+      new Headers(),
+    );
+    await expect(
+      new AnthropicLlm(new FakeApi(error), opus()).complete(request()),
+    ).rejects.toMatchObject({ code });
+  });
+
+  it('FR-35: reaching the monthly spend cap is no credit, though it is sent as a 429', async () => {
+    const error = APIError.generate(
+      429,
+      {
+        type: 'error',
+        error: {
+          type: 'rate_limit_error',
+          message: 'You have reached your API usage limits',
+          details: { error_code: 'enforced_spend_limit_reached' },
+        },
+      },
+      undefined,
+      new Headers(),
+    );
+    await expect(
+      new AnthropicLlm(new FakeApi(error), opus()).complete(request()),
+    ).rejects.toMatchObject({ code: 'MODEL_NO_CREDIT' });
+  });
+
+  it('FR-35: no connection is an outage', async () => {
+    const error = new APIConnectionError({ message: 'Connection error.' });
+    await expect(
+      new AnthropicLlm(new FakeApi(error), opus()).complete(request()),
+    ).rejects.toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+  });
+
+  it('FR-35: without a key every call fails with its own code', async () => {
+    await expect(noModel.complete(request())).rejects.toMatchObject({ code: 'MODEL_KEY_MISSING' });
   });
 });

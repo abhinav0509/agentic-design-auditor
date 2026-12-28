@@ -971,3 +971,125 @@ describe('renderReport: one cause, one entry (D-085)', () => {
     },
   );
 });
+
+describe('fixes the AI service could not write (FR-35, D-093)', () => {
+  const PREVIEW = {
+    pageUrl: SITE,
+    ruleId: 'image-alt',
+    title: 'Add alt text to the hero photo',
+    rationale: 'It shows the shop.',
+    before: '<img>',
+    after: '<img alt="The shop">',
+    announcedBefore: null,
+    announcedAfter: null,
+    verified: true,
+    crop: null,
+  };
+
+  it('FR-35: when no fix could be written, the report says so and does not blame missing code', () => {
+    const html = render(sample({ unwritten: ['image-alt'] }));
+    expect(html).toContain(
+      'Tenji found the problems below, but could not write fixes for them this time.',
+    );
+    expect(html).toContain('The problems are real. Only the fixes are missing.');
+    expect(html).not.toContain('access to the site’s code');
+    expect(complianceClaims(html)).toEqual([]);
+  });
+
+  it('FR-35: when only some could not be written, the report says how many', () => {
+    const one = render(sample({ previews: [PREVIEW], unwritten: ['image-alt'] }));
+    expect(one).toContain('Tenji could not write 1 other fix this time.');
+    const two = render(sample({ previews: [PREVIEW], unwritten: ['image-alt', 'label'] }));
+    expect(two).toContain('Tenji could not write 2 other fixes this time.');
+    expect(two).not.toContain('could not write fixes for them');
+  });
+
+  it('FR-35: a report with nothing missing says nothing about it', () => {
+    expect(render(sample({ unwritten: [] }))).not.toContain('could not write');
+  });
+});
+
+describe('what the checks could not decide (FR-17, D-094)', () => {
+  const item = (o: Partial<NonNullable<ReportInput['undecided']>[number]> = {}) => ({
+    pageUrl: SITE,
+    ruleId: 'color-contrast',
+    selector: 'h1',
+    html: '<h1>One</h1>',
+    help: 'Elements must meet minimum color contrast ratio thresholds',
+    reason: 'The background is a gradient',
+    ...o,
+  });
+  const section = (html: string) =>
+    /<section aria-labelledby="undecided">[^]*?<\/section>/.exec(html)?.[0] ?? '';
+
+  it('FR-17: lists them under "A person should check these", never counted as problems', () => {
+    const html = render(
+      sample({
+        undecided: [
+          item(),
+          item({ pageUrl: 'https://acme.test/about' }),
+          item({ ruleId: 'new-rule', help: 'Widgets must be ready', html: '<b>x</b>' }),
+        ],
+      }),
+    );
+    const s = section(html);
+    expect(s).toContain('A person should check these');
+    expect(s).toContain('They are not counted as problems.');
+    expect(s).toContain('Is this text easy to read?');
+    expect(s).toContain('Check by hand: Widgets must be ready'); // a rule we have no words for
+    expect(s).toContain('The background is a gradient');
+    expect(s.match(/&lt;h1&gt;One&lt;\/h1&gt;/g)).toHaveLength(1); // one element on two pages
+    expect(s).toContain('https://acme.test/about');
+    expect(html).toContain('2 things on acme.test that can stop people using it');
+    expect(html).not.toContain('The checks flagged');
+    expect(complianceClaims(html)).toEqual([]);
+  });
+
+  it('NFR-02: page content in it is shown as text, never as markup', () => {
+    const s = section(
+      render(
+        sample({
+          undecided: [item({ html: '<script>x()</script>', reason: '<img src=x>', help: '<i>' })],
+        }),
+      ),
+    );
+    expect(s).toContain('&lt;script&gt;');
+    expect(s).not.toMatch(/<script|<img|<i>/);
+  });
+
+  it('FR-17: a report where everything was decided has no such section', () => {
+    expect(render()).not.toContain('A person should check these');
+  });
+
+  it.each([
+    ['light', 390],
+    ['dark', 390],
+    ['light', 1440],
+    ['dark', 1440],
+  ] as const)(
+    'NFR-06: the report with missing fixes and undecided items has no axe violations (%s, %i wide)',
+    { timeout: 60_000 },
+    async (colorScheme, width) => {
+      const context = await browser.newContext({ colorScheme, viewport: { width, height: 900 } });
+      try {
+        const url = 'https://report.test/r/tok';
+        const body = render(sample({ unwritten: ['image-alt'], undecided: [item()] }));
+        await context.route('**/*', (route) =>
+          route.request().url() === url
+            ? route.fulfill({ contentType: 'text/html', body })
+            : route.abort(),
+        );
+        await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+        const { findings, reported } = await scanPageContent(context, url);
+        expect([...findings, ...reported]).toEqual([]);
+        const page = await context.newPage();
+        await page.goto(url);
+        const wide = await page.evaluate('document.documentElement.scrollWidth');
+        expect(wide).toBeLessThanOrEqual(width);
+        await page.close();
+      } finally {
+        await context.close();
+      }
+    },
+  );
+});

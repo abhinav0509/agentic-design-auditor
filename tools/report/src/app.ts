@@ -2,6 +2,7 @@
 // ownership check; share links and reviewer pages come from the same server.
 // Needs DATABASE_URL, GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_SLUG; see
 // .env.example. APP_BASE_URL is the public address (default http://localhost:3000).
+import { noModel } from '@beacon/agent';
 import {
   asApp,
   failInterruptedRuns,
@@ -109,7 +110,7 @@ const llm = (orgId: string) =>
     orgId,
     clock,
     spendMicrosPerDay: limits.spendMicrosPerDay,
-    inner: (model ??= liveModel('Model')).llm,
+    inner: hasModel ? (model ??= liveModel('Model')).llm : noModel, // FR-35: a missing key is said, not hidden
   });
 
 /** The connected repository, reached with a fresh one-hour token for that repository only. */
@@ -172,15 +173,13 @@ function startScan(job: {
                   defaultBranch: branch,
                 },
               }
-            : hasModel
-              ? {
-                  preview: {
-                    llm: llm(job.orgId),
-                    ids,
-                    ...(job.fixes === undefined ? {} : { max: job.fixes }),
-                  },
-                }
-              : {}),
+            : {
+                preview: {
+                  llm: llm(job.orgId),
+                  ids,
+                  ...(job.fixes === undefined ? {} : { max: job.fixes }),
+                },
+              }),
         },
         {
           orgId: job.orgId,

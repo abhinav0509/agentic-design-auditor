@@ -1,4 +1,4 @@
-import { causeOf, plainOf } from './plain.ts';
+import { causeOf, plainOf, undecidedOf } from './plain.ts';
 
 export type Question = {
   id: string;
@@ -62,6 +62,17 @@ export type ReportInput = {
     announcedAfter: string | null;
     verified: boolean;
     crop: string | null;
+  }[];
+  /** The rule of each fix the AI service failed to write, once per fix (FR-35). */
+  unwritten?: string[];
+  /** What the checks could not decide, for a person (addendum A.5). */
+  undecided?: {
+    pageUrl: string;
+    ruleId: string;
+    selector: string;
+    html: string;
+    help: string;
+    reason: string;
   }[];
   reviewFlags?: {
     pageUrl: string;
@@ -133,6 +144,14 @@ export type Report = {
     edit?: { name: string; value: string };
   }[];
   questions: Question[];
+  /** The rule of each fix that could not be written this time (FR-35). */
+  unwritten: string[];
+  /** What the checks could not decide, by rule (D-094): never part of groups or totals. */
+  undecided: {
+    title: string;
+    why: string;
+    elements: { selector: string; html: string; reason: string; pages: string[] }[];
+  }[];
   review: {
     reviewedPages: number;
     notReviewed: string[];
@@ -282,6 +301,18 @@ function elementsOf(instances: Instance[]): Report['groups'][number]['elements']
   return [...seen.values()];
 }
 
+function undecidedGroups(input: ReportInput): Report['undecided'] {
+  const rules = new Map<string, Report['undecided'][number]>();
+  for (const { pageUrl, ruleId, help, ...e } of input.undecided ?? []) {
+    const g = rules.get(ruleId) ?? { ...undecidedOf(ruleId, help), elements: [] };
+    rules.set(ruleId, g);
+    const same = g.elements.find((x) => x.selector === e.selector && x.html === e.html);
+    if (!same) g.elements.push({ ...e, pages: [pageUrl] });
+    else if (!same.pages.includes(pageUrl)) same.pages.push(pageUrl);
+  }
+  return [...rules.values()];
+}
+
 // The colours come from the scanned page, so anything but a plain hex value is dropped (NFR-02).
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -370,6 +401,8 @@ export function buildReport(input: ReportInput): Report {
     })),
     fixes: fixesOf(input),
     questions: input.questions ?? [],
+    unwritten: input.unwritten ?? [],
+    undecided: undecidedGroups(input),
     review: reviewOf(input),
   };
 }

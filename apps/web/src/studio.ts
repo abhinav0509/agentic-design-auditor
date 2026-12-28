@@ -35,6 +35,8 @@ export type DemoView = {
   /** The elements being repaired now, newest first. */
   bench: DemoBench[];
   issues: DemoIssue[];
+  /** Fixes the AI service failed to write (FR-35). */
+  unwritten: number;
   now: Date;
 };
 
@@ -152,7 +154,7 @@ function pagesLog(v: DemoView): string {
 
 function fixesLog(v: DemoView, stops: Map<string, number>, fresh: (f: DemoFix) => boolean): string {
   if (!v.fixes.length)
-    return `<p class="quiet">${v.phase === 'done' ? 'No repairs this time.' : 'Repairs appear here as each one passes its test.'}</p>`;
+    return `<p class="quiet">${v.phase === 'done' ? (v.unwritten ? 'Tenji could not write repairs this time. The problems are still in the report.' : 'No repairs this time.') : 'Repairs appear here as each one passes its test.'}</p>`;
   const row = (f: DemoFix) =>
     `<li class="${f.verified ? 'ok' : 'no'}${fresh(f) ? ' new' : ''}">${f.verified ? TICK : RING}<span class="what">${esc(f.title)}<small>${f.verified ? 'Tested on a copy of the page' : 'Did not pass its test, so it is not offered'}</small></span></li>`;
   const newest = [...v.fixes].reverse();
@@ -169,7 +171,11 @@ function fixesLog(v: DemoView, stops: Map<string, number>, fresh: (f: DemoFix) =
 export function sumOf(v: DemoView): string {
   const problems = causesOf(v.issues.map((i) => i.rule_id));
   const tested = v.fixes.filter((f) => f.verified).length;
-  return `Checked ${plural(v.pages.length, 'page')} and found ${plural(problems, 'problem')}. ${String(tested)} ${tested === 1 ? 'fix' : 'fixes'} tested on a copy of the page; the report explains the rest.`;
+  const found = `Checked ${plural(v.pages.length, 'page')} and found ${plural(problems, 'problem')}.`;
+  if (v.unwritten && !v.fixes.length)
+    return `${found} Tenji could not write fixes this time. The report shows every problem it found.`;
+  const missing = v.unwritten ? ` ${String(v.unwritten)} more could not be written this time.` : '';
+  return `${found} ${String(tested)} ${tested === 1 ? 'fix' : 'fixes'} tested on a copy of the page; the report explains the rest.${missing}`;
 }
 
 const clock = (elapsed: number) => {

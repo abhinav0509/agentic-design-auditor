@@ -5,7 +5,7 @@ import { createTestDb, seedOrg, type TestDb } from '@beacon/db/testing';
 import { guardContext } from '@beacon/scanner';
 import { chromium, type Browser, type BrowserContext } from 'playwright';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { savePageScan } from '@beacon/db';
+import { loadReportInput, savePageScan } from '@beacon/db';
 import { asApp } from '@beacon/db/testing';
 import { FakeLlm, textOnly, toolUse } from '@beacon/agent/testing';
 import { InMemoryBlobStore } from '@beacon/core/testing';
@@ -19,6 +19,7 @@ const PAGES: Record<string, string> = {
   [`${ORIGIN}/`]: doc('<h1>Studio</h1>'),
   [`${ORIGIN}/about`]: doc('<p>About</p><img src="team.jpg">'),
 };
+const GRADIENT = `${ORIGIN}/gradient`;
 
 let db: TestDb;
 let seed: Record<string, string>;
@@ -36,7 +37,10 @@ beforeAll(async () => {
     const url = route.request().url();
     fetched.push(url);
     // Any other site.test page is a plain clean page.
-    const html = PAGES[url] ?? (url.startsWith(`${ORIGIN}/`) ? doc('<p>Page</p>') : undefined);
+    const html =
+      url === GRADIENT
+        ? doc('<main style="background:linear-gradient(#fff,#000)"><h1>One</h1></main>')
+        : (PAGES[url] ?? (url.startsWith(`${ORIGIN}/`) ? doc('<p>Page</p>') : undefined));
     return html === undefined
       ? route.abort()
       : route.fulfill({ contentType: 'text/html', body: html });
@@ -265,4 +269,21 @@ it('FR-29: a review that fails leaves the page stored and unreviewed, with its c
   const [cost] = await db.sql<{ cost: number }[]>`
     select sum(cost_micros)::int as cost from usage_ledger where run_id = ${runId}`;
   expect(cost?.cost).toBe(50);
+}, 60_000);
+
+it('FR-17: what the checks could not decide reaches the report, not the problems', async () => {
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'abc', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+
+  await scanRun({ sql: db.sql, context }, { orgId: ORG, runId, urls: [GRADIENT] });
+
+  const input = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+  expect(input.undecided).toMatchObject([
+    { pageUrl: GRADIENT, ruleId: 'color-contrast', selector: 'h1' },
+  ]);
+  expect(input.issues.map((i) => i.ruleId)).not.toContain('color-contrast');
 }, 60_000);

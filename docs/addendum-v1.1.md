@@ -190,9 +190,11 @@ Pin the axe-core version. Store `engine_version` on `scan_runs`. Fingerprints ex
 
 They become L0 report items ("needs a human check"), never proposals. This feeds FR-17 for free.
 
+**Built (D-094, 2026-12-28):** the report lists them under "A person should check these". They are never counted as problems.
+
 ### A.6 Provider resilience
 
-LlmClient applies per-org concurrency limits and retries with jitter on 429/529 errors. During a provider outage, scans and reports still work (L0). Fix jobs wait in the queue with a visible "waiting for model" state.
+LlmClient applies per-org concurrency limits and retries with jitter on 429/529 errors. During a provider outage, scans and reports still work (L0). ~~Fix jobs wait in the queue with a visible "waiting for model" state.~~ A fix job is tried twice, then fails with a stored reason, and the reader is told the fixes could not be written this time (FR-35, D-093, 2026-12-28).
 
 ---
 

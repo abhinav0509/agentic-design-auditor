@@ -1,6 +1,6 @@
 # Tenji
 
-Tenji is an AI agent that checks if everyone can use your website, including people who can't see it well or at all. It suggests a fix, and a person decides whether to use it.
+Tenji finds what shuts people out of a website, fixes what it can, and asks a person before anything changes.
 
 It's named after tenji blocks, the raised yellow paving that blind people follow. It used to be called Beacon, and the code, the demo shop and some documents still use that name.
 
@@ -35,9 +35,11 @@ The other decisions are written down in [docs/decisions](docs/decisions).
 It works from start to finish on a small shop I set up for testing. On real sites it can check pages and suggest fixes.
 
 - From a site's address alone, it makes a report to share: each problem with a screenshot of where it is, what a screen reader says now, and the fix already tried on a copy of the page.
-- A hosted app lets people sign in with GitHub, prove a site is theirs and watch a scan run. A public page lets anyone watch it check the test shop. It goes online next.
-
+- It's online. Anyone can [watch it check the test shop](https://tenji-890472437098.us-central1.run.app/demo) or [check a site from its address](https://tenji-890472437098.us-central1.run.app/check). The free check opens up to 10 pages, shows every problem it finds, and tests fixes for the three most serious kinds.
+- Signed in with GitHub, you can prove a site is yours, connect its code, review the fixes and send them as a pull request.
 - It can fix five kinds of problem: missing image descriptions, missing form labels, a missing page language, a spoken name that leaves out the words on screen, and a name where none is allowed. It reports the rest, such as weak contrast, without fixing them.
+- When a check can't decide, such as for text on top of a picture, the report lists it for a person to look at and doesn't count it as a problem.
+- If the AI service is down, Tenji still shows the problems and says it couldn't write the fixes this time.
 - It can only send fixes to sites made of plain HTML files.
 - When it asks a question, you can answer it on the review page, and it tries again with your answer.
 
