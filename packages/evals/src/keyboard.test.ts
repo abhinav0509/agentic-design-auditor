@@ -11,7 +11,7 @@ describe('keyboard cases', () => {
         expect(c.html, c.id).toContain(`id="${selector.slice(1)}"`);
     }
     const good = KEYBOARD_CASES.filter((c) => !c.problems.length && !c.check.length);
-    expect([good.length, ids.length]).toEqual([15, 29]);
+    expect([good.length, ids.length]).toEqual([22, 39]);
     expect(new Set(KEYBOARD_CASES.flatMap((c) => c.problems.map(([r]) => r)))).toEqual(
       new Set(['keyboard-trap', 'focus-not-visible', 'control-not-reachable']),
     );

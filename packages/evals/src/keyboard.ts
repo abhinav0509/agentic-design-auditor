@@ -209,4 +209,64 @@ export const KEYBOARD_CASES: KeyboardCase[] = [
     '<div id="page"><p><a id="a" href="#a">A</a></p><p><a id="b" href="#b">B</a></p><p id="up"><a id="last" href="#c">Last</a></p></div>',
     '#page{display:flex;flex-direction:column}#up{order:-1}',
   ),
+
+  // Second round: kinds of page the check had not been tried on, labelled before it was run on them.
+  good(
+    'details',
+    'A part that opens has its own summary to stop on.',
+    `${NAV}<details><summary id="q">Delivery</summary><p><a id="in" href="#d">Rates</a></p></details>${END}`,
+  ),
+  good(
+    'sticky-header',
+    'The header stays on top, and focus scrolls clear of it.',
+    `<header id="bar">${NAV}</header><div style="height:1500px"></div>${END}<div style="height:1500px"></div>`,
+    '#bar{position:sticky;top:0;background:#fff}',
+  ),
+  good(
+    'shadow-mark',
+    'The mark is a shadow, not an outline.',
+    `${NAV}${END}`,
+    '*{outline:0}:focus{box-shadow:0 0 0 3px #1a5fb4}',
+  ),
+  good(
+    'underline-mark',
+    'Links in a menu get a thick underline.',
+    NAV,
+    'a{outline:0;text-decoration:none}a:focus{text-decoration:underline 3px}',
+  ),
+  good(
+    'frame',
+    'A map or video sits in a frame.',
+    `${NAV}<iframe id="f" title="Map" srcdoc="<button>Zoom in</button><button>Zoom out</button>"></iframe>${END}`,
+  ),
+  good(
+    'slider-toolbar',
+    'A toolbar is one stop, and arrow keys move inside it.',
+    `<div role="toolbar" aria-label="Text"><button id="b1">Bold</button><button id="b2" tabindex="-1">Italic</button></div><input id="r" type="range" aria-label="Size">${END}`,
+  ),
+  good(
+    'moving-page',
+    'Something on the page never stops moving.',
+    `<div id="spin"></div>${NAV}${END}`,
+    '@keyframes s{to{transform:rotate(1turn)}}#spin{width:40px;height:40px;background:#c33;animation:s 1s linear infinite}',
+  ),
+  bad(
+    'mark-hidden-by-parent',
+    'The card cuts off the only mark its link has.',
+    ['focus-not-visible', '#full'],
+    `${NAV}<div id="cut"><a id="full" href="#m">Mug</a></div>`,
+    '#cut{overflow:hidden;width:200px;height:40px}#full{display:block;width:200px;height:40px;outline:0}#full:focus{box-shadow:0 0 0 3px #1a5fb4}',
+  ),
+  bad(
+    'fake-link',
+    'It says it is a link, but only a mouse can follow it.',
+    ['control-not-reachable', '#go'],
+    `${NAV}<p>Read <span id="go" role="link">our story</span>.</p>${END}`,
+  ),
+  unsure(
+    'mouse-menu',
+    'A menu item that opens on a click, made from a list item.',
+    ['click-only', '#item'],
+    `${NAV}<ul><li id="item">Products</li></ul>${END}<script>item.onclick=()=>{}</script>`,
+  ),
 ];

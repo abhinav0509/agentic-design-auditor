@@ -132,6 +132,7 @@ summary::marker{color:var(--ink-2)}
 .shots img{margin:0;width:100%}.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0 16px}
 .elements{margin:12px 0 0;padding-left:20px;display:grid;gap:18px}
 .elements img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line)}
+.card h3{overflow-wrap:anywhere}
 .left{margin:8px 0 0;padding-left:20px;display:grid;gap:10px;max-width:64ch;overflow-wrap:anywhere}
 .pairs{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}.pairs li{display:flex;gap:14px;align-items:center}
 .swatch{flex:none;width:56px;height:44px;border:1px solid var(--line);border-radius:3px;display:grid;place-items:center}.swatch span{width:28px;height:6px}

@@ -1422,7 +1422,9 @@ describe('the keyboard path (FR-36)', () => {
       const context = await browser.newContext({ viewport: { width, height: 900 } });
       try {
         const url = 'https://report.test/r/tok';
-        const body = render(sample({ keyboard: [walk(), walk({ pageUrl: `${SITE}a` })] }));
+        const body = render(
+          sample({ keyboard: [walk(), walk({ pageUrl: `${SITE}${'a'.repeat(60)}` })] }),
+        );
         await context.route('**/*', (route) =>
           route.request().url() === url
             ? route.fulfill({ contentType: 'text/html', body })
