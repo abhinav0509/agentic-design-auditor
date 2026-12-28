@@ -2,6 +2,7 @@
 export * from './ownership.ts';
 export * from './sandbox.ts';
 export * from './scan-html.ts';
+export * from './css-cause.ts';
 export * from './scanner.ts';
 export * from './sitemap.ts';
 export * from './url-safety.ts';
