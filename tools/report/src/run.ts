@@ -21,8 +21,8 @@ export type RunReportDeps = {
   /** The fix preview step (D-056): the fixes Beacon would make, from the URL alone. */
   preview?: { llm: LlmClient; ids: IdGen; /** At most this many fixes (FR-32). */ max?: number };
   /**
-   * Colours for faint text (FR-18): finds the lines behind it and suggests a colour for each. Off
-   * until its evaluation is done (docs/plans/contrast-fix.md, step 8).
+   * Colours for faint text (FR-18): finds the lines behind it and suggests a colour for each. The
+   * app and the command line turn it on (D-102).
    */
   colours?: boolean;
   /** The fix step (D-054): the fixer on the checkout of the repo that serves the site. */

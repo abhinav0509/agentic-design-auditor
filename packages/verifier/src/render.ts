@@ -81,10 +81,9 @@ export function render<T = undefined>(
   files: SiteFiles,
   page: string,
   inspect?: (p: Page) => Promise<T>,
-  view?: BrowserContextOptions,
 ) {
   const nothing = () => Promise.resolve();
-  const look = async (p: Page, _none: unknown, requested: Set<string>) => {
+  return withCheckoutPage(browser, files, page, nothing, async (p, _none, requested) => {
     await p.evaluate(axe.source);
     const results = await p.evaluate(() =>
       (window as unknown as { axe: typeof axe }).axe.run(document, { resultTypes: ['violations'] }),
@@ -94,8 +93,7 @@ export function render<T = undefined>(
     );
     const png = await p.screenshot({ fullPage: true, animations: 'disabled' });
     return { violations, png, requested, inspected: await inspect?.(p) };
-  };
-  return withCheckoutPage(browser, files, page, nothing, look, view);
+  });
 }
 
 /** Noise = pixels that differ between two unpatched renders; their tiles are masked from the diff. */

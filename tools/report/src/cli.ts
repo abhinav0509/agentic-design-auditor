@@ -84,7 +84,10 @@ try {
       token: () => randomBytes(32).toString('base64url'),
       ...(reviewer ? { reviewer } : {}),
       ...(planned.plan.previewFixes
-        ? { preview: { llm: liveModel('Fix previews').llm, ids: { uuid: () => randomUUID() } } }
+        ? {
+            colours: true,
+            preview: { llm: liveModel('Fix previews').llm, ids: { uuid: () => randomUUID() } },
+          }
         : {}),
     },
     planned.plan,

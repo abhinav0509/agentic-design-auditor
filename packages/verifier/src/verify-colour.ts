@@ -2,8 +2,8 @@
 // The verifier for a style sheet colour (FR-18, D-097). One line can colour text on many pages, so the
 // change is checked on every scanned page that loads the file, not only where text was faint.
 import axe from 'axe-core';
-import type { Browser, Page } from 'playwright';
-import { counts, diff, HARD_CAP, key, render, type SiteFiles } from './render.ts';
+import type { Browser, BrowserContextOptions, Page } from 'playwright';
+import { counts, diff, HARD_CAP, key, render, withCheckoutPage, type SiteFiles } from './render.ts';
 import type { VerifyReason } from './verify.ts';
 
 const RULE = 'color-contrast';
@@ -80,6 +80,35 @@ const inspect = (targets: string[]) => async (p: Page) => {
   return { texts, readable: new Set(readable), picture };
 };
 
+/** What a colour change could break, in another view: cheaper than every rule and a screenshot. */
+const colourProblems = (
+  browser: Browser,
+  files: SiteFiles,
+  page: string,
+  view: BrowserContextOptions,
+) =>
+  withCheckoutPage(
+    browser,
+    files,
+    page,
+    () => Promise.resolve(),
+    async (p) => {
+      await p.evaluate(axe.source);
+      const targets = await p.evaluate(
+        async (rules) =>
+          (
+            await (window as unknown as { axe: typeof axe }).axe.run(document, {
+              runOnly: rules,
+              resultTypes: ['violations'],
+            })
+          ).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${String(n.target[0])}`)),
+        [RULE, 'link-in-text-block'],
+      );
+      return new Set(targets);
+    },
+    view,
+  );
+
 type Texts = { colour: string; known: boolean }[];
 
 /** How many texts that were not flagged changed colour, or null when two plain loads already differ. */
@@ -134,9 +163,10 @@ export async function verifyColour(
       if (!flagged.has(k)) newViolations += Math.max(0, n - (was.get(k) ?? 0));
     const varies = [...before.requested].some((f) => VARIES.test(String(input.files[f] ?? '')));
     for (const view of varies ? OTHER_VIEWS : []) {
-      const old = counts((await render(browser, input.files, page, undefined, view)).violations);
-      const now = counts((await render(browser, patched, page, undefined, view)).violations);
-      for (const [k, n] of now) newViolations += Math.max(0, n - (old.get(k) ?? 0));
+      const [old, now] = await Promise.all(
+        [input.files, patched].map((files) => colourProblems(browser, files, page, view)),
+      );
+      for (const target of now ?? []) if (!old?.has(target)) newViolations++;
     }
     const seen = await diff(browser, before.png, again.png, after.png);
     visualDiffRatio = Math.max(visualDiffRatio, seen.visualDiffRatio);

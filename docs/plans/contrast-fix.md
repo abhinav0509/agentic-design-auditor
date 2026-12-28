@@ -64,7 +64,7 @@ Each step starts with a failing test (CLAUDE.md), behind a flag until the last o
 5. **Done 2026-12-28 (D-097, `verify-colour.ts`). It also counts other text the line recolours. Nothing calls it yet. Verifier.** All flagged elements resolved, no new violations on any scanned page that uses the file, and before and after pictures.
 6. **Done 2026-12-28 (D-099, D-100). Risk, report, review and pull request.** New risk reason `colour_change`, the card above, and undo.
 7. **Done 2026-12-28 (D-101). Free check.** For this rule, use the rendered copy, which has the site's styles inlined (D-091). The served copy loses its style sheets, so the problem would not show up there.
-8. **Eval, then turn it on.** Update the README, the decision records and the public wording.
+8. **Done 2026-12-28 (D-102). Eval, then turn it on.** Update the README, the decision records and the public wording.
 
 ## Eval cases
 
@@ -74,7 +74,7 @@ Shop price, inherited colour, a shared variable, light text on dark, large text 
 
 ## What it will still not do
 
-- Hover, focus and dark theme colours. The scan does not see them, and the card must say so.
+- Hover and focus colours, or a dark theme switched on by a button. The scan does not see them, and the card must say so. A dark theme that follows the device is tested for new problems only (D-102).
 - React, Tailwind or other built sites as pull requests. They can get a suggestion in the free check only.
 - Icons and borders (WCAG 1.4.11).
 - Judge whether the new colour looks good. That is the reviewer's call.
