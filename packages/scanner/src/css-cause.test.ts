@@ -1,5 +1,6 @@
 // Which style sheet line sets a text's colour (FR-18, docs/plans/contrast-fix.md step 2). A found line
 // is proven: its value is swapped, the page loaded again, and the text must take the new colour.
+import { applyColour } from '@beacon/core';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { watchColours, type ColourCause } from './css-cause.ts';
@@ -162,6 +163,28 @@ describe('watchColours', { timeout: 60_000 }, () => {
       'https://cdn.test/x.css': `.a{color:${FAINT}}`,
     };
     expect(await causeOf(site)).toEqual({ stop });
+  });
+
+  it.each([
+    ['a byte order mark', `\uFEFF.a{color:${FAINT}}`],
+    ['CRLF lines and emoji', `/* 🫖 */\r\n/* 🫖 */ .a { color : ${FAINT} ; }`],
+    ['old Mac line ends', `p{margin:0}\r.a{color:${FAINT}}`],
+    ['a form feed', `p{margin:0}\f.a{color:${FAINT}}`],
+    ['comments and strings', `.b{content:"}/*"}.a{/* ; */color:/*x*/${FAINT}}`],
+    ['a variable', `:root{--c:${FAINT}}.a{color:var(--c)}`],
+    ['a space before a comma', `:root{--c:${FAINT}}.a{color:var( --c , red )}`],
+  ])('FR-18: the style sheet guard edits the line the browser found: %s', async (_name, css) => {
+    const site = { '/': doc(T), '/s.css': css };
+    const cause = await causeOf(site);
+    if (!cause || !('sheet' in cause)) throw new Error(`no line found: ${JSON.stringify(cause)}`);
+
+    const fixed = applyColour(css, cause, '#123456');
+
+    expect(fixed).not.toBeNull();
+    const colour = await on({ ...site, '/s.css': fixed ?? '' }, (page) =>
+      page.evaluate("getComputedStyle(document.querySelector('#t')).color"),
+    );
+    expect(colour).toBe('rgb(18, 52, 86)');
   });
 
   it('FR-18: a scan adds the line to each weak contrast issue, only when asked', async () => {
