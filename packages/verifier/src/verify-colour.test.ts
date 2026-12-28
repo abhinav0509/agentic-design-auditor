@@ -167,6 +167,34 @@ describe.concurrent('verifyColour', { timeout: 60_000 }, () => {
     expect(v.violationResolved).toBe(true);
   });
 
+  it.each([
+    ['the site’s own', '/kiln.jpg'],
+    ['another site’s', 'https://cdn.example/kiln.jpg'],
+  ])('FR-18: a picture that is not in the files (%s) does not push text away', async (_n, src) => {
+    // The Workshops page of the sample shop, cut down to what matters: a broken picture keeps its full
+    // width, so the price runs across the edge of the screen and axe cannot judge it.
+    const css = `* { box-sizing: border-box; }
+body { margin: 0; background: #f6f1e8; color: #2b2622; font: 17px / 1.6 Georgia, serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 40px; }
+img { max-width: 100%; height: auto; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+.price { color: #a8643a; }`;
+    const body = `<div class="split">
+<img src="${src}" width="960" height="720">
+<div>
+<p>Two hours on the wheel with one of our potters. Four people at a time, all clay and firing included. Your pieces are glazed and ready to collect three weeks later.</p>
+<p class="price" id="a">₹1,500 a person, all in</p>
+<img src="${src}" width="320" height="240">
+</div>
+</div>`;
+    const v = await run({
+      files: { ...SITE, 'shop.html': page(body), 'style.css': css },
+      texts: [{ page: 'shop.html', target: '#a' }],
+      patch: { path: 'style.css', after: fix(css) },
+    });
+    expect(v.status).toBe('passed');
+  });
+
   it('FR-18: a change that repaints the page is over the cap', async () => {
     const after = fix().replace('background:#f6f1e8', 'background:#ffffff');
     expect(await run({ patch: { path: 'style.css', after } })).toMatchObject({
