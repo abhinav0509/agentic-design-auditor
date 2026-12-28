@@ -1,7 +1,7 @@
 # Plan: keyboard check (FR-36, report only)
 
 - **Date:** 2026-12-28
-- **Status:** waiting for the owner's yes. No code has changed.
+- **Status:** built on 2026-12-28 (D-103), with the three suggested answers below. The demo shop has no planted keyboard problem yet.
 - **Goal:** Tenji moves through each page with the Tab key, as someone who cannot use a mouse does, and shows where that goes wrong. It fixes nothing.
 
 ## What a visitor to the report sees
@@ -23,7 +23,7 @@
 ## Staying safe on someone else's site
 
 - **Only two keys:** Tab and Shift+Tab. Never Enter, Space, Escape or arrow keys, and never a click.
-- **Nothing is sent.** From the first key press, the page may only load things. Every other kind of request, and any move to another page, is blocked and noted.
+- **Nothing is sent.** From the first key press, every request is blocked and noted, and so is any move to another page.
 - **Moving focus can still run the site's own code,** such as opening a menu or checking a field. That happens to any visitor who presses Tab. The path may then differ from the first picture, so Tenji notes it.
 - **Its own page load,** after the normal scan, so it cannot change the other results.
 - **A limit of 100 stops a page.** Past that, the report says the rest was not checked.
@@ -44,7 +44,7 @@ It also means the sample shop has no problem of this kind to show, as far as the
 
 Each starts with a failing test (CLAUDE.md), behind a switch until the last one.
 
-1. **Labelled cases first.** About 24 small pages, good and broken, labelled by hand before any code. Good ones include a dialog, tabs, a radio group, a skip link, a custom focus style on the parent, and a card whose link covers it.
+1. **Labelled cases first.** 39 small pages, good and broken, labelled by hand before any code. Good ones include a dialog, tabs, a radio group, a skip link, a custom focus style on the parent, and a card whose link covers it.
 2. **The walk.** Both directions, the stops, and a safe end. Misuse tests first: a page that submits, posts or moves away on focus must not succeed.
 3. **The four checks,** sorted into "problem" and "a person should check".
 4. **The path picture** and its list in words.

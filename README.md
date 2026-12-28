@@ -39,12 +39,15 @@ It works from start to finish on a small shop I set up for testing. On real site
 - Signed in with GitHub, you can prove a site is yours, connect its code, review the fixes and send them as a pull request.
 - It can fix six kinds of problem: faint text, missing image descriptions, missing form labels, a missing page language, a spoken name that leaves out the words on screen, and a name where none is allowed. It reports the rest without fixing them.
 - For faint text, it suggests the nearest readable shade of the same colour and changes one line of the style sheet. A person confirms every colour or types their own. It doesn't check hover or focus colours, or a dark theme switched on by a button.
+- It moves through each page with the Tab key and shows the path as numbered stops on a screenshot. It reports where the focus gets stuck or can't be seen, and controls it can't reach. It presses no other key, so it can't say whether a control works.
 - When a check can't decide, such as for text on top of a picture, the report lists it for a person to look at and doesn't count it as a problem.
 - If the AI service is down, Tenji still shows the problems and says it couldn't write the fixes this time.
 - It can only send fixes to sites made of plain HTML files.
 - When it asks a question, you can answer it on the review page, and it tries again with your answer.
 
 In its [latest test of fixes](docs/evals/2026-12-18-claude-opus-5-5-prompt-v4.md), all 36 fixes that were scored removed the problem without adding a new one, including 7 of the new name fixes. In the four cases where it should have asked, it asked. These are small pages made for testing, so the results say little about real sites yet.
+
+The keyboard check has [its own test](docs/evals/2026-12-28-keyboard-v1.md) too: 39 small pages, with no missed problems and no false alarms.
 
 Colours have [their own test](docs/evals/2026-12-28-contrast-v1.md): 25 small sites, each checked with its code and from its address alone. Tenji offered a working colour in all 10 where one line could safely change, and none in the other 15.
 

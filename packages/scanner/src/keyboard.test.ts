@@ -61,6 +61,15 @@ describe.concurrent('keyboard safety', { timeout: 60_000 }, () => {
     expect(r.stops.map((s) => s.target)).toEqual(['#a', '#b']); // the walk goes on
   });
 
+  it('FR-36: an empty window opened on focus is closed again', async () => {
+    const r = await check(
+      doc('<input id="a" onfocus="window.open()"><button id="b">Next</button>'),
+    );
+    expect(r.open).toBe(0);
+    expect(r.blocked).toBe(true);
+    expect(r.stops.map((s) => s.target)).toEqual(['#a', '#b']);
+  });
+
   it('FR-36: never presses a button, follows a link or types', async () => {
     const r = await check(
       doc(
