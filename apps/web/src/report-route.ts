@@ -84,11 +84,13 @@ export async function reportPage(
   review?: { actionBase: string; notice?: string },
 ): Promise<WebResponse> {
   const [input, expiresAt, sender] = await asApp(sql, link.orgId, async (tx) => {
-    const rows = await loadReportInput(tx, link.runId);
-    const name = await reportSender(tx, link.runId);
-    const [l] = await tx<{ expires_at: Date }[]>`
-      select expires_at from report_links where run_id = ${link.runId}
-        and token_hash = sha256(${token}::bytea)`;
+    const [rows, name, [l]] = await Promise.all([
+      loadReportInput(tx, link.runId),
+      reportSender(tx, link.runId),
+      tx<{ expires_at: Date }[]>`
+        select expires_at from report_links where run_id = ${link.runId}
+          and token_hash = sha256(${token}::bytea)`,
+    ]);
     return [rows, l?.expires_at ?? now, name] as const;
   });
   const html = renderReport(buildReport(input), {

@@ -11,8 +11,14 @@ export function asApp<T>(
   fn: (tx: TransactionSql) => Promise<T>,
 ): Promise<T> {
   return sql.begin(async (tx) => {
-    await tx.unsafe('set local role beacon_app');
-    if (org) await tx.unsafe(`select set_config('app.org_id', $1, true)`, [org]);
-    return fn(tx);
+    // Sent together with the first question, in this order on one connection, to save crossings to a
+    // far-away database (D-107). If the role or the org cannot be set, the transaction is broken and
+    // the database refuses every question after it, so nothing runs without them.
+    const [, , result] = await Promise.all([
+      tx.unsafe('set local role beacon_app'),
+      org ? tx`select set_config('app.org_id', ${org}, true)` : null,
+      fn(tx),
+    ]);
+    return result;
   }) as Promise<T>;
 }

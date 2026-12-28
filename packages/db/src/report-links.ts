@@ -51,12 +51,14 @@ export async function resolveReportLink(
   at: Date,
 ): Promise<{ orgId: string; runId: string } | null> {
   if (token === '') return null;
-  const [row] = await asApp(sql, null, async (tx) => {
-    await tx`select set_config('app.report_token_hash', ${hashOf(token)}, true)`;
-    return tx<{ org_id: string; run_id: string }[]>`
-      select org_id, run_id from report_links
-      where revoked_at is null and expires_at > ${at}`;
-  });
+  const [, [row]] = await asApp(sql, null, (tx) =>
+    Promise.all([
+      tx`select set_config('app.report_token_hash', ${hashOf(token)}, true)`,
+      tx<{ org_id: string; run_id: string }[]>`
+        select org_id, run_id from report_links
+        where revoked_at is null and expires_at > ${at}`,
+    ]),
+  );
   return row ? { orgId: row.org_id, runId: row.run_id } : null;
 }
 
@@ -160,80 +162,89 @@ export async function reportSender(tx: TransactionSql, runId: string): Promise<s
 }
 
 export async function loadReportInput(tx: TransactionSql, runId: string): Promise<ReportRows> {
-  const [run] = await tx<{ base_url: string; scanned_at: Date }[]>`
+  // Asked together: one wait for a far-away database, not one for each (D-107).
+  const [
+    [run],
+    pages,
+    issues,
+    reviewed,
+    flags,
+    proposals,
+    prs,
+    previews,
+    unwritten,
+    left,
+    unsafe,
+    keyboard,
+    undecided,
+    [seen],
+  ] = await Promise.all([
+    tx<{ base_url: string; scanned_at: Date }[]>`
     select s.base_url, coalesce(r.started_at, r.created_at) as scanned_at
-    from scan_runs r join sites s on s.id = r.site_id where r.id = ${runId}`;
-  if (!run) throw new Error(`no run ${runId}`);
-  const pages = await tx<{ url: string; error: string | null }[]>`
-    select url, scan_error as error from pages where run_id = ${runId} order by url`;
-  const issues = await tx<
-    (Omit<ReportRows['issues'][number], 'colors' | 'view'> & {
-      colors: ReportedIssue['colors'] | null;
-      view: string | null;
-    })[]
-  >`
+    from scan_runs r join sites s on s.id = r.site_id where r.id = ${runId}`,
+    tx<{ url: string; error: string | null }[]>`
+    select url, scan_error as error from pages where run_id = ${runId} order by url`,
+    tx<
+      (Omit<ReportRows['issues'][number], 'colors' | 'view'> & {
+        colors: ReportedIssue['colors'] | null;
+        view: string | null;
+      })[]
+    >`
     select p.url as "pageUrl", f.rule_id as "ruleId", f.actionable, f.impact, f.selector,
       f.html_snippet as html, f.help, f.tags, f.evidence->>'crop' as crop,
       f.evidence->>'view' as view, f.evidence->'colors' as colors
     from findings f join pages p on p.id = f.page_id
-    where f.run_id = ${runId} order by p.url, f.selector, f.rule_id`;
-  const reviewed = await tx<{ url: string }[]>`
-    select url from pages where run_id = ${runId} and reviewed_at is not null order by url`;
-  const flags = await tx<(ReviewFlagRow & { pageUrl: string })[]>`
+    where f.run_id = ${runId} order by p.url, f.selector, f.rule_id`,
+    tx<{ url: string }[]>`
+    select url from pages where run_id = ${runId} and reviewed_at is not null order by url`,
+    tx<(ReviewFlagRow & { pageUrl: string })[]>`
     select p.url as "pageUrl", r.candidate, r.kind, r.selector, r.current_text as text, r.reason,
       r.suggestion, r.crop
     from review_flags r join pages p on p.id = r.page_id
-    where r.run_id = ${runId} order by p.url, r.selector`;
-  const proposals = await tx<
-    {
-      id: string;
-      status: string;
-      payload: unknown;
-      announced_before: string | null;
-      announced_after: string | null;
-      edit_ops: { op: string; name?: string; value?: string }[] | null;
-      colors: ReportedIssue['colors'] | null;
-    }[]
-  >`
+    where r.run_id = ${runId} order by p.url, r.selector`,
+    tx<
+      {
+        id: string;
+        status: string;
+        payload: unknown;
+        announced_before: string | null;
+        announced_after: string | null;
+        edit_ops: { op: string; name?: string; value?: string }[] | null;
+        colors: ReportedIssue['colors'] | null;
+      }[]
+    >`
     select p.id, p.status, p.payload, p.announced_before, p.announced_after, p.edit_ops,
       f.evidence->'colors' as colors
     from proposals p join findings f on f.id = p.finding_id
     where p.run_id = ${runId}
       and (p.kind = 'patch' or (p.kind = 'needs_input' and p.status = 'awaiting_input'))
-    order by p.id`;
-  // The payload is checked against the contract, so the report never renders a malformed one.
-  const valid = proposals.flatMap((p) => {
-    const parsed = ProposalSchema.safeParse(p.payload);
-    return parsed.success ? [{ ...p, payload: parsed.data }] : [];
-  });
-  const prs = await tx<
-    { pr_number: number; pr_url: string; branch: string; proposal_ids: string[] }[]
-  >`
+    order by p.id`,
+    tx<{ pr_number: number; pr_url: string; branch: string; proposal_ids: string[] }[]>`
     select e.pr_number, e.pr_url, e.branch, e.proposal_ids from exports e
     where e.status = 'pr_open' and e.proposal_ids && (select coalesce(array_agg(id), '{}') from proposals where run_id = ${runId})
-    order by e.created_at`;
-  const previews = await tx<
-    (Omit<FixPreviewRow, 'colour'> & {
-      pageUrl: string;
-      colour: string | null;
-      beforeCrop: string | null;
-      colors: ReportedIssue['colors'] | null;
-    })[]
-  >`
+    order by e.created_at`,
+    tx<
+      (Omit<FixPreviewRow, 'colour'> & {
+        pageUrl: string;
+        colour: string | null;
+        beforeCrop: string | null;
+        colors: ReportedIssue['colors'] | null;
+      })[]
+    >`
     select pg.url as "pageUrl", v.rule_id as "ruleId", v.title, v.rationale, v.before_html as before,
       v.after_html as after, v.announced_before as "announcedBefore",
       v.announced_after as "announcedAfter", v.verified, v.crop,
       v.colour, v.before_crop as "beforeCrop", f.evidence->'colors' as colors
     from fix_previews v join findings f on f.id = v.finding_id join pages pg on pg.id = f.page_id
-    where v.run_id = ${runId} order by pg.url, v.created_at`;
-  const unwritten = await tx<{ rule_id: string }[]>`
+    where v.run_id = ${runId} order by pg.url, v.created_at`,
+    tx<{ rule_id: string }[]>`
     select (select f.rule_id from findings f
       where f.run_id = j.run_id and (f.fingerprint = j.fingerprint or f.cause_key = j.cause_key)
       limit 1) as rule_id
-    from fix_jobs j where j.run_id = ${runId} and j.status = 'failed' order by rule_id`;
-  // One entry a job, on the first page it was found. A run made from the code saves its questions as
-  // proposals instead, so it has neither a reason nor previews here.
-  const left = await tx<ReportRows['left']>`
+    from fix_jobs j where j.run_id = ${runId} and j.status = 'failed' order by rule_id`,
+    // One entry a job, on the first page it was found. A run made from the code saves its questions as
+    // proposals instead, so it has neither a reason nor previews here.
+    tx<ReportRows['left']>`
     select f.url as "pageUrl", f.rule_id as "ruleId", f.selector, f.html_snippet as html,
       j.left_reason as reason, j.left_note as note
     from fix_jobs j cross join lateral (
@@ -247,24 +258,31 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
       and not exists (select 1 from fix_previews v join findings g on g.id = v.finding_id
         where v.run_id = j.run_id
           and (g.fingerprint = j.fingerprint or g.cause_key = j.cause_key))
-    order by f.url, f.selector`;
-  const unsafe = await tx<ReportRows['left']>`
+    order by f.url, f.selector`,
+    tx<ReportRows['left']>`
     select distinct on (f.selector, f.html_snippet, f.evidence->'cause'->>'stop')
       p.url as "pageUrl", f.rule_id as "ruleId", f.selector, f.html_snippet as html,
       'colour_line' as reason, f.evidence->'cause'->>'stop' as note
     from findings f join pages p on p.id = f.page_id
     where f.run_id = ${runId} and f.evidence->'cause'->>'stop' is not null
-    order by f.selector, f.html_snippet, f.evidence->'cause'->>'stop', p.url`;
-  const keyboard = await tx<{ pageUrl: string; path: KeyboardPath }[]>`
+    order by f.selector, f.html_snippet, f.evidence->'cause'->>'stop', p.url`,
+    tx<{ pageUrl: string; path: KeyboardPath }[]>`
     select url as "pageUrl", keyboard as path from pages
-    where run_id = ${runId} and keyboard is not null order by url`;
-  const undecided = await tx<ReportRows['undecided']>`
+    where run_id = ${runId} and keyboard is not null order by url`,
+    tx<ReportRows['undecided']>`
     select p.url as "pageUrl", u.engine_rule as "ruleId", u.target as selector, u.html, u.help, u.reason
     from pages p, jsonb_to_recordset(p.undecided)
       as u(engine_rule text, target text, html text, help text, reason text)
-    where p.run_id = ${runId} order by p.url`;
-  const [seen] = await tx<{ views: boolean | null }[]>`
-    select bool_and(views) as views from pages where run_id = ${runId} and scan_error is null`;
+    where p.run_id = ${runId} order by p.url`,
+    tx<{ views: boolean | null }[]>`
+    select bool_and(views) as views from pages where run_id = ${runId} and scan_error is null`,
+  ]);
+  if (!run) throw new Error(`no run ${runId}`);
+  // The payload is checked against the contract, so the report never renders a malformed one.
+  const valid = proposals.flatMap((p) => {
+    const parsed = ProposalSchema.safeParse(p.payload);
+    return parsed.success ? [{ ...p, payload: parsed.data }] : [];
+  });
   return {
     views: seen?.views === true,
     keyboard: keyboard.map(({ pageUrl, path }) => ({ pageUrl, ...path })),
