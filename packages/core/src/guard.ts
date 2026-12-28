@@ -13,6 +13,9 @@ export const GUARD_REASONS = [
   'FORBIDDEN_ELEMENT',
   'INVALID_HTML',
   'MULTI_FILE',
+  'NOT_A_COLOUR',
+  'NOT_UTF8',
+  'OUTSIDE_POSITION',
   'PATCH_TOO_LARGE',
   'PATH_INVALID',
   'STRUCTURE_CHANGED',
@@ -76,9 +79,9 @@ const VALUE_OK: Record<string, (v: string) => boolean> = {
   role: (v) => v === 'img', // an icon that carries meaning may be named (FR-34)
 };
 
-const sha256 = (s: string) => `sha256:${createHash('sha256').update(s).digest('hex')}`;
+export const contentHash = (s: string) => `sha256:${createHash('sha256').update(s).digest('hex')}`;
 
-function safePath(path: string): boolean {
+export function safePath(path: string): boolean {
   if (path === '' || path.startsWith('/') || path.includes('\\') || /^[A-Za-z]:/.test(path)) {
     return false;
   }
@@ -205,7 +208,7 @@ export function guard(input: GuardInput): GuardResult {
 
   const file = input.files[0];
   if (file) {
-    if (sha256(file.before) !== input.baseHash) reasons.add('BASE_MISMATCH');
+    if (contentHash(file.before) !== input.baseHash) reasons.add('BASE_MISMATCH');
     if (file.before === file.after) reasons.add('EMPTY_PATCH');
     else compare(file.before, file.after, policy, reasons);
   }
