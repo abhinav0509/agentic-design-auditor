@@ -6,7 +6,7 @@ import type { EditOp } from './edit-ops.ts';
 import { changedLines } from './guard.ts';
 import type { Clock, IdGen } from './ports.ts';
 import { parseProposal, type Proposal } from './proposal.ts';
-import { classifyRisk, type RiskContext } from './risk.ts';
+import { classifyRisk, colourRisk, type RiskContext } from './risk.ts';
 import { initialStatus, type Status } from './state-machine.ts';
 
 /** The verifier's outcome for a patch it could reproduce (a subset of @beacon/verifier's result). */
@@ -28,6 +28,14 @@ export type BuildInput = {
   screenshots?: { before: string | null; after: string | null };
   result:
     | (Common & { kind: 'patch'; ops: EditOp[]; after: string; verification: VerificationOutcome })
+    /** A style sheet colour (FR-18, D-099): worked out by code, so there is no confidence to weigh. */
+    | (Omit<Common, 'confidence'> & {
+        kind: 'colour';
+        after: string;
+        /** Every scanned page, for the risk. */
+        pageUrls: string[];
+        verification: VerificationOutcome;
+      })
     | (Common & { kind: 'needs_input'; question: { text: string; options: string[] } })
     | (Common & { kind: 'decline' });
 };
@@ -38,6 +46,7 @@ const STANDARD_REFS: Record<string, string[]> = {
   'html-has-lang': ['WCAG 3.1.1'],
   'label-content-name-mismatch': ['WCAG 2.5.3'],
   'aria-prohibited-attr': ['WCAG 4.1.2'],
+  'color-contrast': ['WCAG 1.4.3'],
 };
 const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const CONTEXT_LINES = 3;
@@ -98,13 +107,15 @@ export function buildProposal(
 ): { proposal: Proposal; status: Status } {
   const { result: r, finding, file } = input;
   const now = deps.clock.now();
-  const patch = r.kind === 'patch' ? unifiedDiff(file.path, file.source, r.after) : null;
+  const changes = r.kind === 'patch' || r.kind === 'colour';
+  const confidence = r.kind === 'colour' ? 1 : r.confidence;
+  const patch = changes ? unifiedDiff(file.path, file.source, r.after) : null;
   const proposal = parseProposal({
     schema_version: '1.0',
     proposal_id: deps.ids.uuid(),
     run_id: input.runId,
     agent: input.agent,
-    kind: r.kind,
+    kind: r.kind === 'colour' ? 'patch' : r.kind,
     title: r.title,
     rationale: r.rationale,
     rule: {
@@ -120,40 +131,47 @@ export function buildProposal(
     },
     change: patch && { format: 'unified_diff', diff: patch.diff, stats: patch.stats },
     risk:
-      r.kind === 'patch'
+      r.kind === 'colour'
         ? {
-            ...classifyRisk({
-              ruleId: finding.ruleId,
-              ops: r.ops,
-              changedLines: changedLines(file.source, r.after),
-              context: { ...input.context, visualDiffRatio: r.verification.visualDiffRatio },
-              confidence: r.confidence,
+            ...colourRisk({
+              pageUrls: r.pageUrls,
+              visualDiffRatio: r.verification.visualDiffRatio,
             }),
             reversible: true,
           }
-        : null,
-    confidence: r.confidence,
+        : r.kind === 'patch'
+          ? {
+              ...classifyRisk({
+                ruleId: finding.ruleId,
+                ops: r.ops,
+                changedLines: changedLines(file.source, r.after),
+                context: { ...input.context, visualDiffRatio: r.verification.visualDiffRatio },
+                confidence: r.confidence,
+              }),
+              reversible: true,
+            }
+          : null,
+    confidence,
     evidence: {
       before_screenshot: shot(input.screenshots?.before),
       after_screenshot: shot(input.screenshots?.after),
       agent_trace_id: deps.ids.uuid(),
     },
     base: { commit_sha: file.commitSha, content_hash: file.baseHash },
-    verification:
-      r.kind === 'patch'
-        ? {
-            violation_resolved: r.verification.violationResolved,
-            new_violations: r.verification.newViolations,
-            visual_diff_ratio: r.verification.visualDiffRatio,
-          }
-        : null,
+    verification: changes
+      ? {
+          violation_resolved: r.verification.violationResolved,
+          new_violations: r.verification.newViolations,
+          visual_diff_ratio: r.verification.visualDiffRatio,
+        }
+      : null,
     question: r.kind === 'needs_input' ? r.question : null,
     created_at: now.toISOString(),
     expires_at: new Date(now.getTime() + LIFETIME_MS).toISOString(),
   });
   // A failed verification (over the visual cap too) is never pending, whatever the counts say.
   const status =
-    r.kind === 'patch' && r.verification.status === 'failed'
+    changes && r.verification.status === 'failed'
       ? 'failed_verification'
       : initialStatus(proposal, { guardPassed: true });
   return { proposal, status };

@@ -43,14 +43,21 @@ export type ClaimedFixJob = { id: string; fingerprint: string; attempts: number 
 /**
  * Takes the oldest free job of a run, marks it running and leases it; null when none is free. A job
  * whose lease ran out (its worker died) is free again while it has attempts left. Colour jobs are
- * left alone: they edit a style sheet, which this worker cannot (FR-18, D-095).
+ * left alone unless asked for: they edit a style sheet, which the HTML worker cannot (D-095, D-099).
  */
 export async function claimFixJob(
   tx: TransactionSql,
   {
     runId,
     only,
-  }: { runId: string; /** Claim only these findings' jobs (FR-32). */ only?: string[] },
+    colour = false,
+  }: {
+    runId: string;
+    /** Claim only these findings' jobs (FR-32). */
+    only?: string[];
+    /** Claim colour jobs instead, for the worker that edits style sheets (D-099). */
+    colour?: boolean;
+  },
 ): Promise<ClaimedFixJob | null> {
   // A job that lost its last lease will never be claimed again; fail it so the run can finish.
   await tx`
@@ -61,7 +68,7 @@ export async function claimFixJob(
     update fix_jobs set status = 'running', attempts = attempts + 1,
       locked_until = now() + ${LEASE}::interval
     where id = (
-      select id from fix_jobs where run_id = ${runId} and cause_key is null
+      select id from fix_jobs where run_id = ${runId} and (cause_key is not null) = ${colour}
         and (${only ?? null}::text[] is null or fingerprint = any(${only ?? null}::text[]))
         and (status = 'queued'
           or (status = 'running' and locked_until < now() and attempts < ${MAX_ATTEMPTS}))

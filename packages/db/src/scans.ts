@@ -177,6 +177,8 @@ export async function loadFixJob(
 /** What a colour job works on: the line, and every faint text it styles on the scanned pages. */
 export type ColourJobInput = {
   cause: ColourLine;
+  /** Every page the scan opened, since the line may colour text where nothing was wrong. */
+  pages: string[];
   texts: {
     findingId: string;
     pageUrl: string;
@@ -197,8 +199,11 @@ export async function loadColourJob(
     order by p.url, f.selector`;
   const [first] = rows;
   if (!first) throw new Error(`no finding for colour job ${causeKey}`);
+  const pages = await tx<{ url: string }[]>`
+    select url from pages where run_id = ${runId} and scan_error is null order by url`;
   return {
     cause: first.cause,
+    pages: pages.map((p) => p.url),
     texts: rows.map(({ findingId, pageUrl, selector, colors }) => ({
       findingId,
       pageUrl,
