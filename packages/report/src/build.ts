@@ -241,6 +241,8 @@ const FIXABLE: Record<string, string[]> = {
   'html-has-lang': ['WCAG 3.1.1'],
   'label-content-name-mismatch': ['WCAG 2.5.3'],
   'aria-prohibited-attr': ['WCAG 4.1.2'],
+  'link-name': ['WCAG 2.4.4', 'WCAG 4.1.2'],
+  'button-name': ['WCAG 4.1.2'],
 };
 
 /** axe tags such as `wcag244` become "WCAG 2.4.4"; references only, never a claim. */

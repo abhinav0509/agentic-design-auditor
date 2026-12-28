@@ -39,9 +39,16 @@ const VERIFIED_RULES = new Set([
   'label',
   'label-content-name-mismatch',
   'aria-prohibited-attr',
+  'link-name',
+  'button-name',
 ]);
-/** A fix of these changes what assistive technology announces, so a person always looks (FR-34). */
-const NAME_RULES = new Set(['label-content-name-mismatch', 'aria-prohibited-attr']);
+/** A fix of these changes what assistive technology announces, so a person always looks (FR-34, FR-38). */
+const NAME_RULES = new Set([
+  'label-content-name-mismatch',
+  'aria-prohibited-attr',
+  'link-name',
+  'button-name',
+]);
 const GENERATED_TEXT_ATTRS = new Set(['alt', 'aria-label']);
 const SENSITIVE_PATH = /\b(?:checkout|cart|login|log-in|signin|sign-in|account|payment|pay)\b/i;
 const VISUAL_DIFF_THRESHOLD = 0.01;

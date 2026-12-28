@@ -29,6 +29,8 @@ export type RunReportDeps = {
   keyboard?: boolean;
   /** Look at each page on a small screen, with large text and in the dark theme too (FR-37). */
   views?: boolean;
+  /** Fix links and buttons with no name (FR-38). Off until a real test run says it is ready. */
+  names?: boolean;
   /** The fix step (D-054): the fixer on the checkout of the repo that serves the site. */
   fix?: {
     llm: LlmClient;
@@ -84,6 +86,7 @@ export async function runReport(
       causes: deps.colours === true,
       keyboard: deps.keyboard === true,
       views: deps.views === true,
+      names: deps.names === true,
     },
     { orgId, runId, urls: plan.urls },
   );

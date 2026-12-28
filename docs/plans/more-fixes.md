@@ -1,7 +1,7 @@
 # Plan: more fixes, one kind at a time (Stage 5)
 
 - **Date:** 2026-12-29
-- **Status:** waiting for the owner's yes. No code has changed.
+- **Status:** the owner agreed to the three suggested answers on 2026-12-29. 5a is built and switched off (D-106). It waits for a real test run, which costs AI credit. 5b and 5c have not started.
 - **Goal:** Tenji can fix links and buttons that have no name, and suggest clearer words for vague links. For heading order, this plan recommends **not** fixing it automatically.
 
 ## Who it helps
@@ -92,7 +92,7 @@ Each kind is its own small change behind a switch, with a failing test first (CL
 ## Risks
 
 - **A wrong name sounds right.** That is worse than no name, and no automated check can catch it. This is why a person confirms each one.
-- **The prompt changes,** so the older recorded answers have to be made again, and all earlier kinds retested. That is the main cost.
+- **The prompt changes,** which would make every older recorded answer stale. Avoided in 5a: the new instructions go only into requests about these two problems (D-106).
 - **More kinds compete for the free check's three places.** It still picks the most serious.
 
 ## Questions for the owner

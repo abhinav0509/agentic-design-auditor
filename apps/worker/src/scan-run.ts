@@ -76,6 +76,8 @@ export async function scanRun(
     keyboard?: boolean;
     /** Look at each page on a small screen, with large text and in the dark theme too (FR-37). */
     views?: boolean;
+    /** Links and buttons with no name are findings to fix (FR-38). */
+    names?: boolean;
   },
   { orgId, runId, urls }: { orgId: string; runId: string; urls: string[] },
 ): Promise<void> {
@@ -105,6 +107,7 @@ export async function scanRun(
         causes: deps.causes === true,
         keyboard: deps.keyboard === true,
         views: deps.views === true,
+        names: deps.names === true,
       });
     } catch (e) {
       // v1.0 §12.3: the page is listed as not scanned with its reason; the run goes on.

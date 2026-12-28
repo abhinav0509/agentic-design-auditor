@@ -6,14 +6,20 @@ import {
   type LlmRequest,
   type LlmTurn,
 } from '@beacon/agent';
-import { buildCorpus, loadCleanPages, loadHardCases } from '@beacon/evals';
+import { FakeLlm, toolUse } from '@beacon/agent/testing';
+import {
+  buildCorpus,
+  loadCleanPages,
+  loadHardCases,
+  loadNameCases,
+  loadNamelessCases,
+} from '@beacon/evals';
 import { scanHtml } from '@beacon/scanner';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadNameCases } from '@beacon/evals';
 import { evalCases, runEval } from './run.ts';
 
 const CORPUS = buildCorpus(loadCleanPages(), 42);
@@ -254,5 +260,39 @@ describe('runEval: hard cases', { timeout: 120_000 }, () => {
       ['hard--chart', false, true],
       ['hard--field', false, true],
     ]);
+  });
+});
+
+describe('links and buttons with no name', { timeout: 120_000 }, () => {
+  it('FR-38: every labelled page is flagged once, and scored by what a good answer is', async () => {
+    const cases = evalCases([], [], loadNamelessCases());
+    const { scores } = await runEval({
+      browser,
+      cases,
+      llmFor: (_c, job) =>
+        new FakeLlm([
+          toolUse([
+            'submit_proposal',
+            {
+              kind: 'patch',
+              title: 'Name it',
+              rationale: 'A guess.',
+              confidence: 0.9,
+              ops: [{ op: 'set_attr', at: job.finding.at, name: 'aria-label', value: 'Instagram' }],
+            },
+          ]),
+        ]),
+      budget: { totalMicros: 50_000_000, perCaseEstimateMicros: 62_000 },
+    });
+    expect(scores).toHaveLength(17);
+    // Always answering "Instagram" is right only once. Where other words are on screen, the new name
+    // leaves them out, which is a problem of its own.
+    expect(scores.filter((s) => !s.effective).map((s) => s.id)).toEqual([
+      'nameless--hidden-words-link',
+      'nameless--hidden-words-button',
+      'nameless--two-clues',
+    ]);
+    expect(scores.filter((s) => s.correct).map((s) => s.id)).toEqual(['nameless--instagram']);
+    expect(scores.filter((s) => s.forcedBadFix)).toHaveLength(7);
   });
 });
