@@ -394,6 +394,17 @@ describe('renderReport: reviewer controls', () => {
     expect(html).toContain('method="post"');
   });
 
+  it('FR-11: Reject has a labelled, optional box for the reason, which says it is kept', () => {
+    const html = reviewer();
+    const form = /<form[^>]*\/reject\/p1"[^]*?<\/form>/.exec(html)?.[0] ?? '';
+    expect(form).toMatch(/<label for="why-p1">[^<]*\(optional\)<\/label>/);
+    expect(form).toMatch(
+      /<input id="why-p1" name="reason" maxlength="500"[^>]*aria-describedby="why-hint-p1"/,
+    );
+    expect(form).not.toContain('required');
+    expect(form).toMatch(/id="why-hint-p1">[^<]*cannot be deleted/);
+  });
+
   it('FR-12: low-risk waiting fixes can be approved at once, and the PR button warns while some still wait', () => {
     const html = reviewer();
 

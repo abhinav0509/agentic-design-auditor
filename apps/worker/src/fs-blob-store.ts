@@ -2,7 +2,7 @@
 // replaces it at deploy time behind the same port.
 import { blobRef, parseBlobRef, type BlobStore } from '@beacon/core';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 export class FsBlobStore implements BlobStore {
@@ -31,5 +31,9 @@ export class FsBlobStore implements BlobStore {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw e;
     }
+  }
+
+  async delete(ref: string): Promise<void> {
+    await rm(join(this.root, parseBlobRef(ref)), { force: true });
   }
 }

@@ -66,6 +66,8 @@ export type ReviewDeps = {
 const MAX_EDIT = 1000;
 /** A reviewer's answer to a question: a sentence or two. */
 const MAX_ANSWER = 500;
+/** Why a fix was rejected: as long as an answer. */
+const MAX_REASON = 500;
 
 const TOKEN = '[A-Za-z0-9_-]{32,128}';
 const PAGE = new RegExp(`^/review/(${TOKEN})$`);
@@ -263,6 +265,8 @@ export async function handleReviewRequest(
     return redirect(token, done);
   }
   const action = m[2] === 'approve' ? 'approve' : 'reject';
+  const reason = (new URLSearchParams(req.body ?? '').get('reason') ?? '').trim();
+  if (action === 'reject' && reason.length > MAX_REASON) return badRequest;
   const proposalId = m[3] ?? '';
   const decided = await asApp(deps.sql, link.orgId, async (tx) => {
     const [p] = await tx<{ status: string; version: number }[]>`
@@ -273,7 +277,12 @@ export async function handleReviewRequest(
       proposalId,
       userId: operator,
       // One key per proposal version: a double-submitted form replays instead of failing.
-      input: { action, key: `review-${action}-v${String(p.version)}`, expectedVersion: p.version },
+      input: {
+        action,
+        key: `review-${action}-v${String(p.version)}`,
+        expectedVersion: p.version,
+        ...(action === 'reject' && reason ? { reason } : {}),
+      },
       at: now.toISOString(),
     });
     return true;

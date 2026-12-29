@@ -14,12 +14,14 @@ export const ERROR_CODES = [
   'NOT_FOUND',
   'PROPOSAL_EXPIRED',
   'SCAN_FAILED',
+  'SITE_BUSY',
   'STALE_PROPOSAL',
   'TOO_MANY_PAGES',
   'UNMAPPED_LOCAL_MISMATCH',
   'URL_NOT_ALLOWED',
   'USAGE_LIMIT',
   'VERSION_CONFLICT',
+  'WRONG_BLOB_STORE',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

@@ -1,6 +1,7 @@
 // Public API of @beacon/db. Test helpers are deliberately not exported.
 export * from './audit-export.ts';
 export * from './decisions.ts';
+export * from './delete-site.ts';
 export * from './exports.ts';
 export * from './kill-switch.ts';
 export * from './migrate.ts';
@@ -14,4 +15,5 @@ export * from './scans.ts';
 export * from './usage.ts';
 export * from './session.ts';
 export * from './sign-in.ts';
+export * from './site-results.ts';
 export * from './installations.ts';

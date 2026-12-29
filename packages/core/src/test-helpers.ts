@@ -31,4 +31,9 @@ export class InMemoryBlobStore implements BlobStore {
   get(ref: string): Promise<Uint8Array | null> {
     return Promise.resolve(this.blobs.get(parseBlobRef(ref)) ?? null);
   }
+
+  delete(ref: string): Promise<void> {
+    this.blobs.delete(parseBlobRef(ref));
+    return Promise.resolve();
+  }
 }
