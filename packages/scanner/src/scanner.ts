@@ -10,13 +10,14 @@ import { watchColours, type ColourCause } from './css-cause.ts';
 import { fieldHintsOf } from './field-hints.ts';
 import { headingsOf, type Heading } from './headings.ts';
 import { checkKeyboard, type KeyboardResult } from './keyboard.ts';
+import { languageOf } from './language.ts';
 import { openPage } from './open-page.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
 import { checkViews } from './views.ts';
 import { weakWordsOf } from './weak-words.ts';
 
 /** Change this whenever a check is added, removed or judges differently: two scans are compared by it (FR-48). */
-export const CHECKS_VERSION = 'checks-2026-12-30';
+export const CHECKS_VERSION = 'checks-2026-12-30b';
 
 export type RuleId =
   | 'html-has-lang'
@@ -390,9 +391,7 @@ export async function scanPageContent(
   const page = await context.newPage();
   try {
     const causesOf = options.causes ? await watchColours(page) : undefined; // before it loads
-    const response = await openPage(page, url);
-    if (!response) throw new Error(`no response for ${url}`);
-    const served = await response.text();
+    const served = await openPage(page, url);
     // Before axe and the crops, which outline elements in the page itself.
     const rendered = await renderedOf(page);
     // evaluate() goes through the devtools protocol, so a page CSP cannot block the injection.
@@ -406,6 +405,7 @@ export async function scanPageContent(
     const results = await page.evaluate(() =>
       (window as unknown as { axe: typeof axe }).axe.run(document, {
         resultTypes: ['violations', 'incomplete'],
+        rules: { 'css-orientation-lock': { enabled: true } }, // off by default in axe (FR-50)
       }),
     );
     // shortcut: iframe and shadow-DOM targets are nested arrays; MVP pages are static HTML.
@@ -458,7 +458,9 @@ export async function scanPageContent(
         if (cause) r.cause = cause;
       }
     }
-    const undecided = results.incomplete.flatMap((v) =>
+    // "Could not tell" here only means a style sheet was out of reach, on nearly every page.
+    const unsure = results.incomplete.filter((v) => v.id !== 'css-orientation-lock');
+    const undecided = unsure.flatMap((v) =>
       v.nodes.map((n) => ({
         engine_rule: v.id,
         target: String(n.target[0]),
@@ -484,7 +486,7 @@ export async function scanPageContent(
           help: 'Fields need a label that stays',
           tags: ['best-practice'],
         });
-    undecided.push(...(await weakWordsOf(page)));
+    undecided.push(...(await weakWordsOf(page)), ...(await languageOf(page)));
     // A page that cannot be walked still has its other results; the report says it was not checked.
     const walked = options.keyboard
       ? await checkKeyboard(context, url).catch((e: unknown) => {
