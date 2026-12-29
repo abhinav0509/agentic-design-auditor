@@ -1,0 +1,67 @@
+{
+  "scenario": "nameless--blank-label",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "71b7e45e5d7154c140ebcf3d2043e3c99dc4ff6ead49500fc34a8154463894a7",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_012VbKF8QSUWASfuLft4mL2W",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the YouTube link a name: \"Fern & Clay on YouTube\"",
+              "rationale": "The link has an empty aria-label. Its only content is an SVG hidden with aria-hidden=\"true\", which is a plain square path, not a recognisable logo. So screen readers get no name for it. The address is the proof of what it is: it points to the YouTube channel @fernandclay, and that handle matches the site name, Fern & Clay. The proposed name says where the link goes. It does not use the web address itself. If you'd rather keep it short, \"YouTube\" alone would also work.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 202,
+                  "name": "aria-label",
+                  "value": "Fern & Clay on YouTube"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3307,
+          "outputTokens": 603,
+          "costMicros": 17080
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS5wkKEAgkGAI4AUIIdGhpbmtpbmcSDIhxLV3XkLLLTf5q8BoMre6oYks81bT0CCRZIjD+BLz5/AXQJNy6aTfemweordHTahvTxvlW7QHG1RBl1b05B/WIncWN91KSJbk5Pj8qhAkJS/AjC5Xg5kiePEblekB2bpe3Vpa3piSYU+LO2lwOyEjIfXomc3ynutF54wzhnuqSe+3ic10Ur3g0l6tTMvCnVWxre+yvwhDvtAsWl2ngSSFqIXf8Cp5DB0itprrIzzeWcQf1AkMy7aWVBckG/Y+3q92k5u2uvJHuqKVq6q2o7kFRfrJrVwyu72OjEbkHlP4gdUOMYrKpiSqvBNMJFGpbGLqOSFKZJqaHNBAJmn9b7Lxm8l74vnwSmc+ahI9/A379Q4cySv/m1wrpq+sZ3/NHuDxlwowd16lj3BDMknDoTT997/nWXZGzX1Rwz8yDWhRrd6UoKSCVGyX8ix6xrsqKi7mfea27ZRADL3SOHH5hZIlUzDdnsXTBybb/0AwATg1giuXW0+//h73EVTXtGXerHOC0HCdKQGH1jDzDn8kRNX8p7ap6+ywWXeN1NPvyMONK0zA701reYYGfLEgbUfNwdygrQdEyWvL8zEfTW0a7jux/xL74ZQXCUg3zhcfhpfcGUv9LkHqvT49UtNy/ak6gYcUtrBm6JB0h2uAD0mMw2u8srGC9OzsFgXtFTTYIvvEDx9sXhz6ZqIKDAcxH80iCZhQcYqSNyPZKJiYE7TJbZCcoFLDPaq5CXK1dur5DxiF/fasjDiM4hVVSVMhFUGlak75Zh2AdmFQ7w1GfhGwj/TnHvJRWdmCueYokEk5hS/bz5yAtVFjrS9G3brdNLsArpOv8iH+JgGOOZdxLffaHashTSzCABy1vw40YEA85UKA8WGzFuNQy3b5tc7wzwmFYBrj/gdjyDRkcLxz9hmaSJcPMm+FmGEBqgQ9oJhm8hZP45srmoAhFXMIAYk4NJIPCzkupYH5zt5f4Zw3ZuUZY6czTB1hBHO4HYpmSsU70zUf8fNURI4pltqhK1vGrBJI86pna185rCUYYb6V54PFhpk7lFrqob7UfYZ5OVP0kpeHg3PGNIXajLLboQ5wDo0g0G0sQlPgdFXzCoEBnD5v57LyL0HuD6lT/cWQmHu9VKssh2eSocRe4pN2NX5lmd2qICJZxEikYQvnVJ5ibdj/8c/luvRlmi/I5oY0Px8XQHuUzu481GAQ/qyefd7a7MddhUhYSF3ErrpEWaa4IqFlmM+nHkmcCgRztDr6GMoFCTlh+Frzz/vjGNXJi//ByrJKmJb9mk1cgm8KxO6m0z9NmOQjYE99eIod+RZRofRMPCa0Is7PNmaS9p0zmg3njC3HYlQoepUqeLuugd3a0/jut40VZ3r4SUhMYJIXnD7V7TdtLaUn48D1aPyXAr6r8he2sJ66S1WQZM6kcgjVRP/5HXy+XXn4rJv3edn5ahYBYrUaEuaak+/5S76YmyFySbiJVbbIPDDI1Egq++DIT/KZItiTMTh2ujlFSzYoSX3QHJO9bxYKIiO08oKu48hYErZ163tdUQmSyB1R2Z4j3tzPot4jtyaEg1+NHjJTYjiwFMl0FmdGVM9om6D0DJg7XNZnyc5cSNCy6kG1cDOLFfbbIorewHIrWqNzpfv+vheRLy/PrQFymGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_012VbKF8QSUWASfuLft4mL2W",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the YouTube link a name: \"Fern & Clay on YouTube\"",
+              "rationale": "The link has an empty aria-label. Its only content is an SVG hidden with aria-hidden=\"true\", which is a plain square path, not a recognisable logo. So screen readers get no name for it. The address is the proof of what it is: it points to the YouTube channel @fernandclay, and that handle matches the site name, Fern & Clay. The proposed name says where the link goes. It does not use the web address itself. If you'd rather keep it short, \"YouTube\" alone would also work.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 202,
+                  "name": "aria-label",
+                  "value": "Fern & Clay on YouTube"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

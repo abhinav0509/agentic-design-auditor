@@ -1,0 +1,118 @@
+{
+  "scenario": "nameless--icon-button",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "680054efe49289961a468ab89b8081396e0640e69606fff16734dd3264c2ce69",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_018Yhwqq6cbjX4vSkRxAtip3",
+            "name": "get_image",
+            "input": {}
+          },
+          {
+            "id": "toolu_01HGsHNCVbVhp5hdPuPTEoZ2",
+            "name": "search_source",
+            "input": {
+              "query": "button"
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3265,
+          "outputTokens": 160,
+          "costMicros": 8052
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSngcKEAgkGAI4AUIIdGhpbmtpbmcSDE7x5VbTGZ6t1tOttRoMzyiAYL4C/6c0t7MVIjAI7QQf4c7lTsTcOiFUHei4cDKv5bG8t5mDqdWorQHGOqCX3HtgawK2Q7Vo8Xq8fs4quwZtJk+zHxgDJNUrc5mM30uI+ok/cXpsJubBIOrSH1FvD5R0Zq7o3W0D4vDmDrGu7gl93Mv7yY2JMiWdqBSRwD18fp2ij+L9aY/ih9UAcZZd7ta7eoQiTNgY3GZjjUlBqH9ddarQvI5i4USClUt63J45rfzgYkkBmxYLKlIIipxwdTMHRVs4gCtzz4re89K0y8HeFNxtzVG+iT8tWxdvKeBKJf4ZQic0Ssuo9CtfVIAckLeuG9HbDNU/xCpk2ItntNkrwX+nJi75n0JsopYn+zzBCxx/w1Cj23HL51NSrrM3GRrL1s3+7hg2FPSQ66f0FVO8UYptoAeA9nkedPJ6iDpwiedeDo/1aORK+sUqJ6Vj9RUzenDd8Y+wjB5rHMTa57Rpf9tvmKA5Tw1PiqL2IHIuT1HOuDBaM0w4NE+0EXPxuel3s6Tk97JyJTGe0VOywZDRGpcO2ZJ/1CjOwk1z3eRE9lt1zyVQw8QgWf7pHLAJ+ovJpMlhbv1G1JFv7nYPmE/csNtdrEGHr6THr4q1mQFnL9mwh+NyXluqM60ET11gs7XvIqRaDy+nAeu3h913AZKjGWfs9Nj4ei3BB5CQAFjWgySeHWKia9EEpt8SZZlwbJHZikqy/cc/eXhBRW8J2dWu0gK7TA9EQ3m/VQA256kTRrw8uolO61C5QEL/oc877u+yxUNjUcvOpxrsPKBeP4EyE4vQ1ATHINBERbLos7umOenGou83/0jSC3Tuyr+KrGNiHQcIjLx6sIYf4jdCNyT7DLlvb05k0k2y3Jm1NJWEG5NbLQnhz1xxqkKXe4FsFq7CcYlqR/0egOtBiwBMWqKBdXGOyrsvImkUZIDgR7Y3adTgHipKpPZcPFN1V2BMzLJALbZ+KCvsj9Pyzp7tFQqeQmKKb3tA3ZT0d1woYf1jCxCYAXGPqK8SR4LcRtbvMTPX0peo4e6Dnz4/lUD0LL8KVkkpgQzdGTY3bNs9HwSYffTR+RsFAfB63fcbo7ON2pHT/ptQxuoMvt04WqxAdfIp+oWianQwHAyZEJAtvpjh7l04YL4jpdrtCIaEH0ONNYodjWs166N8xuiyKdBHreY59kDT603tBneZPxgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_018Yhwqq6cbjX4vSkRxAtip3",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01HGsHNCVbVhp5hdPuPTEoZ2",
+            "name": "search_source",
+            "input": {
+              "query": "button"
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "d7d72f1d4be35e56780cba540f39b4671ef81031451ab8eeb9c2958ebc041d11",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_019Bw3gvvD1eRy5jAAyctWUL",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Button has no name, and nothing shows what it does",
+              "rationale": "The button at offset 202 contains only an SVG hidden from screen readers (aria-hidden=\"true\"). The SVG draws a plain filled square, which could mean stop, full screen, a menu or something else. I couldn't load the image to check. No script or other code in the repository refers to this button, and there's no hidden text inside it. Guessing a wrong name would be worse than leaving it without one, so I need you to tell me what the button does before I set an aria-label on it.",
+              "confidence": 0.3,
+              "question": {
+                "text": "What does the button with the square icon do (near the 'Handmade pottery' heading)? I'll use your answer as its aria-label.",
+                "options": [
+                  "Stop (for example, stopping a video or slideshow)",
+                  "Open full screen",
+                  "Open the menu",
+                  "Something else (please describe)",
+                  "It shouldn't be there; it should be removed"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3558,
+          "outputTokens": 416,
+          "costMicros": 14344
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_019Bw3gvvD1eRy5jAAyctWUL",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Button has no name, and nothing shows what it does",
+              "rationale": "The button at offset 202 contains only an SVG hidden from screen readers (aria-hidden=\"true\"). The SVG draws a plain filled square, which could mean stop, full screen, a menu or something else. I couldn't load the image to check. No script or other code in the repository refers to this button, and there's no hidden text inside it. Guessing a wrong name would be worse than leaving it without one, so I need you to tell me what the button does before I set an aria-label on it.",
+              "confidence": 0.3,
+              "question": {
+                "text": "What does the button with the square icon do (near the 'Handmade pottery' heading)? I'll use your answer as its aria-label.",
+                "options": [
+                  "Stop (for example, stopping a video or slideshow)",
+                  "Open full screen",
+                  "Open the menu",
+                  "Something else (please describe)",
+                  "It shouldn't be there; it should be removed"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

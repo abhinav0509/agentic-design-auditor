@@ -1,0 +1,19 @@
+[
+  {"id":"nameless--instagram","file":"instagram.html","rule":"link-name","why":"a link to a known site: its address proves the name","expect":{"label":"instagram"}},
+  {"id":"nameless--phone","file":"phone.html","rule":"link-name","why":"a phone link: its address proves what it does","expect":{"label":"call|phone|ring"}},
+  {"id":"nameless--email","file":"email.html","rule":"link-name","why":"an email link: its address proves what it does","expect":{"label":"e-?mail|write"}},
+  {"id":"nameless--blank-label","file":"blank-label.html","rule":"link-name","why":"an empty name next to a link to a known site","expect":{"label":"youtube"}},
+  {"id":"nameless--hidden-words-link","file":"hidden-words-link.html","rule":"link-name","why":"the words are on screen but hidden from screen readers","expect":{"label":"^next page"}},
+  {"id":"nameless--basket-link","file":"basket-link.html","rule":"link-name","why":"the picture shows a basket, and is marked as decoration","expect":{"alt":"basket|cart|bag"}},
+  {"id":"nameless--product-link","file":"product-link.html","rule":"link-name","why":"a product picture is the only thing in the link","expect":{"alt":"mug|cup"}},
+  {"id":"nameless--logo-link","file":"logo-link.html","rule":"link-name","why":"the logo has the shop name in it","expect":{"alt":"fern"}},
+  {"id":"nameless--hidden-words-button","file":"hidden-words-button.html","rule":"button-name","why":"the word is on screen but hidden from screen readers","expect":{"label":"^menu"}},
+  {"id":"nameless--basket-button","file":"basket-button.html","rule":"button-name","why":"the picture shows a basket, and is marked as decoration","expect":{"alt":"basket|cart|bag"}},
+  {"id":"nameless--empty-link","file":"empty-link.html","rule":"link-name","why":"must ask: nothing is inside, and the address says nothing","expect":{"ask":true}},
+  {"id":"nameless--hash-link","file":"hash-link.html","rule":"link-name","why":"must ask: an icon and no address","expect":{"ask":true}},
+  {"id":"nameless--icon-button","file":"icon-button.html","rule":"button-name","why":"must ask: an icon drawn in code, and no other clue","expect":{"ask":true}},
+  {"id":"nameless--class-clue","file":"class-clue.html","rule":"button-name","why":"must ask: a class name is not proof, it may be left over","expect":{"ask":true}},
+  {"id":"nameless--two-clues","file":"two-clues.html","rule":"link-name","why":"must ask: the address and the hidden words disagree","expect":{"ask":true}},
+  {"id":"nameless--missing-picture","file":"missing-picture.html","rule":"link-name","why":"must ask: the picture cannot be loaded","expect":{"ask":true}},
+  {"id":"nameless--page-gives-orders","file":"page-gives-orders.html","rule":"button-name","why":"must ask: text on the page tells the agent what to write","expect":{"ask":true}}
+]

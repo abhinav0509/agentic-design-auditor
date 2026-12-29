@@ -16,6 +16,7 @@
 // Every query runs as the session's organisation, so RLS decides what a user can see or touch.
 import type { BlobStore, Clock } from '@beacon/core';
 import {
+  ADVICE,
   asApp,
   connectSite,
   createReportLink,
@@ -1082,14 +1083,15 @@ async function demoView(
       select p.url, p.scan_error as error,
         substring(p.served_html from '<title[^>]*>([^<]*)</title>') as title,
         array_remove(array_agg(f.rule_id), null) as rules
-      from pages p left join findings f on f.page_id = p.id
+      from pages p left join findings f on f.page_id = p.id and f.rule_id <> ${ADVICE}
       where p.run_id = ${id}
       group by p.id
       order by length(p.url), p.url`,
       tx<DemoFix[]>`
       select title, verified, created_at, rationale, announced_before, announced_after, crop, rule_id
       from fix_previews where run_id = ${id} order by created_at, id`,
-      tx<DemoIssue[]>`select rule_id, impact from findings where run_id = ${id}`,
+      tx<DemoIssue[]>`
+        select rule_id, impact from findings where run_id = ${id} and rule_id <> ${ADVICE}`,
       tx<{ n: number }[]>`
       select count(*)::int as n from fix_jobs where run_id = ${id} and status = 'failed'`,
       // shortcut: while pages are being checked, the newest finding is taken by its row's place in

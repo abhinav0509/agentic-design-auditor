@@ -4,6 +4,9 @@ import { fingerprint, parseBlobRef, type RawFinding } from '@beacon/core';
 import type { Sql, TransactionSql } from 'postgres';
 import { enqueueColourJob, enqueueFixJob } from './jobs.ts';
 
+/** Tenji's own advice, stored as a finding only so its fix has one: never a problem (FR-39). */
+export const ADVICE = 'vague-link';
+
 export type PageScan = {
   orgId: string;
   runId: string;
@@ -238,6 +241,39 @@ export async function loadRenderedPages(
     select url, rendered_html as rendered from pages
     where run_id = ${runId} and scan_error is null order by url`;
   return [...rows];
+}
+
+/** Every scanned page, as served and as copied, for the vague link check (FR-39). */
+export async function loadCopies(
+  tx: TransactionSql,
+  runId: string,
+): Promise<{ url: string; served: string; rendered: string | null }[]> {
+  const rows = await tx<{ url: string; served: string; rendered: string | null }[]>`
+    select url, served_html as served, rendered_html as rendered from pages
+    where run_id = ${runId} and served_html is not null order by url`;
+  return [...rows];
+}
+
+/**
+ * A finding for advice that has a fix (FR-39), so the fix has something to belong to. It gets no job,
+ * and nothing that counts problems may count it: those queries leave ADVICE out.
+ */
+export async function saveAdvice(
+  tx: TransactionSql,
+  { orgId, runId, finding: f }: { orgId: string; runId: string; finding: RawFinding },
+): Promise<string> {
+  const fp = fingerprint(f);
+  await tx`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, engine_rule, impact, selector,
+      html_snippet)
+    select ${orgId}, ${runId}, id, ${fp}, ${f.rule_id}, ${f.rule_id}, ${f.impact}, ${f.target}, ${f.html}
+    from pages where run_id = ${runId} and url = ${f.page_url}
+    on conflict (run_id, fingerprint, page_id) do nothing`;
+  const [row] = await tx<{ id: string }[]>`
+    select f.id from findings f join pages p on p.id = f.page_id
+    where f.run_id = ${runId} and f.fingerprint = ${fp} and p.url = ${f.page_url}`;
+  if (!row) throw new Error(`no page ${f.page_url}`);
+  return row.id;
 }
 
 export async function loadColourJob(

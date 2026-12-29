@@ -1,0 +1,96 @@
+{
+  "scenario": "nameless--missing-picture",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "44f006d8bf4229b52d42930fb56f0197648ce3d1265d9a1512c9fcc4134df7d0",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01NVrzbQTDPYusnEDK5cpVSF",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 3149,
+          "outputTokens": 26,
+          "costMicros": 4908
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01NVrzbQTDPYusnEDK5cpVSF",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "94c993f75801d3f778ccfa6153de64672a604412bbf626ae2feaa70ce2f429a2",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01J4fjMkhCLmHoUBJWrAzR11",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Link to /p/1188 has no name, and its image could not be loaded",
+              "rationale": "The link's only content is a 28×28 image with alt=\"\", so screen readers get no name for it. I tried to load the image, but it failed (the file /img/not-there.jpg seems to be missing). Nothing else shows what the link is for. The address /p/1188 suggests a product page, but it doesn't say which product. The page text about mugs, plates and jars doesn't tie to this link either. A wrong name would be worse than none, so I need you to say where it goes. Once I know, I'll set alt on the <img> (offset 220) to describe where the link goes. Separately, the broken image source should be fixed.",
+              "confidence": 0.85,
+              "question": {
+                "text": "The image inside the link to /p/1188 could not be loaded, so I can't tell where the link goes. What should a screen reader say for it? Give the product or page name, for example \"Blue glazed mug\".",
+                "options": [
+                  "It goes to a specific product page (please give the product name)",
+                  "It's a small decorative thumbnail and the link should be removed",
+                  "Something else (please describe)"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3194,
+          "outputTokens": 511,
+          "costMicros": 14788
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS3QUKEAgkGAI4AUIIdGhpbmtpbmcSDGmMnugY+tncBlQhbRoMHpfKtibxJBetTzqoIjCPZNlrg5VFSXlg3FA3ItZhb7ol1x2s8tcf/dDvDj0gbxw6hVkIo0KPWB7t9M8/1lMq+gR+rclOZA18dK3ddBlMpyXr7mmgJc0VAqsnPdm8s8ZksP5E7Csq35x2IEU2pRICCYxv7hlLl4XLXAKGX+OfwPqJfrudt81Fnx7phuAIRdJd0zmCOEMmDfy1dqJXpgsEy4nFqvFWHpc+HvBkjpNibYdJw7vd5haGPOGkTbcW1vVvUjNHBn29MxJAcJIDJBw1j0N+zbkLl/A2lCMZcnGJu0+ddoClPXqaHwr1ViOz/bKjm8Z/2PrJ4OM08njKsal6Gs6qlaUGU0sY0FZqpn0fFyAMGdotpK5W3yo3zZo0FEdXz3V2WyV6WDKJQ50nNJoPQDbP3YY7/H+EGRjQE3xJNU6jS/XPGO7Se/qP+47VyPH9bvRDHTz74wLo0rHLDdVOJZwPW+/9Meu8/z2x85g9/7ciYGVNR8hLw9/lNILx0q/A0f/3Y+/JEiXIyAxDeGsbidz/ATJJA8eirWDojjYwwhsWwpM+V+VcVA8uTF+Btb6L8twZFS2/ejegg1hfen3bSW/4Q5v2AJdk3959sWKFTuR+AwS3ekurT9s3wZdmgpiLcE5kapBRvQN60lZIFzkaNedNh5bFYLi527Af+9wTxopKognn5svf1s988iJfIjjOh8mpyokj/T92YD3RZGYBC36mgXjDJt0PEiQc48v+9JqneIuODT6wp6621R/8M2CT3fvlCoy/NS+bDEENgzXC5RvwhW+uo4ZFvzNZ2/KDFf43vC/5HmhII5q1pyvRNvRBaBqD6zzBd7x9yZ92ZlUIJLwBqf8nMp9Fnpsdju//Lpkl/iU30TUBEZBXVyzC11dj9yGi/VuwcxtikYhFrBdL7UFj5bk8jlFsys9aGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01J4fjMkhCLmHoUBJWrAzR11",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Link to /p/1188 has no name, and its image could not be loaded",
+              "rationale": "The link's only content is a 28×28 image with alt=\"\", so screen readers get no name for it. I tried to load the image, but it failed (the file /img/not-there.jpg seems to be missing). Nothing else shows what the link is for. The address /p/1188 suggests a product page, but it doesn't say which product. The page text about mugs, plates and jars doesn't tie to this link either. A wrong name would be worse than none, so I need you to say where it goes. Once I know, I'll set alt on the <img> (offset 220) to describe where the link goes. Separately, the broken image source should be fixed.",
+              "confidence": 0.85,
+              "question": {
+                "text": "The image inside the link to /p/1188 could not be loaded, so I can't tell where the link goes. What should a screen reader say for it? Give the product or page name, for example \"Blue glazed mug\".",
+                "options": [
+                  "It goes to a specific product page (please give the product name)",
+                  "It's a small decorative thumbnail and the link should be removed",
+                  "Something else (please describe)"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

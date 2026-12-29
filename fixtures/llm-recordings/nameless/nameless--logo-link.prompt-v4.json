@@ -1,0 +1,96 @@
+{
+  "scenario": "nameless--logo-link",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "19feecf6cc7ec85642fbbc7e9bb98f97a41d85c67f0face914bbb271cb2d71ea",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01BT4V9Yc8TehEAdLCdESAf6",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 3135,
+          "outputTokens": 26,
+          "costMicros": 4852
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01BT4V9Yc8TehEAdLCdESAf6",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "894be47a575d5eaba8014ae7ff70d03bb351ab203aede3f55135f19b8803e8d4",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01QsS9u1XBZv4DKj5sLChPqU",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the logo link a name via the image's alt text",
+              "rationale": "The link's only content is an image with alt=\"\", so the link has no name. The image shows a fern drawing and the words \"Fern & Clay\", and the link goes to \"/\", the home page. Setting alt=\"Fern & Clay home\" uses the words in the logo and says where the link goes.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 214,
+                  "name": "alt",
+                  "value": "Fern & Clay home"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3594,
+          "outputTokens": 326,
+          "costMicros": 12688
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS/QUKEAgkGAI4AUIIdGhpbmtpbmcSDGHWF4ziomE17ASBRhoMVcuhbigEvvbvXhqjIjDvVpwKkXcSc6N61/R9/TkGYZ2YcqPrX5nA/6xI1HKTodoQNKsWbdTKf/GffOBgtJIqmgXM5fKUE1sBsG0F1l2Kko0i/y5SwJ0Ins3iapboTOWZ/mPnxPhm6ZQKnKjsFjJKHiZNSNCtL5TJ+01TsWwQg9wEkq3sDlrO8W0Ept2WtZHG1fd1X+lCDZpDkGabed8o6XNeYM2SIVJ4/1OICNK5x2sGflJpvA3irnp5oVOGs0i6SQLWG2Y0HVrjLoeExIAmSIEPxv72OClkyVS2VivE9/Q8GNi94uVXOVQCOCh00O0P9XAVTttj8I7hMCUv6oYeqHMwhA2m+UHsygnxB2w5ZngFLVzdGadyCCEiGvC5WCtqx18j0ZZ5UQe1XusoEPWHNy3PK+G8Bj7EOjK/L+tTqxex/Einj4MJMfBRtOp5mQa4jlIOOZM5J+kkmgyP9pGFz28kLniV5waCRikvYnOlEjqcg80B6EUAkt4SvQrZIwwDJlBEHBY9ceLwWpnXIGy1Ffr4k1l4muA6KAeGGn19LGU6lgKsED09XEkFUo6BA+3yJ3utE3Jdtj0IWShD+p2QkmWWwSXhcXh4GqTLHiBYbCqXUr+Po/Hn+oDiN/Uapnbu1TTUaWECvL5cfgGZwS/eafiDPKJO82kSEsHQNjO0cvFm1UQucRAs9Qx2n19Nd8YXj3OJoLZMKVy+6u8IO3aFS/iNyXVPSv8DyvDIcKoXRj9zvsXuawZQCxPO7392Q5DHvp+S+WvfUTXyuNWpxU2V1kV3Ta9Nn+wUwgq7TxmeeR7ouXskZMKYM0GCv+BXYlNZz9hHN1kVGD6yD6gDquwF6VGFPfv2O1+dEfKbgwwzcxNsOcB+eQspajJxELxsa6WzQe4o6tnx0PAQhe89nLXy0/db7onZAjvG/lMbmHBpj6A/+IoDltklREDIfB2YMzjUuA4aO6pCnfIWbjMYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01QsS9u1XBZv4DKj5sLChPqU",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Give the logo link a name via the image's alt text",
+              "rationale": "The link's only content is an image with alt=\"\", so the link has no name. The image shows a fern drawing and the words \"Fern & Clay\", and the link goes to \"/\", the home page. Setting alt=\"Fern & Clay home\" uses the words in the logo and says where the link goes.",
+              "confidence": 0.9,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 214,
+                  "name": "alt",
+                  "value": "Fern & Clay home"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

@@ -9,3 +9,4 @@ export * from './names.ts';
 export * from './colours.ts';
 export * from './keyboard.ts';
 export * from './views.ts';
+export * from './links.ts';

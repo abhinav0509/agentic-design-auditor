@@ -287,3 +287,123 @@ describe('guard fuzzing', () => {
     );
   });
 });
+
+describe('FR-38: links and buttons with no name (D-106)', () => {
+  const doc = (body: string) => `<!doctype html><html lang="en"><body>\n${body}\n</body></html>`;
+  const name = (rule: string, before: string, after: string) =>
+    check(rule, doc(after), doc(before));
+  const SVG = '<svg width="24" height="24"><path d="M3 3h18v18H3z"/></svg>';
+  const ICON = `<a href="https://www.instagram.com/fern">${SVG}</a>`;
+  const PICTURE = '<a href="/basket"><img src="b.png" alt=""></a>';
+  const BUTTON = `<button type="button">${SVG}</button>`;
+  const labelled = (s: string, label: string) => s.replace('>', ` aria-label="${label}">`);
+
+  it.each([
+    ['link-name', ICON, labelled(ICON, 'Fern on Instagram')],
+    ['link-name', PICTURE, PICTURE.replace('alt=""', 'alt="Basket"')],
+    ['button-name', BUTTON, labelled(BUTTON, 'Menu')],
+    ['link-name', labelled(ICON, ''), labelled(ICON, 'Instagram')],
+    [
+      'button-name',
+      '<button><span aria-hidden="true">Menu</span></button>',
+      '<button aria-label="Menu"><span aria-hidden="true">Menu</span></button>',
+    ],
+  ])('accepts %s: %#', (rule, before, after) => {
+    expect(name(rule, before, after)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it.each([
+    ['where the link goes', ICON.replace('/fern', '/evil'), 'ATTRIBUTE_NOT_ALLOWED'],
+    ['a role', ICON.replace('<a', '<a role="button"'), 'ATTRIBUTE_NOT_ALLOWED'],
+    ['a title', ICON.replace('<a', '<a title="Instagram"'), 'ATTRIBUTE_NOT_ALLOWED'],
+    ['words', ICON.replace('</a>', 'Instagram</a>'), 'TEXT_CHANGED'],
+  ] as const)('never changes %s', (_what, after, reason) => {
+    rejects(name('link-name', ICON, after), reason);
+  });
+
+  it.each(['link', 'Button', ' icon ', 'image', 'www.instagram.com', 'icon-search.svg', '/basket'])(
+    'refuses %j as a name: it says nothing, or is an address or a file name',
+    (label) => {
+      rejects(name('link-name', ICON, labelled(ICON, label)), 'VALUE_UNSAFE');
+      rejects(
+        name('link-name', PICTURE, PICTURE.replace('alt=""', `alt="${label}"`)),
+        'VALUE_UNSAFE',
+      );
+    },
+  );
+
+  it('an empty alt names nothing', () => {
+    const noAlt = PICTURE.replace(' alt=""', '');
+    rejects(name('link-name', noAlt, PICTURE), 'VALUE_UNSAFE');
+  });
+
+  it('only a link or button with no name of its own is touched', () => {
+    const words = '<a href="/x">Our mugs</a>';
+    rejects(name('link-name', words, labelled(words, 'Free delivery')), 'OUTSIDE_POSITION');
+    const named = labelled(ICON, 'Instagram');
+    rejects(name('link-name', named, labelled(ICON, 'Facebook')), 'OUTSIDE_POSITION');
+    const titled = ICON.replace('<a', '<a title="Instagram"');
+    rejects(name('link-name', titled, labelled(titled, 'Facebook')), 'OUTSIDE_POSITION');
+  });
+
+  it('only a picture inside such a link or button is touched', () => {
+    const loose = '<img src="b.png" alt="">';
+    rejects(name('link-name', loose, '<img src="b.png" alt="Basket">'), 'OUTSIDE_POSITION');
+    const beside = '<a href="/x"><img src="b.png" alt=""> Our mugs</a>';
+    rejects(
+      name('link-name', beside, beside.replace('alt=""', 'alt="Basket"')),
+      'OUTSIDE_POSITION',
+    );
+    rejects(
+      name('button-name', PICTURE, PICTURE.replace('alt=""', 'alt="Basket"')),
+      'OUTSIDE_POSITION',
+    );
+  });
+
+  it('changes one thing at a time', () => {
+    const two = `${ICON}\n${ICON}`;
+    const both = `${labelled(ICON, 'Instagram')}\n${labelled(ICON, 'Instagram')}`;
+    rejects(name('link-name', two, both), 'OUTSIDE_POSITION');
+  });
+});
+
+describe('FR-39: a vague link joined to its heading (D-108)', () => {
+  const doc = (body: string) => `<!doctype html><html lang="en"><body>\n${body}\n</body></html>`;
+  const CARD = '<h2>Glazing</h2>\n<p>Start here.</p>\n<a href="/g">Read more</a>';
+  const JOINED =
+    '<h2 id="glazing">Glazing</h2>\n<p>Start here.</p>\n<a href="/g" id="glazing-link" aria-labelledby="glazing-link glazing">Read more</a>';
+  const join = (after: string, before = CARD) => check('vague-link', doc(after), doc(before));
+
+  it('FR-39: accepts new ids and a name made of the link and the heading', () => {
+    expect(join(JOINED)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it('FR-39: accepts ids that were already there', () => {
+    const before = CARD.replace('<h2>', '<h2 id="h">').replace('<a ', '<a id="l" ');
+    const after = before.replace('id="l"', 'id="l" aria-labelledby="l h"');
+    expect(join(after, before)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it.each<[string, string, GuardReason]>([
+    ['the heading first, so the words on screen come second', JOINED.replace('"glazing-link glazing"', '"glazing glazing-link"'), 'OUTSIDE_POSITION'],
+    ['the heading alone', JOINED.replace('"glazing-link glazing"', '"glazing"'), 'OUTSIDE_POSITION'],
+    ['a third id', JOINED.replace('"glazing-link glazing"', '"glazing-link glazing glazing"'), 'OUTSIDE_POSITION'],
+    ['an id that is not there', JOINED.replace('"glazing-link glazing"', '"glazing-link gone"'), 'DANGLING_REFERENCE'],
+    ['a paragraph in place of the heading', JOINED.replace('<h2 id="glazing">', '<h2>').replace('<p>', '<p id="glazing">'), 'ATTRIBUTE_NOT_ALLOWED'],
+    ['ids and no name', CARD.replace('<h2>', '<h2 id="glazing">'), 'OUTSIDE_POSITION'],
+    ['new words', JOINED.replace('Read more', 'Read all'), 'TEXT_CHANGED'],
+    ['another address', JOINED.replace('/g', '/evil'), 'ATTRIBUTE_NOT_ALLOWED'],
+    ['a written name', CARD.replace('<a ', '<a aria-label="Glazing" '), 'ATTRIBUTE_NOT_ALLOWED'],
+  ])('FR-39: refuses %s', (_why, after, reason) => {
+    rejects(join(after), reason);
+  }); // prettier-ignore
+
+  it('FR-39: refuses to change an id that is there, a name that is there, or a second link', () => {
+    const own = CARD.replace('<h2>', '<h2 id="old">');
+    rejects(join(JOINED, own), 'ATTRIBUTE_NOT_ALLOWED');
+    const named = CARD.replace('<a ', '<a aria-label="Read more about glazing" ');
+    rejects(join(JOINED.replace('<a ', '<a aria-label="Read more about glazing" '), named), 'OUTSIDE_POSITION');
+    const two = `${CARD}\n<a href="/w">Read more</a>`;
+    rejects(join(`${JOINED}\n<a href="/w" id="w" aria-labelledby="w glazing">Read more</a>`, two), 'OUTSIDE_POSITION');
+  }); // prettier-ignore
+});

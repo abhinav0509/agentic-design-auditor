@@ -318,3 +318,38 @@ describe('scanPageContent', { timeout: 60_000 }, () => {
     });
   });
 });
+
+describe('links and buttons with no name (FR-38)', { timeout: 60_000 }, () => {
+  const svg = '<svg width="24" height="24"><path d="M3 3h18v18H3z"/></svg>';
+  const scan = async (body: string, names: boolean) => {
+    const c = await browser.newContext();
+    const at = 'https://names.test/';
+    const html = `<!doctype html><html lang="en"><head><title>t</title></head><body><main><h1>Shop</h1>${body}</main></body></html>`;
+    await c.route('**/*', (r) =>
+      r.request().url() === at ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort(),
+    );
+    await guardContext(c, () => Promise.resolve(['93.184.215.14']));
+    try {
+      return await scanPageContent(c, at, { names });
+    } finally {
+      await c.close();
+    }
+  };
+
+  it('FR-38: they are findings to fix only when asked for', async () => {
+    const body = `<a href="/x">${svg}</a><button type="button">${svg}</button>`;
+    const on = await scan(body, true);
+    expect(on.findings.map((f) => [f.rule_id, f.target])).toEqual([
+      ['button-name', 'button'],
+      ['link-name', 'a'],
+    ]);
+    expect((await scan(body, false)).findings).toEqual([]);
+  });
+
+  it('FR-38: a picture with no alt in a link gets one fix, for the picture', async () => {
+    const r = await scan('<a href="/mug"><img src="m.png"></a><a href="/jar"></a>', true);
+    expect(r.findings.map((f) => f.rule_id).sort()).toEqual(['image-alt', 'link-name']);
+    expect(r.findings.find((f) => f.rule_id === 'link-name')?.html).toContain('/jar');
+    expect(r.reported.map((x) => x.html).join()).toContain('/mug');
+  });
+});

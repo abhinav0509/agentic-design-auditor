@@ -17,6 +17,7 @@ import type { SiteFiles } from '@beacon/verifier';
 import type { Browser } from 'playwright';
 import { runColourJobs } from './colour-job.ts';
 import { endOf, failure, runFixJob } from './fix-job.ts';
+import { runVagueLinks } from './vague-links.ts';
 
 export type FixRunDeps = {
   sql: Sql;
@@ -27,6 +28,8 @@ export type FixRunDeps = {
   limits?: FixerLimits;
   /** Where the verifier's crops go (FR-10); without it proposals carry no screenshot. */
   blobs?: BlobStore;
+  /** Join vague links to a heading the page proves is theirs (FR-39). */
+  links?: boolean;
 };
 
 export async function runFixJobs(
@@ -79,5 +82,6 @@ export async function runFixJobs(
     }
   }
   if (!(await runColourJobs(deps, { orgId, runId, site }))) return;
+  if (deps.links && !(await runVagueLinks(deps, { orgId, runId, site }))) return;
   await app((tx) => tx`update scan_runs set status = 'ready' where id = ${runId}`);
 }

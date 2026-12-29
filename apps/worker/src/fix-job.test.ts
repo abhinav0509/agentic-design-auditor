@@ -208,3 +208,79 @@ describe('siteTools: read-only tools over the checkout', () => {
     expect(await tools.getDomSnippet()).toBe('<img src="/img/studio.jpg">');
   });
 });
+
+describe('a link or button with no name (FR-38)', { timeout: 60_000 }, () => {
+  const BASKET = readFileSync(new URL('icon-basket.png', IMAGES_DIR));
+  const page = (body: string) =>
+    `<!doctype html>\n<html lang="en">\n<head><title>Shop</title></head>\n<body>\n<main>\n<h1>Shop</h1>\n${body}\n</main>\n</body>\n</html>\n`;
+  const LINK = page('<a href="/basket"><img src="img/icon-basket.png" alt=""></a>');
+  const ICON = page('<button type="button"><svg width="24" height="24"></svg></button>');
+
+  async function run(source: string, llm: FakeLlm) {
+    const { findings, pageText } = await scanHtml(browser, URL_, source, { names: true });
+    const [finding] = findings;
+    if (!finding) throw new Error('the scan found nothing');
+    return runFixJob(
+      { browser, llm, clock, ids },
+      {
+        runId: RUN,
+        site: {
+          files: { 'about.html': source, 'img/icon-basket.png': new Uint8Array(BASKET) },
+          commitSha: 'abc1234',
+        },
+        page: { url: URL_, served: source, text: pageText },
+        finding,
+      },
+    );
+  }
+  const named = (at: number, name: string, value: string) => ({
+    kind: 'patch',
+    title: 'Name the link to the basket',
+    rationale: 'The picture shows a basket.',
+    confidence: 0.95,
+    ops: [{ op: 'set_attr', at, name, value }],
+  });
+
+  it('FR-38: the picture inside is shown to the model, and the tested fix waits for a person', async () => {
+    const llm = new FakeLlm([
+      toolUse(['get_image', {}]),
+      toolUse(['submit_proposal', named(LINK.indexOf('<img'), 'alt', 'Basket')]),
+    ]);
+    const result = await run(LINK, llm);
+
+    expect(result).toMatchObject({
+      kind: 'proposal',
+      status: 'pending',
+      announced: { after: expect.stringContaining('link "Basket"') as string },
+      proposal: {
+        rule: { id: 'link-name', standard_refs: ['WCAG 2.4.4', 'WCAG 4.1.2'] },
+        risk: { level: 'medium', reasons: ['generated_text', 'name_changed'] },
+        verification: { violation_resolved: true, new_violations: 0 },
+      },
+    });
+    expect(JSON.stringify(llm.calls[1])).toContain(BASKET.toString('base64').slice(0, 60));
+  });
+
+  it('FR-38: with nothing to prove the name, the question goes to a person', async () => {
+    const question = { text: 'What does this button do?', options: ['Open the menu', 'Search'] };
+    const ask = {
+      kind: 'needs_input',
+      title: 'Name this button',
+      rationale: 'The icon is drawn in code, and nothing else says what it does.',
+      confidence: 0.3,
+      question,
+    };
+    const result = await run(ICON, new FakeLlm([toolUse(['submit_proposal', ask])]));
+    expect(result).toMatchObject({ kind: 'proposal', status: 'awaiting_input' });
+  });
+
+  it('FR-38: a name that says nothing is stopped by the guard', async () => {
+    const llm = new FakeLlm([
+      toolUse(['submit_proposal', named(ICON.indexOf('<button'), 'aria-label', 'Button')]),
+    ]);
+    expect(await run(ICON, llm)).toMatchObject({
+      kind: 'no_proposal',
+      fixer: { kind: 'blocked', reasons: ['VALUE_UNSAFE'] },
+    });
+  });
+});

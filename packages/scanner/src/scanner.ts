@@ -11,7 +11,13 @@ import { checkUrl, guardResolver } from './url-safety.ts';
 import { checkViews } from './views.ts';
 
 export type RuleId =
-  'html-has-lang' | 'image-alt' | 'label' | 'label-content-name-mismatch' | 'aria-prohibited-attr';
+  | 'html-has-lang'
+  | 'image-alt'
+  | 'label'
+  | 'label-content-name-mismatch'
+  | 'aria-prohibited-attr'
+  | 'link-name'
+  | 'button-name';
 
 /**
  * axe rule -> Beacon rule. axe checks <select> under its own rule, which our label rule covers.
@@ -25,6 +31,12 @@ const ENGINE_RULES: Record<string, RuleId> = {
   'select-name': 'label',
   'label-content-name-mismatch': 'label-content-name-mismatch',
   'aria-prohibited-attr': 'aria-prohibited-attr',
+};
+
+/** Links and buttons with no name (FR-38, D-106): fixed only when `names` asks for it. */
+const NAMELESS_RULES: Record<string, RuleId> = {
+  'link-name': 'link-name',
+  'button-name': 'button-name',
 };
 
 export type Finding = {
@@ -348,6 +360,8 @@ export async function scanPageContent(
     keyboard?: boolean;
     /** Look at the page on a small screen, with large text and in the dark theme too (FR-37). */
     views?: boolean;
+    /** Links and buttons with no name are findings to fix, not only reported (FR-38). */
+    names?: boolean;
   } = {},
 ): Promise<PageContent> {
   const { url } = await checkUrl(rawUrl, guardResolver(context));
@@ -380,12 +394,30 @@ export async function scanPageContent(
       }));
     const findings: Finding[] = [];
     const reported: ReportedIssue[] = [];
+    // A picture with no alt inside a link is one cause: the fix for the picture names the link too.
+    const pictures = results.violations
+      .filter((v) => v.id === 'image-alt')
+      .flatMap((v) => v.nodes.map((n) => String(n.target[0])));
+    const holdsPicture = (target: string) =>
+      page.evaluate(
+        ([around, images]) => {
+          const el = document.querySelector(around);
+          return images.some((i) => el?.contains(document.querySelector(i)));
+        },
+        [target, pictures] as const,
+      );
     for (const v of results.violations) {
       const rule = ENGINE_RULES[v.id];
-      if (rule) findings.push(...nodesOf(v).map((n) => ({ ...n, rule_id: rule })));
-      else
+      const nameless = options.names ? NAMELESS_RULES[v.id] : undefined;
+      const rest = [];
+      for (const n of nodesOf(v))
+        if (rule) findings.push({ ...n, rule_id: rule });
+        else if (nameless && !(await holdsPicture(n.target)))
+          findings.push({ ...n, rule_id: nameless });
+        else rest.push(n);
+      if (rest.length)
         reported.push(
-          ...nodesOf(v).map((n, i) => ({
+          ...rest.map((n, i) => ({
             ...n,
             help: v.help,
             tags: v.tags,

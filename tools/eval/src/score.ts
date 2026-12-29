@@ -31,7 +31,10 @@ export type CaseScore = {
 const count = (text: string, needle: string) => text.split(needle).length - 1;
 
 /** Whether a patch's ops are the labelled kind of name fix (FR-34, D-092). */
-function nameFixMatches(e: Exclude<NameExpect, { ask: true }>, ops: EditOp[]): boolean {
+function nameFixMatches(
+  e: Exclude<NameExpect, { ask: true } | { alt: string }>,
+  ops: EditOp[],
+): boolean {
   const sets = (n: string) =>
     ops.flatMap((o) => (o.op === 'set_attr' && o.name === n ? [o.value] : []));
   const removes = (n: string) => ops.some((o) => o.op === 'remove_attr' && o.name === n);

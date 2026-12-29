@@ -1,0 +1,69 @@
+{
+  "scenario": "nameless--hash-link",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "651342607232ce9bdd18376863e799e57ca499dcc265d2a1816ff8278df1383f",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Q6SpBnGYfP3ihL9pjvSFET",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Icon-only link has no name and nothing shows what it does",
+              "rationale": "The link's only content is an SVG hidden from screen readers (aria-hidden=\"true\"). The SVG draws a plain filled square (path M3 3h18v18H3z), so the icon doesn't suggest a purpose. The href is \"#\", so the address gives no clue either. There's no hidden text inside the link. Nothing proves what the name should be, so I won't guess an aria-label. Once you tell me what it does, I'll set aria-label on the <a> at offset 202.",
+              "confidence": 0.85,
+              "question": {
+                "text": "What does this icon-only link (a plain square icon, href=\"#\") do or where does it go? I'll use your answer as its aria-label.",
+                "options": [
+                  "It's a placeholder or leftover and should be removed (needs a code change, not just an attribute)",
+                  "Open the shop or product catalogue",
+                  "Open the menu",
+                  "Something else (please give the exact name)"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3265,
+          "outputTokens": 503,
+          "costMicros": 14912
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQS5QYKEAgkGAI4AUIIdGhpbmtpbmcSDJKwhHHIFNLT4GBDsxoMr/VHhtby0Zn+nzaYIjAwdsYcgT/zSrXexewqGyEnkAUXtPX7F4Tkkx4t4YicyTJCZM6h71vkTo18XIdN7ccqggZgbNONIDbwhXrB0tTEaCO0pjFGIre5MdssWE02UI6wfVaKfp5yg/6qplU6yHTJGyc1G1zz6BAxi54OU/XRrqVL7ip4RhAP6h4HGaLGfHfEjADcfCurwj21c2kB51pjH3p05mwDoKwbgpow2LYK0fbJpbUcG5OdgN0+/6dsVSErv4I5woGVr0/LpFAUMDDLr28GFwMOpazNdD2dA2MyMayi8Gn2XQjVvSoIz0mQICHpewae1xRR8eLfQ5qQGPVwBZsZn2IEyc2bDyAj9l14+u5YXTdnPJUEU4HWbPTCGwvMr/wbpPH3IQw6I3sovegQba+Tj4yqwawCGcvL79M5Dr6UJkgrDAsif0eztjpyxrOFQ8xsil4SBYixsq6A5EyQfjA2OmNjSY6ZbeN/XmFkbnO4WYMoI2ft0CrAE0RtMeDxzZ2HQqTwASbZYuR9O5Fv0J8WoVBA4bbQPYb8kHZuPGAJbxixpnRI+aX3Z5E0teQz1uppaCcGNdJg27iMH9Z08WnXdJJpmfla9BMySPmghfLO/1Ph+LtQND7RHBQ4EPFiCQWzOvlTT7NkNOQ9R/TX3g5D+TnxAZf8NRAbTO2DH3D2miUkGBMDJQYH7JyKRp0D+B8FuynYZQo6qKDZI9sjUhPZnGscQdJFTr/7z7sDq1yXXoxYLz5T0/zrwoPnGdnpKuS+cP7ER16Red+UTIg+ovmTaJKbBz6qo8G00b2LekrOVZLRNfDW7WkwvQahtleurReAqmeWMy96PBZfx10VQH/FeWSMzhN77XFLwfQSSbbfW7amRhUa7/XSocp8K4bzdXvXlNYGoPh9hHuBeeLlC6D3Mn3/0bvEbFSgxTXQpkjVTsCMKGXAn/yNETaEUh7VuFqdwCgmYvMaANwJxkV1rroPDNBzd/lpI4LpNEohTisi/sNT6ZBHDNoSmIkmx0Xfbc64ST0hzfEGIjeSpzfTcR0ul23r3poUQlpU6DJnNOipljVZOxk97/BYC2Otg77qWVdXi4cMS4qoi26uQpFVqEiicBgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Q6SpBnGYfP3ihL9pjvSFET",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Icon-only link has no name and nothing shows what it does",
+              "rationale": "The link's only content is an SVG hidden from screen readers (aria-hidden=\"true\"). The SVG draws a plain filled square (path M3 3h18v18H3z), so the icon doesn't suggest a purpose. The href is \"#\", so the address gives no clue either. There's no hidden text inside the link. Nothing proves what the name should be, so I won't guess an aria-label. Once you tell me what it does, I'll set aria-label on the <a> at offset 202.",
+              "confidence": 0.85,
+              "question": {
+                "text": "What does this icon-only link (a plain square icon, href=\"#\") do or where does it go? I'll use your answer as its aria-label.",
+                "options": [
+                  "It's a placeholder or leftover and should be removed (needs a code change, not just an attribute)",
+                  "Open the shop or product catalogue",
+                  "Open the menu",
+                  "Something else (please give the exact name)"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

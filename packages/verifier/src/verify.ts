@@ -4,6 +4,7 @@
 // axe rule and diffs screenshots against the noise floor of two unpatched renders.
 import type { Browser, Page } from 'playwright';
 import { counts, diff, HARD_CAP, key, render, type SiteFiles } from './render.ts';
+import { VAGUE_LINK, verifyLink } from './verify-link.ts';
 
 export type { SiteFiles };
 export type VerifyReason = 'violation_not_resolved' | 'new_violations' | 'visual_diff_over_cap';
@@ -57,6 +58,7 @@ export async function verify(
   },
   options: { evidence?: boolean } = {},
 ): Promise<Verification> {
+  if (input.finding.engine_rule === VAGUE_LINK) return verifyLink(browser, input);
   const target = key({ rule: input.finding.engine_rule, target: input.finding.target });
   const shows = options.evidence ? (p: Page) => evidenceOf(p, input.finding.target) : undefined;
   const before = await render(browser, input.files, input.page, shows);

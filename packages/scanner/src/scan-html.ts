@@ -2,7 +2,7 @@
 // Scan an in-memory page (demo, evals, later the verifier's re-scan). Only the page itself is served;
 // every other request is aborted, so nothing on the page can reach the network.
 import type { Browser } from 'playwright';
-import { scanPage, type Finding } from './scanner.ts';
+import { scanPageContent, type Finding } from './scanner.ts';
 import { guardContext } from './url-safety.ts';
 
 // The page is served by routing, never fetched; this stands in for a public address for the guard.
@@ -12,6 +12,7 @@ export async function scanHtml(
   browser: Browser,
   url: string,
   html: string,
+  options: { names?: boolean } = {},
 ): Promise<{ findings: (Finding & { elementIndex: number })[]; pageText: string }> {
   const context = await browser.newContext();
   try {
@@ -21,7 +22,7 @@ export async function scanHtml(
         : route.abort(),
     );
     await guardContext(context, () => Promise.resolve(PUBLIC));
-    const findings = await scanPage(context, url);
+    const { findings } = await scanPageContent(context, url, options);
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'networkidle' });
     // Position of each target in document order, to find the same element in the source.
