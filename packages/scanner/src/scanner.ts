@@ -11,7 +11,7 @@ import { fieldHintsOf } from './field-hints.ts';
 import { headingsOf, type Heading } from './headings.ts';
 import { checkKeyboard, type KeyboardResult } from './keyboard.ts';
 import { languageOf } from './language.ts';
-import { openPage } from './open-page.ts';
+import { closePage, openPage } from './open-page.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
 import { checkViews } from './views.ts';
 import { weakWordsOf } from './weak-words.ts';
@@ -538,6 +538,6 @@ export async function scanPageContent(
       review,
     };
   } finally {
-    await page.close();
+    await closePage(page);
   }
 }

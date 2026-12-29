@@ -8,7 +8,7 @@ import type { BrowserContext, Page } from 'playwright';
 import { installPathOf, type PathOf } from './path-of.ts';
 import { whereOf, type ReportedIssue, type UndecidedCheck } from './scanner.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
-import { openPage } from './open-page.ts';
+import { closePage, openPage } from './open-page.ts';
 
 const NARROW = 'At 320 pixels wide';
 const ZOOMED = 'Zoomed to 200% on a laptop';
@@ -295,7 +295,7 @@ export async function checkViews(
       await page.evaluate(installPathOf);
       return page;
     } catch (e) {
-      await page.close();
+      await closePage(page);
       throw e;
     }
   };
@@ -312,7 +312,7 @@ export async function checkViews(
         if (png) r.png = png;
       }
     } finally {
-      await page.close();
+      await closePage(page);
     }
   };
 
@@ -336,7 +336,7 @@ export async function checkViews(
     });
     bigText = await wide.evaluate(readWords);
   } finally {
-    await wide.close();
+    await closePage(wide);
   }
 
   const lost = (words: [string, Words][], where: string, provable: boolean) => {

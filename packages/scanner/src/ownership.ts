@@ -4,6 +4,7 @@
 // caller's guarded browser context (D-017, D-020), so verification can never reach a private address.
 import type { BrowserContext, Page } from 'playwright';
 import { checkUrl, guardResolver } from './url-safety.ts';
+import { closePage } from './open-page.ts';
 
 export type OwnershipMethod = 'dns_txt' | 'meta_tag' | 'well_known_file';
 
@@ -22,7 +23,7 @@ async function pageText(
   const page = await context.newPage();
   const res = await page.goto(url, { timeout: TIMEOUT_MS }).catch(() => null);
   if (!res) {
-    await page.close();
+    await closePage(page);
     return null;
   }
   return { status: res.status(), page };
@@ -47,7 +48,7 @@ export async function verifyOwnership(
         .evaluateAll((els) => els.map((e) => e.getAttribute('content')));
       if (home.status === 200 && tags.includes(token)) return { ok: true, method: 'meta_tag' };
     } finally {
-      await home.page.close();
+      await closePage(home.page);
     }
   }
 
@@ -61,7 +62,7 @@ export async function verifyOwnership(
       const text = (await file.page.evaluate(() => document.body.innerText)).trim();
       if (file.status === 200 && text === token) return { ok: true, method: 'well_known_file' };
     } finally {
-      await file.page.close();
+      await closePage(file.page);
     }
   }
   return { ok: false };
