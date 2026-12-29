@@ -1,7 +1,7 @@
 # Plan: proof on three real sites (Stage 6, M3)
 
 - **Date:** 2026-12-29
-- **Status:** the owner agreed to the three suggested answers on 2026-12-29. Step 1, deleting a site's data, is built (D-110). It has not been used on the live database.
+- **Status:** the owner agreed to the three suggested answers on 2026-12-29. Step 1, deleting a site's data, is built (D-110). It has not been used on the live database. Step 2, the reason box and `pnpm site results`, is built (D-111). Step 3 has not started.
 - **Goal:** find out if Tenji's fixes hold up on sites it was not made for, and what it misses.
 - **Who does what:** the owner finds the people and sends every message. Tenji's builder prepares the kit and contacts nobody.
 

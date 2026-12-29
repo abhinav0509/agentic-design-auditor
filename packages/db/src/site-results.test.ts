@@ -159,7 +159,7 @@ it('FR-42: counts pages, problems and working fixes from the address alone, but 
         after_html, verified)
       values (${s.orgId}, ${s.runId}, ${verified ? f : await finding(s)}, 'image-alt', 't', 'r', '<img>', '<img>', ${verified})`;
   expect(await only(s)).toMatchObject({
-    pages: 3,
+    pages: 4, // one for each finding, and the broken one
     pagesFailed: 1,
     problems: 2,
     previews: 1,

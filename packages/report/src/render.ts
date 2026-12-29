@@ -403,6 +403,14 @@ function fixesSection(
 <input id="edit-${esc(id)}" name="value" value="${esc(e.value)}" maxlength="1000" required>
 <button type="submit" class="button secondary">Save and approve<span class="visually-hidden">: ${esc(title)}</span></button>
 </form>`;
+  // FR-11: the reason goes into the permanent log of decisions, so the box says so (D-111).
+  const rejectForm = (id: string, title: string) =>
+    `<form method="post" action="${esc(`${review?.actionBase ?? ''}/reject/${id}`)}" class="edit">
+<label for="why-${esc(id)}">Why reject this fix? (optional)</label>
+<input id="why-${esc(id)}" name="reason" maxlength="500" autocomplete="off" aria-describedby="why-hint-${esc(id)}">
+<p class="small" id="why-hint-${esc(id)}">This goes in the log of decisions, which cannot be deleted. Leave out names and private details.</p>
+<button type="submit" class="button secondary">Reject<span class="visually-hidden">: ${esc(title)}</span></button>
+</form>`;
   // FR-18: a reviewer may type another colour; it goes through the same checks before it is approved.
   const colourForm = (id: string, value: string, title: string) =>
     `<form method="post" action="${esc(`${review?.actionBase ?? ''}/edit/${id}`)}" class="edit">
@@ -432,7 +440,7 @@ ${announced}
 <p>${esc(f.rationale)}</p>
 ${
   review && f.status === 'pending'
-    ? `<div class="actions">${act(`approve/${f.id}`, f.colour ? 'Use this colour' : 'Approve', f.title, 'primary')}${act(`reject/${f.id}`, 'Reject', f.title, 'secondary')}</div>${f.edit ? editForm(f.id, f.edit, f.title) : ''}${f.colour ? colourForm(f.id, f.colour.after, f.title) : ''}`
+    ? `<div class="actions">${act(`approve/${f.id}`, f.colour ? 'Use this colour' : 'Approve', f.title, 'primary')}</div>${f.edit ? editForm(f.id, f.edit, f.title) : ''}${f.colour ? colourForm(f.id, f.colour.after, f.title) : ''}${rejectForm(f.id, f.title)}`
     : review && f.pr && (f.status === 'applied' || f.status === 'merged')
       ? `<div class="actions">${act(`undo/${f.id}`, 'Undo this fix', f.title, 'secondary')}</div>`
       : ''

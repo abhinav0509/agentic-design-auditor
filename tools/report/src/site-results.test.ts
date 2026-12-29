@@ -56,5 +56,7 @@ it('FR-42: never guesses a cost, and says when decisions belong on the sheet', (
 });
 
 it('FR-42: a reason cannot control the terminal it is printed in', () => {
-  expect(text({ rejected: [{ title: 'a\u001b[2J', reason: 'b\nc' }] })).not.toMatch(/\u001b|b\nc/);
+  const t = text({ rejected: [{ title: 'a\u001b[2J', reason: 'b\nc' }] });
+  expect(t).toContain('Rejected: a [2J: b c');
+  expect(t).not.toContain('\u001b');
 });
