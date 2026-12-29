@@ -193,7 +193,7 @@ describe('in a browser', () => {
     await page.close();
   }, 30_000);
 
-  it('FR-24: a reviewer sees three choices, and the forms open by keyboard', async () => {
+  it('FR-24: a reviewer sees Approve and the words to change, and Reject opens by keyboard', async () => {
     const fix: NonNullable<ReportInput['fixes']>[number] = {
       id: 'p1',
       status: 'pending',
@@ -227,16 +227,12 @@ describe('in a browser', () => {
       }),
     );
     const card = page.locator('#f0');
-    expect(await card.getByRole('button', { name: 'Approve' }).isVisible()).toBe(true);
-    for (const [choice, field] of [
-      ['Change it first', '#edit-p1'],
-      ['Reject', '#why-p1'],
-    ] as const) {
-      expect(await card.locator(field).isVisible()).toBe(false);
-      await card.locator('summary', { hasText: choice }).focus();
-      await page.keyboard.press('Enter');
-      expect(await card.locator(field).isVisible()).toBe(true);
-    }
+    expect(await card.getByRole('button', { name: /^Approve/ }).isVisible()).toBe(true);
+    expect(await card.locator('#edit-p1').isVisible()).toBe(true);
+    expect(await card.locator('#why-p1').isVisible()).toBe(false);
+    await card.locator('summary', { hasText: 'Reject it' }).focus();
+    await page.keyboard.press('Enter');
+    expect(await card.locator('#why-p1').isVisible()).toBe(true);
     await page.close();
   }, 30_000);
 

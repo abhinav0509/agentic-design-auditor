@@ -178,6 +178,7 @@ ul.plain li{margin:4px 0}
 @media (min-width:641px){.card.beside{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0 28px;align-items:start}.card.beside>div:only-child{grid-column:1/-1}.card.beside .where{margin:4px 0 0}.card.beside .where img{margin:0;max-height:260px;width:auto}.card.beside .announced{margin:14px 0 0}.card.beside .announced th{width:5.5rem}}
 .issues>.card.same{margin-top:-20px;border-top:1px solid var(--line);border-radius:0}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
+.choice .edit{margin:10px 0 18px}
 details.tree{margin-top:4px}details.tree summary{font-size:.85rem;font-weight:400;color:var(--ink-2)}
 @media (max-width:640px){.specimen{grid-template-columns:minmax(0,1fr);margin-top:24px}.specimen .plate{padding:14px}.specimen img{max-height:220px}.specimen figcaption{padding:20px 18px 22px}.card{padding:20px 18px 22px}.issues>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:40px}.route a{grid-template-columns:36px 1fr;gap:12px}.route .stop{width:34px;height:34px}.route .state{grid-column:2}.lede{font-size:1.1rem}}
 @page{margin:16mm 14mm}
@@ -539,7 +540,7 @@ ${announced}
 <p>${esc(f.rationale)}</p>
 ${
   review && f.status === 'pending'
-    ? `<div class="actions">${act(`approve/${f.id}`, f.colour ? 'Use this colour' : 'Approve', f.title, 'primary')}</div>${f.edit ? editForm(f.id, f.edit, f.title) : ''}${f.colour ? colourForm(f.id, f.colour.after, f.title) : ''}${rejectForm(f.id, f.title)}`
+    ? `<div class="actions">${act(`approve/${f.id}`, f.colour ? 'Use this colour' : 'Approve', f.title, 'primary')}</div>${f.edit ? editForm(f.id, f.edit, f.title) : ''}${f.colour ? colourForm(f.id, f.colour.after, f.title) : ''}<details class="choice"><summary>Reject it<span class="visually-hidden">: ${esc(f.title)}</span></summary>${rejectForm(f.id, f.title)}</details>`
     : review && f.pr && (f.status === 'applied' || f.status === 'merged')
       ? `<div class="actions">${act(`undo/${f.id}`, 'Undo this fix', f.title, 'secondary')}</div>`
       : ''
