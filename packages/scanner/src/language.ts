@@ -6,7 +6,7 @@ import type { UndecidedCheck } from './scanner.ts';
 
 // shortcut: eleven languages; a page marked with any other one is only checked by its script
 const COMMON: Record<string, string> = {
-  en: 'the and of to is you we that for are with this it be or your on from have can',
+  en: 'the and of to is you we that for are with this it be or your on from have can a as at an by',
   de: 'der die und das ist nicht mit sie wir für auf ein eine von zu den im uns es oder',
   fr: 'le la les et des est nous vous dans pour une un que sur du pas avec au en ou',
   es: 'el la los las y que de en un una para por con se su es del no más nos',
