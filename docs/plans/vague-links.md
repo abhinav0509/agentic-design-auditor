@@ -91,7 +91,7 @@ Each starts with a failing test. All of it stays behind a switch.
 ## Limits
 
 - **English phrases only** at first. Links in other languages still get the AI review's advice.
-- **The title proof needs the other page in the same scan.** The free check loads few pages, so it will mostly rely on the same-address proof.
+- **The title proof needs the other page in the same scan.** A scan covers up to 10 pages, so on a bigger site many links will need the same-address proof.
 - **The demo cannot show it.** The search found no vague links on the sample shop.
 - **How often it helps on real sites is not known.** The pilot sites in Stage 6 would tell us.
 
