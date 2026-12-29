@@ -922,22 +922,20 @@ async function demoRequest(
   const now = deps.clock.now();
   const fresh = deps.newToken ?? (() => `bv_${randomBytes(12).toString('hex')}`);
   const found = await asApp(deps.sql, demo.orgId, async (tx) => {
-    const [row] = await tx<SiteRow[]>`
-      select id, base_url, ownership_verified_at from sites
-      where id = ${demo.siteId} and deleted_at is null`;
-    return row
-      ? {
-          row,
-          token: await issueOwnershipToken(tx, { siteId: row.id, token: fresh() }),
-          fresh: await ownershipFresh(tx, { siteId: row.id, now }),
-          runs: await tx<RunRow[]>`
-            select id, status, started_at,
-              (select count(*)::int from pages p where p.run_id = scan_runs.id) as pages
-            from scan_runs
-            where site_id = ${row.id} and started_at is not null
-            order by started_at desc, id limit 10`,
-        }
-      : null;
+    const { siteId } = demo;
+    const [[row], shown, runs] = await Promise.all([
+      tx<SiteRow[]>`
+        select id, base_url, ownership_verified_at from sites
+        where id = ${siteId} and deleted_at is null`,
+      ownershipFresh(tx, { siteId, now }),
+      tx<RunRow[]>`
+        select id, status, started_at,
+          (select count(*)::int from pages p where p.run_id = scan_runs.id) as pages
+        from scan_runs
+        where site_id = ${siteId} and started_at is not null
+        order by started_at desc, id limit 10`,
+    ]);
+    return row ? { row, runs, fresh: shown } : null;
   });
   if (!found) return missing(null);
   const latest = found.runs.find((r) => r.status === 'ready');
@@ -968,7 +966,10 @@ async function demoRequest(
     }
     // The proof lapses after 30 days; the sample site keeps its tag, so the demo renews it itself.
     if (!found.fresh) {
-      const result = await deps.verifySite({ siteUrl: found.row.base_url, token: found.token });
+      const token = await asApp(deps.sql, demo.orgId, (tx) =>
+        issueOwnershipToken(tx, { siteId: demo.siteId, token: fresh() }),
+      );
+      const result = await deps.verifySite({ siteUrl: found.row.base_url, token });
       if (!result.ok) return to('/demo?done=demo_unavailable');
       await asApp(deps.sql, demo.orgId, (tx) =>
         recordOwnershipProof(tx, { siteId: found.row.id, at: now }),
@@ -1076,26 +1077,25 @@ async function demoView(
     const empty = { siteUrl, now, pages: [], fixes: [], bench: [], issues: [], unwritten: 0 };
     if (!shown || phase === 'starting') return { phase, elapsed: 0, ...empty };
     const id = shown.id;
-    const rows = await tx<(Omit<DemoPage, 'problems'> & { rules: string[] })[]>`
+    const [rows, fixes, issues, [failed], bench] = await Promise.all([
+      tx<(Omit<DemoPage, 'problems'> & { rules: string[] })[]>`
       select p.url, p.scan_error as error,
         substring(p.served_html from '<title[^>]*>([^<]*)</title>') as title,
         array_remove(array_agg(f.rule_id), null) as rules
       from pages p left join findings f on f.page_id = p.id
       where p.run_id = ${id}
       group by p.id
-      order by length(p.url), p.url`;
-    const pages = rows.map(({ rules, ...p }) => ({ ...p, problems: causesOf(rules) }));
-    const fixes = await tx<DemoFix[]>`
+      order by length(p.url), p.url`,
+      tx<DemoFix[]>`
       select title, verified, created_at, rationale, announced_before, announced_after, crop, rule_id
-      from fix_previews where run_id = ${id} order by created_at, id`;
-    const issues = await tx<DemoIssue[]>`select rule_id, impact from findings where run_id = ${id}`;
-    const [failed] = await tx<{ n: number }[]>`
-      select count(*)::int as n from fix_jobs where run_id = ${id} and status = 'failed'`;
-    // shortcut: while pages are being checked, the newest finding is taken by its row's place in
-    // the table (findings carry no time); give findings a created_at if this ever looks wrong.
-    const bench =
+      from fix_previews where run_id = ${id} order by created_at, id`,
+      tx<DemoIssue[]>`select rule_id, impact from findings where run_id = ${id}`,
+      tx<{ n: number }[]>`
+      select count(*)::int as n from fix_jobs where run_id = ${id} and status = 'failed'`,
+      // shortcut: while pages are being checked, the newest finding is taken by its row's place in
+      // the table (findings carry no time); give findings a created_at if this ever looks wrong.
       phase === 'fixing'
-        ? await tx<DemoBench[]>`
+        ? tx<DemoBench[]>`
             select crop, rule_id, page_url from (
               select distinct on (j.id) f.evidence->>'crop' as crop, f.rule_id, p.url as page_url,
                 j.locked_until
@@ -1108,12 +1108,14 @@ async function demoView(
             order by locked_until desc nulls last
             limit 3`
         : phase === 'scanning'
-          ? await tx<DemoBench[]>`
+          ? tx<DemoBench[]>`
               select f.evidence->>'crop' as crop, f.rule_id, p.url as page_url
               from findings f join pages p on p.id = f.page_id
               where f.run_id = ${id} and f.evidence ? 'crop'
               order by f.ctid desc limit 1`
-          : [];
+          : [],
+    ]);
+    const pages = rows.map(({ rules, ...p }) => ({ ...p, problems: causesOf(rules) }));
     const elapsed = active ? (now.getTime() - active.started_at.getTime()) / 1000 : 0;
     return { phase, elapsed, siteUrl, now, pages, fixes, bench, issues, unwritten: failed?.n ?? 0 };
   });
