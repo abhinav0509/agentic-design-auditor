@@ -251,3 +251,13 @@ it('FR-38: naming a link or button always needs a person: medium, and high insid
     );
   }
 });
+
+it('FR-39: joining a vague link to a heading always needs a person, and is high on a payment page (D-108)', () => {
+  const ops = [setAttr('id', 'g-link'), setAttr('aria-labelledby', 'g-link g')];
+  expect(classifyRisk(base({ ruleId: 'vague-link', ops, confidence: 1 }))).toEqual({
+    level: 'medium',
+    reasons: ['name_changed'],
+  });
+  const context = { ...base({}).context, pageUrl: 'https://studio.test/checkout' };
+  expect(classifyRisk(base({ ruleId: 'vague-link', ops, context })).level).toBe('high');
+});

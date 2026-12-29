@@ -366,3 +366,44 @@ describe('FR-38: links and buttons with no name (D-106)', () => {
     rejects(name('link-name', two, both), 'OUTSIDE_POSITION');
   });
 });
+
+describe('FR-39: a vague link joined to its heading (D-108)', () => {
+  const doc = (body: string) => `<!doctype html><html lang="en"><body>\n${body}\n</body></html>`;
+  const CARD = '<h2>Glazing</h2>\n<p>Start here.</p>\n<a href="/g">Read more</a>';
+  const JOINED =
+    '<h2 id="glazing">Glazing</h2>\n<p>Start here.</p>\n<a href="/g" id="glazing-link" aria-labelledby="glazing-link glazing">Read more</a>';
+  const join = (after: string, before = CARD) => check('vague-link', doc(after), doc(before));
+
+  it('FR-39: accepts new ids and a name made of the link and the heading', () => {
+    expect(join(JOINED)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it('FR-39: accepts ids that were already there', () => {
+    const before = CARD.replace('<h2>', '<h2 id="h">').replace('<a ', '<a id="l" ');
+    const after = before.replace('id="l"', 'id="l" aria-labelledby="l h"');
+    expect(join(after, before)).toEqual({ ok: true, reasons: [] });
+  });
+
+  it.each<[string, string, GuardReason]>([
+    ['the heading first, so the words on screen come second', JOINED.replace('"glazing-link glazing"', '"glazing glazing-link"'), 'OUTSIDE_POSITION'],
+    ['the heading alone', JOINED.replace('"glazing-link glazing"', '"glazing"'), 'OUTSIDE_POSITION'],
+    ['a third id', JOINED.replace('"glazing-link glazing"', '"glazing-link glazing glazing"'), 'OUTSIDE_POSITION'],
+    ['an id that is not there', JOINED.replace('"glazing-link glazing"', '"glazing-link gone"'), 'DANGLING_REFERENCE'],
+    ['a paragraph in place of the heading', JOINED.replace('<h2 id="glazing">', '<h2>').replace('<p>', '<p id="glazing">'), 'ATTRIBUTE_NOT_ALLOWED'],
+    ['ids and no name', CARD.replace('<h2>', '<h2 id="glazing">'), 'OUTSIDE_POSITION'],
+    ['new words', JOINED.replace('Read more', 'Read all'), 'TEXT_CHANGED'],
+    ['another address', JOINED.replace('/g', '/evil'), 'ATTRIBUTE_NOT_ALLOWED'],
+    ['a written name', CARD.replace('<a ', '<a aria-label="Glazing" '), 'ATTRIBUTE_NOT_ALLOWED'],
+  ])('FR-39: refuses %s', (_why, after, reason) => {
+    rejects(join(after), reason);
+  }); // prettier-ignore
+
+  it('FR-39: refuses to change an id that is there, a name that is there, or a second link', () => {
+    const own = CARD.replace('<h2>', '<h2 id="old">');
+    rejects(join(JOINED, own), 'ATTRIBUTE_NOT_ALLOWED');
+    const named = CARD.replace('<a ', '<a aria-label="Read more about glazing" ');
+    rejects(join(JOINED.replace('<a ', '<a aria-label="Read more about glazing" '), named), 'OUTSIDE_POSITION');
+    const two = `${CARD}\n<a href="/w">Read more</a>`;
+    rejects(join(`${JOINED}\n<a href="/w" id="w" aria-labelledby="w glazing">Read more</a>`, two), 'OUTSIDE_POSITION');
+  }); // prettier-ignore
+});

@@ -84,6 +84,11 @@ requirements:
       phase: 2,
       text: 'Fixes for links and buttons with no name; asks when nothing proves the name',
     }
+  - {
+      id: FR-39,
+      phase: 2,
+      text: 'Vague links joined to a heading the page proves is theirs; advice, never counted as a problem',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }
