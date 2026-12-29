@@ -169,6 +169,30 @@ describe('in a browser', () => {
     await page.close();
   }, 30_000);
 
+  it('FR-49: a fix waiting for a reviewer sits beside its picture too', async () => {
+    const fix: NonNullable<ReportInput['fixes']>[number] = {
+      id: 'p1',
+      status: 'pending',
+      title: 'Describe the studio photo',
+      rationale: 'The photo shows the studio at work.',
+      ruleId: 'image-alt',
+      pageUrl: SITE,
+      file: 'index.html',
+      diff: '-a\n+b',
+      risk: 'low',
+      announcedBefore: '- img',
+      announcedAfter: '- img "Potter"',
+      crop: crop('e'),
+    };
+    const page = await open(1440, html({ fixes: [fix] }));
+    const [picture, title] = await Promise.all(
+      ['#f0 img', '#f0 h3'].map((s) => page.locator(s).boundingBox()),
+    );
+    expect((picture?.x ?? 0) + (picture?.width ?? 0)).toBeLessThan(title?.x ?? 0);
+    expect(Math.abs((picture?.y ?? 0) - (title?.y ?? 0))).toBeLessThan(40);
+    await page.close();
+  }, 30_000);
+
   it('FR-49: printed, a dozen fixes do not leave half-empty sheets', async () => {
     const page = await open(1440, html({ previews: many }));
     const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
