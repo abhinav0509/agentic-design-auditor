@@ -238,9 +238,11 @@ Both rooms are flat with hairline edges. A card's edge is a 1px ring shadow (`0 
 
 **Register.** The right column of the live view: the clock, then the three steps (the current one has a yellow word and a breathing yellow dot), then pages with one yellow dot per problem, then repairs with a yellow tick once tested.
 
-**Route.** The report's first screen. Each stop is a row: the number, the problem in plain words, the page path, and where it stands. "Fix ready" is ink after a yellow dot.
+**First example.** The report's opening (D-117): one Sheet in two halves. On the left, the element's picture on a quiet plate (#e9e4d8), like a photograph laid down. On the right, its stop, what a screen reader says now, and what it says with the fix, set larger and bold. A failed fix is never shown here.
 
-**Report sheet.** A Sheet card with its stop at the top left. Inside a fix: the plain reason, the screen reader table in Tint, then "Show the change" folded away.
+**Route.** Directly under the first example. Each stop is a row: the number, the problem in plain words, the page path, and where it stands. "Fix ready" is ink after a yellow dot.
+
+**Report sheet.** A Sheet card with its stop at the top left. A fix has its picture on the left (220px) and its words on the right; fixes for the same problem join into one sheet with a hairline between them. Inside a fix: the plain reason, the screen reader table in Tint, then "Show the change" folded away.
 
 **Buttons.** Bold, fully round, 1.5px or 2px border.
 

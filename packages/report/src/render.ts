@@ -50,8 +50,9 @@ const pagePath = (url: string, siteUrl: string) => {
 };
 
 /** A link only for http(s) addresses; anything else is shown as text. */
-const pageLink = (url: string) =>
-  /^https?:\/\//i.test(url) ? `<a href="${esc(url)}">${esc(url)}</a>` : esc(url);
+const pageLink = (url: string) => linked(url, url);
+const linked = (url: string, words: string) =>
+  /^https?:\/\//i.test(url) ? `<a href="${esc(url)}">${esc(words)}</a>` : esc(words);
 
 const IMPACT_LABEL: Record<string, string> = {
   critical: 'Critical',
@@ -101,7 +102,7 @@ html{scroll-behavior:smooth}
 .issues{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:20px;counter-reset:stop}
 .card{position:relative;background:var(--label);color:var(--ink);border-radius:4px;padding:28px 32px 28px 96px;box-shadow:0 0 0 1px var(--line),0 12px 28px -22px rgba(27,26,23,.35);counter-increment:stop;scroll-margin-top:24px}
 .issues>.card[data-stop]::before{content:attr(data-stop) / ""}
-.issues>.card.same{margin-top:-12px}.issues>.card.same::before{content:none}
+.issues>.card.same::before{content:none}
 .card:has(h3:target){animation:arrive 1100ms var(--out)}
 @keyframes arrive{from{box-shadow:0 0 0 6px var(--yellow),0 12px 28px -22px rgba(27,26,23,.35)}to{box-shadow:0 0 0 1px var(--line),0 12px 28px -22px rgba(27,26,23,.35)}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card:has(h3:target){animation:none;outline:3px solid var(--ink);outline-offset:4px}.route a{transition:none}}
@@ -160,12 +161,28 @@ ol.outline .l2{margin-left:1.25em}ol.outline .l3{margin-left:2.5em}ol.outline .l
 ul.plain{padding-left:20px;color:var(--on-wall-2)}
 ul.plain li{margin:4px 0}
 .changes{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.changes h3{margin:0 0 8px}.changes ul{list-style:none;padding:0;margin:0}.changes .page{display:block}
-.do{border-left:4px solid #f2b630;padding:2px 0 2px 16px;margin:16px 0}.do p{margin:0}.do .snippet{white-space:pre-wrap;margin-top:10px}
+.do{background:var(--tint);border:1px solid #e6d7a8;border-radius:4px;padding:14px 16px;margin:16px 0}.do p{margin:0}.do .snippet{white-space:pre-wrap;margin-top:10px}
+/* The first example (FR-49): a photograph on the sheet, and what changes for the person. */
+.specimen{margin:32px 0 0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);background:var(--label);border-radius:4px;box-shadow:0 0 0 1px var(--line),0 12px 28px -22px rgba(27,26,23,.35);overflow:hidden}
+.specimen .plate{display:grid;gap:12px;align-content:center;justify-items:center;background:#e9e4d8;padding:20px;min-width:0}
+.specimen img{display:block;max-width:100%;max-height:300px;width:auto;height:auto;border-radius:2px;box-shadow:0 0 0 1px rgba(27,26,23,.18)}
+.specimen figcaption{padding:26px 28px;display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0}
+.specimen figcaption p{margin:0}
+.specimen .name{display:flex;gap:12px;align-items:center;font-weight:700}
+.specimen .stop{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--yellow);color:var(--ink)}
+.specimen dl{margin:0}.specimen dt{font-size:.9rem;color:var(--ink-2)}.specimen dd{margin:0 0 14px;font-size:1.15rem;line-height:1.4;overflow-wrap:anywhere}
+.specimen dd.after{margin:0;font-size:1.45rem;line-height:1.25;font-weight:800;letter-spacing:-.01em}
+/* A fix sits beside its picture, so a dozen can be read down the page. */
+.passed::before{content:"✓ " / "";font-weight:800;color:var(--ink)}.failed{font-weight:700}
+.card .passed,.card .failed{margin:4px 0 0}
+@media (min-width:641px){.card.beside{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0 28px;align-items:start}.card.beside>div:only-child{grid-column:1/-1}.card.beside .where{margin:4px 0 0}.card.beside .where img{margin:0;max-height:260px;width:auto}.card.beside .announced{margin:14px 0 0}.card.beside .announced th{width:5.5rem}}
+.issues>.card.same{margin-top:-20px;border-top:1px solid var(--line);border-radius:0}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
 details.tree{margin-top:4px}details.tree summary{font-size:.85rem;font-weight:400;color:var(--ink-2)}
-@media (max-width:640px){.card{padding:20px 18px 22px}.issues>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:40px}.route a{grid-template-columns:36px 1fr;gap:12px}.route .stop{width:34px;height:34px}.route .state{grid-column:2}.lede{font-size:1.1rem}}
-@media print{html,body{background:#fff;color:#000}h1,h2,main>section>h3{color:#000}.meta,.note,.small,ul.plain,footer,.lede,.route a,.route .page,.route .state,header.top p.sender{color:#333}
-header.top,.route,.route a,footer{border-color:#999}.route .stop{border:1px solid #000}.card{box-shadow:none;border:1px solid #999;break-inside:avoid}details>*:not(summary){display:block}}
+@media (max-width:640px){.specimen{grid-template-columns:minmax(0,1fr);margin-top:24px}.specimen .plate{padding:14px}.specimen img{max-height:220px}.specimen figcaption{padding:20px 18px 22px}.card{padding:20px 18px 22px}.issues>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:40px}.route a{grid-template-columns:36px 1fr;gap:12px}.route .stop{width:34px;height:34px}.route .state{grid-column:2}.lede{font-size:1.1rem}}
+@page{margin:16mm 14mm}
+@media print{.card.beside details{display:none}html,body{font-size:15px;background:#fff;color:#000}h1,h2,main>section>h3{color:#000}.meta,.note,.small,ul.plain,footer,.lede,.route a,.route .page,.route .state,header.top p.sender{color:#333}
+header.top,.route,.route a,footer{border-color:#999}.route .stop{border:1px solid #000}.card,.specimen{box-shadow:none;border:1px solid #999}.card.beside,.specimen,figure,table,.do,.pairs li,.route li{break-inside:avoid}h2,h3,.note,.chips{break-after:avoid}main.wrap{padding-top:24px}h2{margin-top:36px}.wrap{max-width:none;padding:0}details>*:not(summary){display:block}}
 `;
 
 /** The first screenshot of a kind of issue, shown open so a reader sees where it is (D-074). */
@@ -348,15 +365,21 @@ export function spoken(tree: string): string {
   return said.length ? said.join('; ') : tree;
 }
 
+/** What a screen reader says once the fix is in; decoration is skipped, which is not an empty name. */
+const spokenAfter = (a: { before: string; after: string }) =>
+  a.after.trim() === '' && /^\s*- img\b/.test(a.before)
+    ? 'Skipped, as decoration'
+    : spoken(a.after);
+
 const announcedTable = (a: {
   before: string;
   after: string;
 }) => `<table class="announced"><caption>What a screen reader announces</caption>
 <tr><th scope="row">Before</th><td>${esc(spoken(a.before))}</td></tr>
-<tr><th scope="row">After</th><td>${esc(a.after.trim() === '' && /^\s*- img\b/.test(a.before) ? 'Skipped, as decoration' : spoken(a.after))}</td></tr>
-</table>
-<details class="tree"><summary>The accessibility tree, for developers</summary>
-<code class="snippet">${esc(a.before)}</code><code class="snippet">${esc(a.after)}</code></details>`;
+<tr><th scope="row">After</th><td>${esc(spokenAfter(a))}</td></tr>
+</table>`;
+const treeOf = (a: { before: string; after: string }) =>
+  `<code class="snippet">${esc(a.before)}</code><code class="snippet">${esc(a.after)}</code>`;
 
 /** The text before and after a colour change, with both colour codes and contrasts (FR-18). */
 function colourPictures(
@@ -376,6 +399,7 @@ function colourPictures(
  */
 function previewsSection(
   previews: Report['previews'],
+  siteUrl: string,
   cropUrl: (ref: string) => string,
   stopOf: (rule: string) => number,
 ): string {
@@ -385,16 +409,22 @@ function previewsSection(
         p,
         i,
         all,
-      ) => `<li class="card${i > 0 && all[i - 1]?.rule !== undefined && stopOf(all[i - 1]?.rule ?? '') === stopOf(p.rule) ? ' same' : ''}" data-stop="${stopOf(p.rule) > 0 ? String(stopOf(p.rule)) : '•'}">
+      ) => `<li class="card${p.colour ? '' : ' beside'}${i > 0 && all[i - 1]?.rule !== undefined && stopOf(all[i - 1]?.rule ?? '') === stopOf(p.rule) ? ' same' : ''}" data-stop="${stopOf(p.rule) > 0 ? String(stopOf(p.rule)) : '•'}">
+${p.colour ? colourPictures(p.colour, p.crop, cropUrl) : p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy"></figure>` : ''}
+<div>
 <h3 id="p${String(i)}">${esc(p.title)}</h3>
-<ul class="chips" aria-label="Check"><li class="chip">${p.verified ? 'Checked on a copy of the live page' : 'Did not pass the check'}</li></ul>
+<p class="small${p.verified ? ' passed' : ' failed'}">${p.verified ? 'Checked on a copy of the live page' : 'Did not pass the check'}: ${linked(p.pageUrl, pagePath(p.pageUrl, siteUrl))}</p>
 <p>${esc(p.rationale)}</p>
-${p.colour ? `${colourPictures(p.colour, p.crop, cropUrl)}<p class="small">On ${pageLink(p.pageUrl)}.</p>` : p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy"><figcaption>On ${pageLink(p.pageUrl)}, outlined in yellow.</figcaption></figure>` : `<p class="small">On ${pageLink(p.pageUrl)}.</p>`}
 ${p.announced ? announcedTable(p.announced) : ''}
+<details>
+<summary>Show the code<span class="visually-hidden"> for ${esc(p.title)}</span></summary>
 <p class="small">${p.colour ? 'The style sheet now:' : 'The element now:'}</p>
 <code class="snippet">${esc(p.before)}</code>
 <p class="small">With the fix:</p>
 <code class="snippet">${esc(p.after)}</code>
+${p.announced ? `<p class="small">The accessibility tree, before and after:</p>\n${treeOf(p.announced)}` : ''}
+</details>
+</div>
 </li>`,
     )
     .join('\n');
@@ -486,7 +516,11 @@ function fixesSection(
   const items = fixes
     .map((f, i, all) => {
       const same = i > 0 && stopOf(all[i - 1]?.rule ?? '') === stopOf(f.rule);
-      const announced = f.announced ? announcedTable(f.announced) : '';
+      const announced = f.announced
+        ? `${announcedTable(f.announced)}
+<details class="tree"><summary>The accessibility tree, for developers</summary>
+${treeOf(f.announced)}</details>`
+        : '';
       return `<li class="card${same ? ' same' : ''}" id="f${String(i)}" data-stop="${stopOf(f.rule) > 0 ? String(stopOf(f.rule)) : '•'}">
 <h3 id="fix${String(i)}">${esc(f.title)}</h3>
 <ul class="chips" aria-label="Status and risk"><li class="chip">${esc(f.statusLabel)}</li>${f.riskLabel ? `<li class="chip">${esc(f.riskLabel)}</li>` : ''}</ul>
@@ -621,25 +655,26 @@ ${items}
 /** The Tab key's path (FR-36): a picture for those who can see it, and the same path in words. */
 function keyboardSection(paths: Report['keyboard'], cropUrl: RenderOptions['cropUrl']): string {
   const items = paths
-    .map(
-      (p) => `<li class="card">
+    .map((p) => {
+      const count = plural(p.stops.length, 'stop');
+      const on = `<span class="visually-hidden"> on ${esc(p.pageUrl)}</span>`;
+      const picture = p.picture
+        ? `<img src="${esc(cropUrl(p.picture))}" alt="The page with each stop numbered in order. The list below says the same in words." loading="lazy">`
+        : '';
+      const words = `<ol class="path">
+${p.stops.map((s) => `<li>${esc(s.kind)}, ${s.name ? `“${esc(s.name)}”` : 'with no name'}${s.notes.length ? `. <strong>${esc(s.notes.join('. '))}</strong>` : ''}</li>`).join('\n')}
+</ol>`;
+      const fold = (summary: string, inside: string) =>
+        `<details>\n<summary>${summary}${on}</summary>\n${inside}\n</details>`;
+      const quiet = p.complete && !p.blocked && p.stops.every((s) => s.notes.length === 0);
+      return `<li class="card">
 <h3>${pageLink(p.pageUrl)}</h3>
 ${p.stops.length === 0 ? '<p>The Tab key stops nowhere on this page.</p>' : ''}
 ${p.complete ? '' : '<p>Tenji stopped before the end of this page, so the rest was not checked.</p>'}
 ${p.blocked ? '<p>When the focus moved, the page tried to send something or open another page. Tenji stopped it, so the path may differ for a real visitor.</p>' : ''}
-${p.picture ? `<img src="${esc(cropUrl(p.picture))}" alt="The page with each stop numbered in order. The list below says the same in words." loading="lazy">` : ''}
-${
-  p.stops.length
-    ? `<details>
-<summary>Show the ${plural(p.stops.length, 'stop')} in words<span class="visually-hidden"> on ${esc(p.pageUrl)}</span></summary>
-<ol class="path">
-${p.stops.map((s) => `<li>${esc(s.kind)}, ${s.name ? `“${esc(s.name)}”` : 'with no name'}${s.notes.length ? `. <strong>${esc(s.notes.join('. '))}</strong>` : ''}</li>`).join('\n')}
-</ol>
-</details>`
-    : ''
-}
-</li>`,
-    )
+${p.stops.length === 0 ? picture : quiet ? fold(`${count}, nothing flagged`, `${picture}\n${words}`) : `${picture}\n${fold(`Show the ${count} in words`, words)}`}
+</li>`;
+    })
     .join('\n');
   return `<section aria-labelledby="keyboard">
 <h2 id="keyboard">Moving through the pages with a keyboard</h2>
@@ -689,6 +724,77 @@ ${items}
 </section>`;
 }
 
+/**
+ * One real barrier from the reader's own site, before the list (FR-49). A fix that passed its check and
+ * changes what is said is the best example, then a changed colour, then a barrier with no fix yet.
+ */
+function specimen(
+  report: Report,
+  previews: Report['previews'],
+  cropUrl: RenderOptions['cropUrl'],
+  stopOf: (rule: string) => number,
+): string {
+  const frame = (o: {
+    rule: string;
+    pictures: string;
+    words: string;
+    href: string;
+    link: string;
+  }) => {
+    const n = stopOf(o.rule);
+    const title = report.groups[n - 1]?.title ?? '';
+    return `<figure class="specimen">
+<div class="plate">${o.pictures}</div>
+<figcaption>
+<p class="name"><span class="stop" aria-hidden="true">${String(n)}</span>${esc(title)}</p>
+${o.words}
+<p><a href="${o.href}">${o.link}</a></p>
+</figcaption>
+</figure>`;
+  };
+  const shot = (ref: string, alt: string) => `<img src="${esc(cropUrl(ref))}" alt="${alt}">`;
+  const checked = (test: (p: Report['previews'][number]) => boolean) =>
+    previews.findIndex((p) => p.verified && p.crop && stopOf(p.rule) > 0 && test(p));
+
+  const heard = checked((p) => !p.colour && !!p.announced?.after.trim());
+  const h = previews[heard];
+  if (h?.crop && h.announced)
+    return frame({
+      rule: h.rule,
+      pictures: shot(h.crop, 'Part of the page, with the element outlined in yellow'),
+      words: `<dl><dt>A screen reader says now</dt><dd>${esc(spoken(h.announced.before))}</dd>
+<dt>With Tenji’s fix</dt><dd class="after">${esc(spokenAfter(h.announced))}</dd></dl>`,
+      href: `#p${String(heard)}`,
+      link: 'See this fix',
+    });
+
+  const seen = checked((p) => !!p.colour?.beforeCrop);
+  const c = previews[seen];
+  if (c?.crop && c.colour?.beforeCrop)
+    return frame({
+      rule: c.rule,
+      pictures:
+        shot(c.colour.beforeCrop, 'The text as it is now') +
+        shot(c.crop, 'The same text with the new colour'),
+      words: `<dl><dt>The contrast now</dt><dd>${String(c.colour.before.ratio)} to 1. It needs ${String(c.colour.before.needed)} to 1.</dd>
+<dt>With Tenji’s fix</dt><dd class="after">${String(c.colour.ratio)} to 1</dd></dl>`,
+      href: `#p${String(seen)}`,
+      link: 'See this fix',
+    });
+
+  const at = report.groups.findIndex((g) => g.instances.some((e) => e.crop));
+  const g = report.groups[at];
+  const ref = g?.instances.find((e) => e.crop)?.crop;
+  if (!g || !ref) return '';
+  return frame({
+    rule: g.rule,
+    pictures: shot(ref, 'Part of the page, with the element outlined in yellow'),
+    words: g.why ? `<p>${esc(g.why)}</p>` : '',
+    href: `#g${String(at)}`,
+    link: 'See what to change',
+  });
+}
+
 /** Fixes the AI service failed to write (FR-35): said plainly, so it never reads as "no fixes". */
 function unwrittenNote(report: Report): string {
   const n = report.unwritten.length;
@@ -703,6 +809,8 @@ function unwrittenNote(report: Report): string {
 
 export function renderReport(report: Report, options: RenderOptions): string {
   const site = host(options.siteUrl);
+  // A long address fills the first screen, so the line below the headline carries it (FR-49).
+  const long = site.length > 28;
   const t = report.totals;
   const flagged = report.groups.reduce((n, g) => n + g.count, 0);
   // One stop number per kind of issue, used by the route, its fix and the issue itself (D-076).
@@ -785,10 +893,10 @@ ${
 <h1>${
     t.issues === 0
       ? `Automated checks found nothing on ${esc(site)}`
-      : `${plural(report.groups.length, 'thing')} on ${esc(site)} that can stop people using it`
+      : `${plural(report.groups.length, 'thing')} on ${long ? 'this site' : esc(site)} that can stop people using it`
   }</h1>
 ${options.review?.notice ? `<p class="notice" role="status">${esc(options.review.notice)}</p>` : ''}
-<p class="meta">Scanned ${day(options.scannedAt)}, ${plural(t.pagesScanned, 'page')}. This link expires on ${day(options.expiresAt)}.</p>
+<p class="meta">${long && t.issues > 0 ? `${esc(site)}<br>` : ''}Scanned ${day(options.scannedAt)}, ${plural(t.pagesScanned, 'page')}. This link expires on ${day(options.expiresAt)}.</p>
 
 <section aria-label="Summary" class="opening">
 <p class="lede">Tenji opened ${plural(t.pagesScanned, 'page')} of the site and ran automated checks on each${report.review ? ' and an AI reviewer' : ''}.${
@@ -819,11 +927,12 @@ ${options.review?.notice ? `<p class="notice" role="status">${esc(options.review
       : ''
   }
 ${unwrittenNote(report)}
+${specimen(report, previews, options.cropUrl, stopOf)}
 ${route}
 <p class="note">${esc(report.coverage.summary)}</p>
 </section>
 
-${previews.length ? previewsSection(previews, options.cropUrl, stopOf) : ''}
+${previews.length ? previewsSection(previews, options.siteUrl, options.cropUrl, stopOf) : ''}
 
 ${report.questions.length ? questionsSection(report.questions, options.review) : ''}
 
