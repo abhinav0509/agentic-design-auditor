@@ -521,19 +521,20 @@ function fixesSection(
 <details class="tree"><summary>The accessibility tree, for developers</summary>
 ${treeOf(f.announced)}</details>`
         : '';
-      return `<li class="card${same ? ' same' : ''}" id="f${String(i)}" data-stop="${stopOf(f.rule) > 0 ? String(stopOf(f.rule)) : '•'}">
+      const beside = !f.colour && f.crop !== null;
+      return `<li class="card${beside ? ' beside' : ''}${same ? ' same' : ''}" id="f${String(i)}" data-stop="${stopOf(f.rule) > 0 ? String(stopOf(f.rule)) : '•'}">
+${
+  beside && f.crop
+    ? `<figure class="where"><img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy"></figure>`
+    : ''
+}
+<div>
 <h3 id="fix${String(i)}">${esc(f.title)}</h3>
 <ul class="chips" aria-label="Status and risk"><li class="chip">${esc(f.statusLabel)}</li>${f.riskLabel ? `<li class="chip">${esc(f.riskLabel)}</li>` : ''}</ul>
 <p class="small">On ${pageLink(f.pageUrl)}, in <code>${esc(f.file)}</code>.${
         f.pr ? ` <a href="${esc(f.pr.url)}">View pull request #${String(f.pr.number)}</a>` : ''
       }</p>
-${
-  f.colour
-    ? colourPictures(f.colour, f.crop, cropUrl)
-    : f.crop
-      ? `<img src="${esc(cropUrl(f.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy">`
-      : ''
-}
+${f.colour ? colourPictures(f.colour, f.crop, cropUrl) : ''}
 ${announced}
 <p>${esc(f.rationale)}</p>
 ${
@@ -549,6 +550,7 @@ ${
 <pre class="diff" tabindex="0" aria-label="The change to ${esc(f.file)}"><code>${esc(f.diff)}</code></pre></details>`
     : ''
 }
+</div>
 </li>`;
     })
     .join('\n');
