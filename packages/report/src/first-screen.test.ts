@@ -82,6 +82,67 @@ describe('the first screen', () => {
     expect(s).toContain('href="#p2"');
   });
 
+  it('FR-49: the example is the fix that tells a listener most, within the first kind of problem', () => {
+    const says = (words: string, c: string, ruleId = 'image-alt') =>
+      preview({ ruleId, announcedAfter: `- img "${words}"`, crop: crop(c) });
+    const s = specimen(
+      html({
+        issues: [issue('image-alt', null), issue('label', null, 1)],
+        previews: [
+          says('Basket', 'c'),
+          says('Terracotta pots and bowls on stone slabs', 'd'),
+          says('Potter at the wheel', 'e'),
+          says('x'.repeat(200), 'f'), // too long to read at a glance
+          says('The address we write to about your order today', '9', 'label'),
+        ],
+      }),
+    );
+    expect(s).toContain('/crops/' + 'd'.repeat(64));
+    expect(s).toContain('href="#p1"');
+  });
+
+  describe('a link named by the picture inside it', () => {
+    const link = (inside: string) => ({
+      ...issue('link-name', null, 1),
+      actionable: false,
+      html: `<a class="basket" href="/basket">${inside}</a>`,
+    });
+    const fixed = (o = {}) =>
+      preview({ before: '<img src="b.png">', after: '<img src="b.png" alt="Basket">', ...o });
+    const stop2 = (links: ReturnType<typeof link>[], previews = [fixed()]) => {
+      const page = html({ issues: [issue('image-alt', crop('a')), ...links], previews });
+      const row = /<ol class="route"[^]*?<\/ol>/.exec(page)?.[0].split('</li>')[1] ?? '';
+      return { row, card: page.slice(page.indexOf('id="g1"')) };
+    };
+
+    it('FR-29: says the fix for the picture solves the link too, and where it is', () => {
+      const { row, card } = stop2([link('<img src="b.png">')]);
+      expect(row).toContain('Fixed at stop 1');
+      expect(row).toContain('href="#p0"');
+      expect(card).toContain('The fix at stop 1 solves this too.');
+    });
+
+    it.each([
+      ['another picture', [link('<img src="other.png">')], undefined],
+      ['only one of two links', [link('<img src="b.png">'), link('<img src="c.png">')], undefined],
+      [
+        'a picture hidden from screen readers',
+        [link('<img src="b.png" aria-hidden="true">')],
+        undefined,
+      ],
+      [
+        'a fix that marks it as decoration',
+        [link('<img src="b.png">')],
+        [fixed({ after: '<img src="b.png" alt="">' })],
+      ],
+      ['a fix that failed its check', [link('<img src="b.png">')], [fixed({ verified: false })]],
+    ])('FR-29: does not say so for %s', (_, links, previews) => {
+      const { row, card } = stop2(links, previews);
+      expect(row).toContain('Found');
+      expect(card).not.toContain('solves this too');
+    });
+  });
+
   it('FR-49: with no picture at all there is no empty frame', () => {
     expect(html({ issues: [issue('image-alt', null)] })).not.toContain('class="specimen"');
     expect(html({ issues: [] })).not.toContain('class="specimen"');
