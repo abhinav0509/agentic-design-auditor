@@ -44,7 +44,7 @@ const faint = (text: string, background: string, haze?: number, selector = text 
 describe('what to do about a problem', () => {
   it('FR-44: faint text gets a shade that passes, for each pair of colours', () => {
     const [g] = buildReport(input({ issues: [faint('#888888', '#f5f5f5')] })).groups;
-    const use = g?.colors[0]?.use ?? '';
+    const use = g?.shades[0]?.use ?? '';
     expect(contrastRatio(use, '#f5f5f5')).toBeGreaterThanOrEqual(4.5);
     expect(html(input({ issues: [faint('#888888', '#f5f5f5')] }))).toContain(
       `Use <code>${use}</code>`,
@@ -53,7 +53,7 @@ describe('what to do about a problem', () => {
 
   it('FR-44: one shade for all the backgrounds of a colour, and strong enough under a faint layer', () => {
     const issues = [faint('#888888', '#f5f5f5', 0.04), faint('#888888', '#ffffff')];
-    const uses = buildReport(input({ issues })).groups[0]?.colors.map((c) => c.use) ?? [];
+    const uses = buildReport(input({ issues })).groups[0]?.shades.map((c) => c.use) ?? [];
     expect(new Set(uses).size).toBe(1);
     expect(contrastRange(uses[0] ?? '', '#f5f5f5', 0.04)[0]).toBeGreaterThanOrEqual(4.5);
   });
@@ -74,7 +74,7 @@ describe('what to do about a problem', () => {
       colour: { before, after: '#555555', beforeCrop: null },
     };
     const r = buildReport(input({ issues: [faint('#888888', '#f5f5f5')], previews: [preview] }));
-    expect(r.groups[0]?.colors[0]?.use).toBe('#555555');
+    expect(r.groups[0]?.shades[0]?.use).toBe('#555555');
   });
 
   it('FR-44: says so when no shade of a colour passes on all its backgrounds', () => {

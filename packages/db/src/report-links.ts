@@ -144,6 +144,8 @@ export type ReportRows = {
   keyboard: (KeyboardPath & { pageUrl: string })[];
   /** Each page's headings in order, for the pages where they were read (FR-40). */
   headings: { pageUrl: string; headings: Heading[] }[];
+  /** Each page's title, as written in its HTML (FR-45). */
+  titles: { pageUrl: string; title: string }[];
   /** Whether every page that loaded was also checked in the other views (FR-37). */
   views: boolean;
   /** What the checks could not decide, for a person (FR-17, addendum A.5). */
@@ -187,6 +189,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     unsafe,
     keyboard,
     headings,
+    titles,
     undecided,
     [seen],
   ] = await Promise.all([
@@ -288,6 +291,12 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     tx<ReportRows['headings']>`
     select url as "pageUrl", headings from pages
     where run_id = current_setting('app.run_id')::uuid and headings is not null order by url`,
+    tx<ReportRows['titles']>`
+    select * from (
+      select url as "pageUrl",
+        btrim(substring(coalesce(rendered_html, served_html) from '<title[^>]*>([^<]*)<'), E' \\n\\t') as title
+      from pages where run_id = current_setting('app.run_id')::uuid) t
+    where title <> '' order by "pageUrl"`,
     tx<ReportRows['undecided']>`
     select p.url as "pageUrl", u.engine_rule as "ruleId", u.target as selector, u.html, u.help, u.reason
     from pages p, jsonb_to_recordset(p.undecided)
@@ -306,6 +315,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     views: seen?.views === true,
     keyboard: keyboard.map(({ pageUrl, path }) => ({ pageUrl, ...path })),
     headings: [...headings],
+    titles: [...titles],
     undecided: [...undecided],
     previews: previews.map(({ colour, beforeCrop, colors, ...p }) =>
       colour !== null && colors

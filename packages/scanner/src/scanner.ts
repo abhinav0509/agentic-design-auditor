@@ -12,6 +12,7 @@ import { headingsOf, type Heading } from './headings.ts';
 import { checkKeyboard, type KeyboardResult } from './keyboard.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
 import { checkViews } from './views.ts';
+import { weakWordsOf } from './weak-words.ts';
 
 export type RuleId =
   | 'html-has-lang'
@@ -483,6 +484,7 @@ export async function scanPageContent(
           help: 'Fields need a label that stays',
           tags: ['best-practice'],
         });
+    undecided.push(...(await weakWordsOf(page)));
     // A page that cannot be walked still has its other results; the report says it was not checked.
     const walked = options.keyboard
       ? await checkKeyboard(context, url).catch((e: unknown) => {

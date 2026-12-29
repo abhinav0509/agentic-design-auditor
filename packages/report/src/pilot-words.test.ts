@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { plainOf, undecidedOf } from './plain.ts';
 
 describe('the words for what the first pilot added', () => {
-  it('FR-43: a hint used as a label is explained, with what to do about it', () => {
+  it('FR-43: a hint used as a label is explained', () => {
     const { title, why } = plainOf('hint-as-label') ?? {};
     expect(title).toBe('Form fields lose their only label when someone types');
-    expect(why).toContain('Put a label above the field');
+    expect(why).toContain('goes away with the first letter');
     expect(undecidedOf('label-not-joined', '').title).toBe(
       'Are these words the label of the field?',
     );

@@ -194,9 +194,13 @@ const PLAIN: Record<string, Plain> = {
     title: 'A form field has more than one label',
     why: 'Screen readers may read only one of them, or the wrong one.',
   },
+  'page-title-repeated': {
+    title: 'Different pages have the same title',
+    why: 'The title is what screen readers say first, and what browser tabs and history show. When it never changes, people cannot tell which page they are on.',
+  },
   'hint-as-label': {
     title: 'Form fields lose their only label when someone types',
-    why: 'The hint inside the field goes away with the first letter. People who forget easily, or who check the form before they send it, cannot see what each field was for. Put a label above the field.',
+    why: 'The hint inside the field goes away with the first letter. People who forget easily, or who check the form before they send it, cannot see what each field was for.',
   },
   'label-title-only': {
     title: 'A form field has no label on screen',
@@ -360,6 +364,14 @@ const UNDECIDED: Record<string, Plain> = {
   'control-skipped': {
     title: 'Can people do this another way with a keyboard?',
     why: 'The Tab key does not stop here. That is fine if the arrow keys or another control do the same.',
+  },
+  'link-name-code': {
+    title: 'Would people know where this link goes?',
+    why: 'Its name is a long code. A screen reader reads it out letter by letter.',
+  },
+  'alt-says-little': {
+    title: 'Do these descriptions say what the picture shows?',
+    why: 'People who cannot see the picture get only these words. For a chart, map or screenshot, they need what it tells everyone else.',
   },
   'label-not-joined': {
     title: 'Are these words the label of the field?',

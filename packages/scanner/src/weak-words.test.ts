@@ -5,7 +5,8 @@ import { scanPageContent } from './scanner.ts';
 import { guardContext } from './url-safety.ts';
 
 const PAGE = 'https://words.test/';
-const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+const PIXEL =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='2'/%3E";
 let browser: Browser;
 beforeAll(async () => {
   browser = await chromium.launch();

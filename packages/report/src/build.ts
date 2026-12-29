@@ -1,5 +1,6 @@
 import { contrastRatio } from '@beacon/core';
 import { causeOf, plainOf, undecidedOf } from './plain.ts';
+import { shadesFor, whatToDo, type ToDo } from './what-to-do.ts';
 
 export type Question = {
   id: string;
@@ -17,7 +18,14 @@ export type ColourChange = {
   ratio: number;
   beforeCrop: string | null;
 };
-export type Colors = { text: string; background: string; ratio: number; needed: number };
+export type Colors = {
+  text: string;
+  background: string;
+  ratio: number;
+  needed: number;
+  /** Under a faint layer: how far it can move a colour, 0 to 1 (D-113). */
+  haze?: number;
+};
 
 export type ReportInput = {
   siteUrl: string;
@@ -91,6 +99,8 @@ export type ReportInput = {
     complete: boolean;
     blocked: boolean;
   }[];
+  /** Each page's title, as written in its HTML (FR-45). */
+  titles?: { pageUrl: string; title: string }[];
   /** Each page's headings in order, for the pages where they were read (FR-40). */
   headings?: { pageUrl: string; headings: { level: number; text: string }[] }[];
   /** What the checks could not decide, for a person (addendum A.5). */
@@ -154,6 +164,10 @@ export type Report = {
     elements: (Omit<Instance, 'pageUrl'> & { pages: string[] })[];
     /** Weak contrast by pair of colours, most used first. */
     colors: (Colors & { count: number })[];
+    /** For each of `colors` (FR-44): a shade that passes, or null; `shared` when it passes on every background of that text. */
+    shades: { use: string | null; shared: boolean }[];
+    /** What to change (FR-44); null for a rule we have no advice for. */
+    todo: ToDo | null;
   }[];
   totals: {
     issues: number;
@@ -485,11 +499,46 @@ function addColors(pairs: Report['groups'][number]['colors'], c: Colors | undefi
   const same = pairs.find(
     (p) => p.text === c.text && p.background === c.background && p.needed === c.needed,
   );
-  if (same) same.count++;
-  else pairs.push({ ...c, count: 1 });
+  if (same) {
+    same.count++;
+    if ((c.haze ?? 0) > (same.haze ?? 0)) same.haze = c.haze ?? 0;
+  } else pairs.push({ ...c, count: 1 });
 }
 
-export function buildReport(input: ReportInput): Report {
+/** Pages that show different things under one title (FR-45). The first heading tells them apart. */
+function sharedTitles({ titles = [], headings = [] }: ReportInput): ReportInput['issues'] {
+  const first = new Map(headings.map((p) => [p.pageUrl, p.headings[0]?.text]));
+  return titles.flatMap(({ pageUrl, title }) => {
+    const same = titles.filter((t) => t.title === title && first.get(t.pageUrl) !== undefined);
+    if (!title || new Set(same.map((t) => first.get(t.pageUrl))).size < 2) return [];
+    return [
+      {
+        pageUrl,
+        ruleId: 'page-title-repeated',
+        actionable: false,
+        impact: 'moderate',
+        selector: 'title',
+        html: `<title>${title}</title>`,
+        help: null,
+        tags: ['wcag242'],
+        crop: null,
+      },
+    ];
+  });
+}
+
+export function buildReport(raw: ReportInput): Report {
+  // Without a main part, everything on the page is outside it: one mistake, and one change (D-114).
+  const noMain = new Set(
+    raw.issues.flatMap((i) => (i.ruleId === 'landmark-one-main' ? [i.pageUrl] : [])),
+  );
+  const isOutside = (i: ReportInput['issues'][number]) =>
+    i.ruleId === 'region' && noMain.has(i.pageUrl);
+  const outside = raw.issues.filter(isOutside).length;
+  const input = {
+    ...raw,
+    issues: [...raw.issues.filter((i) => !isOutside(i)), ...sharedTitles(raw)],
+  };
   const groups = new Map<string, Report['groups'][number]>();
   const counted = new Set<string>();
   for (const i of input.issues) {
@@ -510,6 +559,8 @@ export function buildReport(input: ReportInput): Report {
         instances: [],
         elements: [],
         colors: [],
+        shades: [],
+        todo: null,
       };
       groups.set(cause, g);
     }
@@ -524,9 +575,21 @@ export function buildReport(input: ReportInput): Report {
     g.instances.push({ pageUrl, selector, html, crop, ...(i.view ? { view: i.view } : {}) });
     addColors(g.colors, i.colors);
   }
+  const headings: Report['headings'] = (input.headings ?? []).map((p) => ({
+    ...p,
+    headings: p.headings.map((h, i) => {
+      const before = p.headings[i - 1]; // the first heading may start at any level, as in axe
+      return {
+        ...h,
+        skipped: before && h.level > before.level + 1 ? [before.level + 1, h.level - 1] : null,
+      };
+    }),
+  }));
   for (const g of groups.values()) {
     g.elements = elementsOf(g.instances);
     g.colors.sort((a, b) => b.count - a.count || a.ratio - b.ratio);
+    g.shades = shadesFor(g.colors, input.previews);
+    g.todo = whatToDo(g, { headings, outside, siteUrl: input.siteUrl });
   }
 
   const byImpact = { critical: 0, serious: 0, moderate: 0, minor: 0 };
@@ -554,16 +617,7 @@ export function buildReport(input: ReportInput): Report {
       input.views === true,
       (input.headings ?? []).length > 0,
     ),
-    headings: (input.headings ?? []).map((p) => ({
-      ...p,
-      headings: p.headings.map((h, i) => {
-        const before = p.headings[i - 1]; // the first heading may start at any level, as in axe
-        return {
-          ...h,
-          skipped: before && h.level > before.level + 1 ? [before.level + 1, h.level - 1] : null,
-        };
-      }),
-    })),
+    headings,
     keyboard: pathsOf(input),
     previews: (input.previews ?? []).map((p) => ({
       rule: p.ruleId,
