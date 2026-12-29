@@ -263,7 +263,7 @@ ${v.phase === 'done' ? `<div class="register"><section aria-labelledby="w-pages"
 <div class="room"${o.live ? ' aria-hidden="true"' : ''}>
 <div class="bench">${specimen}${others}${latest ? treatment(latest, stops, fresh(latest), o.cropUrl, false) : '<p class="quiet waiting">Each repair is tried on a copy of the page before it is shown here.</p>'}${o.live ? '' : `<div class="keep"><p class="small">This page stopped following the check. It is still running.</p>${o.actions}</div>`}</div>
 <div class="register">
-<p class="clock"><span class="t" style="${style}"><span>${clock(v.elapsed)}</span></span><span class="unit">since the check began. It usually takes about three minutes.</span></p>
+<p class="clock"><span class="t" style="${style}"><span>${clock(v.elapsed)}</span></span><span class="unit">since the check began. It usually takes about five to seven minutes.</span></p>
 ${stages(v)}
 <section><h3>Pages</h3>${pagesLog(v)}</section>
 <section><h3>Repairs</h3>${fixesLog(v, stops, fresh)}</section>

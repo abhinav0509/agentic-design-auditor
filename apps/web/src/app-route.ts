@@ -1015,7 +1015,7 @@ async function demoRequest(
   const title = demo.free ? `A free check of ${name}` : 'Watch Tenji check a sample shop';
   const lede = demo.free
     ? 'Tenji opens up to 10 pages of the site, finds what stops people using them, and makes and tests fixes for the three most serious kinds of problem. It also suggests tested colours for faint text. It takes a few minutes. Keep this page’s address to come back to the report.'
-    : 'This shop was built with real accessibility problems. Start a check and watch Tenji open each page, find what stops people using it, write a repair and test it on a copy of the page. It takes about three minutes.';
+    : 'This shop was built with real accessibility problems. Start a check and watch Tenji open each page, find what stops people using it, write a repair and test it on a copy of the page. It takes about five to seven minutes.';
   const stoppedNote = demo.free
     ? 'This check stopped before it finished. You can start it again from the free check page.'
     : 'The last check stopped before it finished. What you see below is from the check before it.';
