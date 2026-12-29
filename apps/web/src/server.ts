@@ -2,6 +2,7 @@
 // reviewer pages. The route handlers stay framework-free; this file is only transport: body cap,
 // client address, the auth rate limit, HSTS, and a 500 that says nothing.
 import type { BlobStore } from '@beacon/core';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 import { handleAppRequest, type AppDeps } from './app-route.ts';
 import { handleAuthRequest, sessionFrom, type AuthDeps } from './auth-route.ts';
@@ -35,6 +36,12 @@ const plain = (
   },
   body,
 });
+
+/** Compares hashes, so the time taken says nothing about the token. */
+const bearer = (header: string | undefined, token: string): boolean => {
+  const hash = (v: string) => createHash('sha256').update(v).digest();
+  return timingSafeEqual(hash(header ?? ''), hash(`Bearer ${token}`));
+};
 
 function readBody(req: http.IncomingMessage): Promise<string | null> {
   return new Promise((done, fail) => {
@@ -108,6 +115,13 @@ export function createAppServer(o: AppServerOptions): http.Server {
     if (method !== 'GET' && method !== 'HEAD' && method !== 'POST')
       return plain(405, '', { allow: 'GET, HEAD, POST' });
     if (url.pathname === '/healthz') return plain(200, 'ok');
+    // The scheduler's own address (FR-21). A wrong token looks like a page that is not there. The answer
+    // waits for the scan, because the host only gives a request its processor while it is open.
+    if (url.pathname === '/weekly') {
+      if (method !== 'POST' || !o.weekly || !bearer(req.headers.authorization, o.weekly.token))
+        return plain(404, 'Not found.');
+      return plain(200, (await o.weekly.run()) ? 'checked one site' : 'nothing is due');
+    }
 
     const body = await readBody(req);
     if (body === null) return plain(413, 'That request is too large.');

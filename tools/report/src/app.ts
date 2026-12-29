@@ -5,6 +5,7 @@
 import { noModel } from '@beacon/agent';
 import {
   asApp,
+  dueForCheck,
   failInterruptedRuns,
   migrate,
   siteConnection,
@@ -133,18 +134,20 @@ async function repoOf(connection: SiteConnection | null): Promise<GitHubProvider
  * shortcut: runs inside the web process and is lost on restart, move it to the job queue with a second machine
  */
 const starting = new Set<string>();
-function startScan(job: {
+function scan(job: {
   orgId: string;
   siteId: string;
   siteUrl: string;
   requestedBy: string;
   connection: SiteConnection | null;
   fixes?: number;
-}): boolean {
+  /** Only look, with no fixes and so no model (FR-21). */
+  lookOnly?: boolean;
+}): Promise<void> | null {
   // The run row appears only once the sitemap is read; until then this set stops a second click.
-  if (starting.has(job.siteId)) return false;
+  if (starting.has(job.siteId)) return null;
   starting.add(job.siteId);
-  void (async () => {
+  return (async () => {
     const proxy = await startProxy();
     const browser = await chromium.launch(chromiumLaunchOptions(proxy.url));
     try {
@@ -152,7 +155,7 @@ function startScan(job: {
       await guardContext(context, systemResolver);
       const urls = await discoverPages(context, job.siteUrl, 10);
       const ids = { uuid: () => randomUUID() };
-      const git = hasModel ? await repoOf(job.connection) : null;
+      const git = hasModel && !job.lookOnly ? await repoOf(job.connection) : null;
       const branch = git ? await git.defaultBranch() : '';
       const head = git ? await git.headSha(branch) : null;
       await runReport(
@@ -178,13 +181,15 @@ function startScan(job: {
                   defaultBranch: branch,
                 },
               }
-            : {
-                preview: {
-                  llm: llm(job.orgId),
-                  ids,
-                  ...(job.fixes === undefined ? {} : { max: job.fixes }),
-                },
-              }),
+            : job.lookOnly
+              ? {}
+              : {
+                  preview: {
+                    llm: llm(job.orgId),
+                    ids,
+                    ...(job.fixes === undefined ? {} : { max: job.fixes }),
+                  },
+                }),
         },
         {
           orgId: job.orgId,
@@ -210,8 +215,25 @@ function startScan(job: {
          where status = 'scanning' and site_id in (select id from sites where base_url = ${job.siteUrl})`,
       ).catch(console.error);
     })
-    .finally(() => starting.delete(job.siteId));
-  return true;
+    .finally(() => {
+      starting.delete(job.siteId);
+    });
+}
+
+const startScan = (job: Parameters<typeof scan>[0]): boolean => scan(job) !== null;
+
+// Weekly checks (FR-21, D-118): off until the host has a scheduler that knows this token.
+const weeklyToken = process.env['BEACON_WEEKLY_TOKEN'];
+if (weeklyToken !== undefined && weeklyToken.length < 32) {
+  console.error('BEACON_WEEKLY_TOKEN must be at least 32 characters');
+  process.exit(2);
+}
+async function checkOneDueSite(): Promise<boolean> {
+  const due = await dueForCheck(sql, clock.now());
+  if (!due) return false;
+  const running = scan({ ...due, requestedBy: 'Weekly check', connection: null, lookOnly: true });
+  await running;
+  return running !== null;
 }
 
 const review = reviewActions({
@@ -237,6 +259,7 @@ createAppServer({
   startScan,
   limits,
   review,
+  ...(weeklyToken ? { weekly: { token: weeklyToken, run: checkOneDueSite } } : {}),
   ...(demo ? { demo } : {}),
   ...(checkOrg ? { check: { orgId: checkOrg } } : {}),
   ...(appId && privateKey
