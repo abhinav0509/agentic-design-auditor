@@ -6,6 +6,7 @@
 import axe from 'axe-core';
 import type { BrowserContext, Page } from 'playwright';
 import { watchColours, type ColourCause } from './css-cause.ts';
+import { headingsOf, type Heading } from './headings.ts';
 import { checkKeyboard, type KeyboardResult } from './keyboard.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
 import { checkViews } from './views.ts';
@@ -269,6 +270,8 @@ export type PageContent = {
   keyboard: Omit<KeyboardResult, 'reported' | 'undecided'> | null;
   /** Whether the small, large, touch and dark views were checked too (FR-37). */
   views: boolean;
+  /** The headings a screen reader gets, in order (FR-40); null when they could not be read. */
+  headings: Heading[] | null;
   /** PNG crops of flagged elements by target, when asked for (FR-29). */
   crops: { target: string; png: Uint8Array }[];
   /** What the review agent may judge, when asked for (FR-29, D-046). */
@@ -377,6 +380,11 @@ export async function scanPageContent(
     // Before axe and the crops, which outline elements in the page itself.
     const rendered = await renderedOf(page);
     // evaluate() goes through the devtools protocol, so a page CSP cannot block the injection.
+    // A page whose headings cannot be read still has its other results (FR-40).
+    const headings = await headingsOf(page).catch((e: unknown) => {
+      console.error(e);
+      return null;
+    });
     await page.evaluate(axe.source);
     const results = await page.evaluate(() =>
       (window as unknown as { axe: typeof axe }).axe.run(document, {
@@ -488,6 +496,7 @@ export async function scanPageContent(
       undecided,
       keyboard,
       views: views !== null,
+      headings,
       crops,
       review,
     };

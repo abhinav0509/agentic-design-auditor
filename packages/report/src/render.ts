@@ -154,6 +154,8 @@ summary::marker{color:var(--ink-2)}
 .notice{padding:12px 16px;border-radius:4px;background:var(--label);color:var(--ink);border:2px solid var(--yellow);font-weight:700}
 .reviewer-note{margin:0 0 16px;font-size:.9rem;color:var(--on-wall-2)}
 ul.ask{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:20px}ul.ask>.card{padding:28px 32px}
+ol.outline{list-style:none;margin:14px 0 0;padding:0}ol.outline li{margin:8px 0;overflow-wrap:anywhere}
+ol.outline .l2{margin-left:1.25em}ol.outline .l3{margin-left:2.5em}ol.outline .l4{margin-left:3.75em}ol.outline .l5{margin-left:5em}ol.outline .l6{margin-left:6.25em}
 ul.plain{padding-left:20px;color:var(--on-wall-2)}
 ul.plain li{margin:4px 0}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
@@ -576,6 +578,45 @@ ${items}
 </section>`;
 }
 
+/** Each page's headings (FR-40): only for a person to read, since code cannot tell the right level. */
+function headingsSection(pages: Report['headings']): string {
+  const items = pages
+    .map(({ pageUrl, headings }) => {
+      const jumps = headings.filter((h) => h.skipped).length;
+      const outline = headings
+        .map(({ level, text, skipped }) => {
+          const words = text ? esc(text) : '<em>No words</em>';
+          const jump = skipped
+            ? ` <strong>Skips ${skipped[0] === skipped[1] ? `level ${String(skipped[0])}` : `levels ${String(skipped[0])} to ${String(skipped[1])}`}</strong>`
+            : '';
+          return `<li class="l${String(Math.min(level, 6))}"><span class="small">Level ${String(level)}</span> ${words}${jump}</li>`;
+        })
+        .join('\n');
+      return `<li class="card">
+<h3>${pageLink(pageUrl)}</h3>
+${
+  headings.length
+    ? `<details${jumps ? ' open' : ''}>
+<summary>${plural(headings.length, 'heading')}, ${jumps ? `levels skipped in ${plural(jumps, 'place')}` : 'no level skipped'}<span class="visually-hidden"> on ${esc(pageUrl)}</span></summary>
+<ol class="outline">
+${outline}
+</ol>
+${headings.length === 200 ? '<p>Only the first 200 headings are shown.</p>' : ''}
+</details>`
+    : '<p>This page has no headings.</p>'
+}
+</li>`;
+    })
+    .join('\n');
+  return `<section aria-labelledby="headings">
+<h2 id="headings">The headings on each page</h2>
+<p class="note">Many screen reader users move through a page by its headings. This is the list they get. When a level is skipped, a person should decide if a heading is missing or has the wrong level.</p>
+<ul class="ask">
+${items}
+</ul>
+</section>`;
+}
+
 /** Fixes the AI service failed to write (FR-35): said plainly, so it never reads as "no fixes". */
 function unwrittenNote(report: Report): string {
   const n = report.unwritten.length;
@@ -722,6 +763,8 @@ ${issues}
 </section>
 
 ${report.keyboard.length ? keyboardSection(report.keyboard, options.cropUrl) : ''}
+
+${report.headings.length ? headingsSection(report.headings) : ''}
 
 ${report.undecided.length ? undecidedSection(report.undecided) : ''}
 

@@ -26,9 +26,13 @@ export type PageScan = {
   keyboard?: KeyboardPath;
   /** Whether the small, large, touch and dark views were checked (FR-37). */
   views?: boolean;
+  /** The headings a screen reader gets, in order (FR-40); null when they could not be read. */
+  headings?: Heading[] | null;
   /** Blob refs of element crops by target (FR-29, D-042). */
   crops?: Record<string, string>;
 };
+
+export type Heading = { level: number; text: string };
 
 export type KeyboardPath = {
   stops: { target: string; kind: string; name: string }[];
@@ -88,9 +92,10 @@ export async function savePageScan(tx: TransactionSql, scan: PageScan): Promise<
   };
   await tx`
     insert into pages (org_id, run_id, url, served_html, rendered_html, visible_text, undecided,
-      keyboard, views)
+      keyboard, views, headings)
     values (${orgId}, ${runId}, ${url}, ${scan.served}, ${scan.rendered ?? null}, ${scan.text},
-      ${tx.json(scan.undecided ?? [])}, ${keyboard ? tx.json(keyboard) : null}, ${scan.views ?? false})
+      ${tx.json(scan.undecided ?? [])}, ${keyboard ? tx.json(keyboard) : null}, ${scan.views ?? false},
+      ${scan.headings ? tx.json(scan.headings) : null})
     on conflict (run_id, url) do nothing`;
   const [page] = await tx<{ id: string }[]>`
     select id from pages where run_id = ${runId} and url = ${url}`;
