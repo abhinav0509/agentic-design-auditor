@@ -10,6 +10,7 @@ export * from './edit-ops.ts';
 export * from './errors.ts';
 export * from './fingerprint.ts';
 export * from './guard.ts';
+export * from './haze.ts';
 export * from './html.ts';
 export * from './ownership.ts';
 export * from './ports.ts';

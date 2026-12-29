@@ -1,5 +1,5 @@
 // Small screens, large text, touch targets and the dark theme (FR-37, docs/plans/small-screens.md).
-import { UNSEEN_VIEW_CASES, VIEW_CASES } from '@beacon/evals';
+import { PILOT_VIEW_CASES, UNSEEN_VIEW_CASES, VIEW_CASES } from '@beacon/evals';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scanPageContent } from './scanner.ts';
@@ -37,16 +37,15 @@ const named = (xs: { engine_rule: string; target: string }[]) =>
 const caseOf = (id: string) => VIEW_CASES.find((c) => c.id === id)?.html ?? '';
 
 describe.concurrent('checkViews', { timeout: 60_000 }, () => {
-  it.each([...VIEW_CASES, ...UNSEEN_VIEW_CASES].map((c) => [c.id, c] as const))(
-    'FR-37: %s',
-    async (_id, c) => {
-      const r = await on(c.html, (context) => checkViews(context, PAGE));
-      expect({ problems: named(r.reported), check: named(r.undecided) }).toEqual({
-        problems: c.problems,
-        check: c.check,
-      });
-    },
-  );
+  it.each(
+    [...VIEW_CASES, ...UNSEEN_VIEW_CASES, ...PILOT_VIEW_CASES].map((c) => [c.id, c] as const),
+  )('FR-37: %s', async (_id, c) => {
+    const r = await on(c.html, (context) => checkViews(context, PAGE));
+    expect({ problems: named(r.reported), check: named(r.undecided) }).toEqual({
+      problems: c.problems,
+      check: c.check,
+    });
+  });
 
   it('FR-37: each problem says which view it is in, with a picture taken there', async () => {
     const look = (id: string) => on(caseOf(id), (c) => checkViews(c, PAGE));

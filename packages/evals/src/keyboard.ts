@@ -270,3 +270,27 @@ export const KEYBOARD_CASES: KeyboardCase[] = [
     `${NAV}<ul><li id="item">Products</li></ul>${END}<script>item.onclick=()=>{}</script>`,
   ),
 ];
+
+const ZOOM = (button: string) =>
+  `${NAV}<div><div><img id="pic" alt="Blue mug" width="80" height="60" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div>${button}</div>${END}<script>pic.onclick=()=>{}</script>`;
+/** From the first pilot (D-113): a picture that opens on a click, with and without a button for it. */
+export const PILOT_KEYBOARD_CASES: KeyboardCase[] = [
+  good(
+    'picture-with-button',
+    'The picture opens on a click, and the button beside it does the same.',
+    ZOOM('<div><button id="z" aria-label="Expand image: Blue mug">+</button></div>'),
+  ),
+  unsure(
+    'picture-with-other-button',
+    'The button beside the picture does something else.',
+    ['click-only', '#pic'],
+    ZOOM('<div><button id="z">Save for later</button></div>'),
+  ),
+  unsure('picture-alone', 'Only a mouse can open the picture.', ['click-only', '#pic'], ZOOM('')),
+  unsure(
+    'words-near-longer-link',
+    'A list item that opens on a click sits near a link whose name holds the same word.',
+    ['click-only', '#item'],
+    `${NAV}<ul><li id="item">Mugs</li><li><a id="all" href="#m">All mugs: Mugs and jars</a></li></ul>${END}<script>item.onclick=()=>{}</script>`,
+  ),
+];

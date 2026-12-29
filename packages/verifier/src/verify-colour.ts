@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // The verifier for a style sheet colour (FR-18, D-097). One line can colour text on many pages, so the
 // change is checked on every scanned page that loads the file, not only where text was faint.
+import { seeThroughHaze } from '@beacon/core';
 import axe from 'axe-core';
 import type { Browser, BrowserContextOptions, Page } from 'playwright';
 import { counts, diff, HARD_CAP, key, render, withCheckoutPage, type SiteFiles } from './render.ts';
@@ -94,6 +95,7 @@ const colourProblems = (
     () => Promise.resolve(),
     async (p) => {
       await p.evaluate(axe.source);
+      await p.evaluate(seeThroughHaze);
       const targets = await p.evaluate(
         async (rules) =>
           (

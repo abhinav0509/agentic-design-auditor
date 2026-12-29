@@ -354,3 +354,38 @@ export const UNSEEN_VIEW_CASES: ViewCase[] = [
     `#l{color:#00e}${DARK}{body{background:#161616;color:#eee}}`,
   ),
 ];
+
+/** From the first pilot (D-113): a box inside the page scrolls, not the page itself. */
+export const PILOT_VIEW_CASES: ViewCase[] = [
+  make(
+    'article-scrolls',
+    'The article scrolls sideways in its own box, so every line needs a slide across.',
+    { problems: [['page-scrolls-sideways', '#a']] },
+    `<div id="a"><div id="in"><h2>Our kiln</h2><p>${STORY}</p><p>${STORY}</p></div></div>`,
+    '#a{overflow-y:auto}#in{width:420px}',
+  ),
+  good(
+    'card-row',
+    'A row of cards slides across. The next card peeks in, and each card fits.',
+    `<div id="r" tabindex="0"><p>${STORY}</p><p>${STORY}</p><p>${STORY}</p></div>`,
+    '#r{display:flex;gap:12px;overflow-x:auto}#r p{flex:0 0 240px;margin:0}',
+  ),
+  good(
+    'table-of-words',
+    'A wide table with long words in it scrolls in its own box, as tables may.',
+    `<div id="b" tabindex="0"><table id="t"><tr><td>${STORY}</td><td>${STORY}</td></tr></table></div>`,
+    '#b{overflow-x:auto}#t{width:900px}',
+  ),
+  good(
+    'code-box',
+    'Code scrolls in its own box.',
+    '<pre id="c" tabindex="0">const price = mugs.filter((m) => m.glaze === "blue").map((m) => m.price);\nconst total = price.reduce((a, b) => a + b, 0) + delivery + wrapping + tax;</pre>',
+    '#c{overflow-x:auto}',
+  ),
+  good(
+    'article-fits',
+    'The article has a scroll box too, but its words fit.',
+    `<div id="a"><p>${STORY}</p></div>`,
+    '#a{overflow-y:auto}',
+  ),
+];

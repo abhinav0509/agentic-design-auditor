@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 // What both verifiers share: a page of the checkout served from memory and checked with axe, and the
 // screenshot comparison. Only withCheckoutPage is part of the package's public API.
+import { seeThroughHaze } from '@beacon/core';
 import axe from 'axe-core';
 import type { Browser, BrowserContextOptions, Page } from 'playwright';
 
@@ -94,6 +95,7 @@ export function render<T = undefined>(
   const nothing = () => Promise.resolve();
   return withCheckoutPage(browser, files, page, nothing, async (p, _none, requested) => {
     await p.evaluate(axe.source);
+    await p.evaluate(seeThroughHaze);
     const results = await p.evaluate(() =>
       (window as unknown as { axe: typeof axe }).axe.run(document, { resultTypes: ['violations'] }),
     );

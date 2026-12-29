@@ -3,13 +3,16 @@
 // every other violation is kept for the URL-only report (FR-29, D-041).
 // The caller owns the BrowserContext, so sandbox and egress-proxy settings (D-017) live there; it must
 // carry the in-app egress guard (guardContext) too.
+import { seeThroughHaze } from '@beacon/core';
 import axe from 'axe-core';
 import type { BrowserContext, Page } from 'playwright';
 import { watchColours, type ColourCause } from './css-cause.ts';
+import { fieldHintsOf } from './field-hints.ts';
 import { headingsOf, type Heading } from './headings.ts';
 import { checkKeyboard, type KeyboardResult } from './keyboard.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
 import { checkViews } from './views.ts';
+import { weakWordsOf } from './weak-words.ts';
 
 export type RuleId =
   | 'html-has-lang'
@@ -225,7 +228,14 @@ export type ReportedIssue = {
   help: string;
   tags: string[];
   /** Weak contrast only (D-085): the two colours, their ratio and the ratio the text needs. */
-  colors?: { text: string; background: string; ratio: number; needed: number };
+  colors?: {
+    text: string;
+    background: string;
+    ratio: number;
+    needed: number;
+    /** Under a faint see-through layer: how far it can move a colour, 0 to 1 (D-113). */
+    haze?: number;
+  };
   /** Weak contrast only, when asked for: the line that sets the colour, or why there is none (FR-18). */
   cause?: ColourCause;
   /** The view it shows up in, when that is not the wide, light one (FR-37), and a picture from there. */
@@ -252,7 +262,13 @@ function colorsOf(data: unknown): Pick<ReportedIssue, 'colors'> {
     typeof d['contrastRatio'] === 'number' &&
     Number.isFinite(needed)
     ? {
-        colors: { text: d['fgColor'], background: d['bgColor'], ratio: d['contrastRatio'], needed },
+        colors: {
+          text: d['fgColor'],
+          background: d['bgColor'],
+          ratio: d['contrastRatio'],
+          needed,
+          ...(typeof d['haze'] === 'number' ? { haze: d['haze'] } : {}),
+        },
       }
     : {};
 }
@@ -386,6 +402,7 @@ export async function scanPageContent(
       return null;
     });
     await page.evaluate(axe.source);
+    await page.evaluate(seeThroughHaze);
     const results = await page.evaluate(() =>
       (window as unknown as { axe: typeof axe }).axe.run(document, {
         resultTypes: ['violations', 'incomplete'],
@@ -450,6 +467,24 @@ export async function scanPageContent(
         reason: [...n.any, ...n.all, ...n.none][0]?.message ?? '',
       })),
     );
+    for (const { wordsBefore, ...f } of await fieldHintsOf(page))
+      if (wordsBefore)
+        undecided.push({
+          ...f,
+          engine_rule: 'label-not-joined',
+          help: 'Fields are joined to their label',
+          reason: 'There are words just before it, but they are not joined to it.',
+        });
+      else
+        reported.push({
+          ...f,
+          page_url: url,
+          engine_rule: 'hint-as-label',
+          impact: 'serious',
+          help: 'Fields need a label that stays',
+          tags: ['best-practice'],
+        });
+    undecided.push(...(await weakWordsOf(page)));
     // A page that cannot be walked still has its other results; the report says it was not checked.
     const walked = options.keyboard
       ? await checkKeyboard(context, url).catch((e: unknown) => {

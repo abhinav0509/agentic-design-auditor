@@ -158,6 +158,7 @@ ol.outline{list-style:none;margin:14px 0 0;padding:0}ol.outline li{margin:8px 0;
 ol.outline .l2{margin-left:1.25em}ol.outline .l3{margin-left:2.5em}ol.outline .l4{margin-left:3.75em}ol.outline .l5{margin-left:5em}ol.outline .l6{margin-left:6.25em}
 ul.plain{padding-left:20px;color:var(--on-wall-2)}
 ul.plain li{margin:4px 0}
+.do{border-left:4px solid #f2b630;padding:2px 0 2px 16px;margin:16px 0}.do p{margin:0}.do .snippet{white-space:pre-wrap;margin-top:10px}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
 details.tree{margin-top:4px}details.tree summary{font-size:.85rem;font-weight:400;color:var(--ink-2)}
 @media (max-width:640px){.card{padding:20px 18px 22px}.issues>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:40px}.route a{grid-template-columns:36px 1fr;gap:12px}.route .stop{width:34px;height:34px}.route .state{grid-column:2}.lede{font-size:1.1rem}}
@@ -186,19 +187,43 @@ const FIX_STATE: Record<string, string> = {
 
 const MAX_PAIRS = 6;
 
+/** The shade to use instead (FR-44). */
+function shadeOf(shade: Report['groups'][number]['shades'][number] | undefined): string {
+  if (!shade) return '';
+  const { use, shared, background } = shade;
+  if (background !== undefined)
+    return `<br>Keep the text, and make the background <code>${esc(background)}</code>.`;
+  if (use === null) return '<br>No shade of this colour works here. Change the background.';
+  return `<br>Use <code>${esc(use)}</code>.${shared ? '' : ' No one shade works on every background it sits on.'}`;
+}
+
+/** What to change (FR-44): worked out, so it never says it was tested. */
+function todoOf(todo: Report['groups'][number]['todo']): string {
+  if (!todo) return '';
+  return `<div class="do"><p><strong>What to do:</strong> ${esc(todo.action)}</p>
+${todo.steps.length ? `<ul class="plain">${todo.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+${todo.code ? `<code class="snippet">${esc(todo.code)}</code>` : ''}</div>`;
+}
+
 /** The pairs of colours behind weak contrast (D-085), drawn as swatches and named in words. */
-function colorPairs(pairs: Report['groups'][number]['colors']): string {
+function colorPairs(
+  pairs: Report['groups'][number]['colors'],
+  shades: Report['groups'][number]['shades'],
+): string {
   if (!pairs.length) return '';
   const rest = pairs.length - MAX_PAIRS;
-  return `<ul class="pairs" aria-label="The colours">${pairs
-    .slice(0, MAX_PAIRS)
-    .map(
-      (p) =>
-        `<li><span class="swatch" aria-hidden="true" style="background:${esc(p.background)}"><span style="background:${esc(p.text)}"></span></span><span><code>${esc(p.text)}</code> on <code>${esc(p.background)}</code><br>${plural(p.count, 'element')}, at ${String(p.ratio)} to 1. It needs ${String(p.needed)} to 1.</span></li>`,
-    )
-    .join(
-      '',
-    )}</ul>${rest > 0 ? `<p class="small">And ${plural(rest, 'other pair')} of colours.</p>` : ''}`;
+  const list = (some: typeof pairs, from: number, label: string) =>
+    `<ul class="pairs" aria-label="${label}">${some
+      .map(
+        (p, i) =>
+          `<li><span class="swatch" aria-hidden="true" style="background:${esc(p.background)}"><span style="background:${esc(p.text)}"></span></span><span><code>${esc(p.text)}</code> on <code>${esc(p.background)}</code><br>${plural(p.count, 'element')}, at ${String(p.ratio)} to 1. It needs ${String(p.needed)} to 1.${shadeOf(shades[from + i])}</span></li>`,
+      )
+      .join('')}</ul>`;
+  return `${list(pairs.slice(0, MAX_PAIRS), 0, 'The colours')}${
+    rest > 0
+      ? `<details><summary>And ${plural(rest, 'other pair')} of colours</summary>${list(pairs.slice(MAX_PAIRS), MAX_PAIRS, 'The other colours')}</details>`
+      : ''
+  }`;
 }
 
 function group(
@@ -233,17 +258,19 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
 <li class="chip ${esc(g.impact)}">${esc(IMPACT_LABEL[g.impact] ?? g.impact)}</li>${refs}
 </ul>
 ${g.why ? `<p>${esc(g.why)}</p>` : ''}
+${todoOf(g.todo)}
 <p class="small">${plural(g.count, 'element')} flagged${different < g.count ? `, ${String(different)} of them different. The rest repeat on other pages, so one change may fix several` : ''}.${
     g.fixable && !fix && !unwritten && !left.length
       ? ' With access to the site’s code, Tenji can propose a tested fix.'
       : ''
   }</p>
-${colorPairs(g.colors)}
+${colorPairs(g.colors, g.shades)}
 ${shown}
 ${
   left.length
     ? `<p>${left.length === 1 ? 'This one needs' : 'These need'} a person:</p>
-<ul class="left">${left.map((l) => `<li>On ${pageLink(l.pageUrl)}, element <code>${esc(l.selector)}</code><br>${esc(l.why)}</li>`).join('')}</ul>`
+${left.length > 3 ? `<details><summary>Show the ${String(left.length)} elements and why<span class="visually-hidden"> for ${esc(g.title)}</span></summary>` : ''}
+<ul class="left">${left.map((l) => `<li>On ${pageLink(l.pageUrl)}, element <code>${esc(l.selector)}</code><br>${esc(l.why)}</li>`).join('')}</ul>${left.length > 3 ? '</details>' : ''}`
     : ''
 }
 <details>

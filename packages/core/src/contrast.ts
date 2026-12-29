@@ -30,6 +30,22 @@ export function contrastRatio(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
+/**
+ * The least and the most the contrast can be under a layer that moves each colour by up to `haze`,
+ * 0 to 1, towards black or white (D-113). haze.ts does the same sums inside a page.
+ */
+export function contrastRange(a: string, b: string, haze: number): [number, number] {
+  const moved = (hex: string, to: number) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => {
+      const v = (parseInt(hex.slice(i, i + 2), 16) * (1 - haze) + to * haze) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    }) as Triple;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl + 0.05;
+  };
+  const [light, dark] = luminance(a) >= luminance(b) ? [a, b] : [b, a];
+  return [Math.max(1, moved(light, 0) / moved(dark, 255)), moved(light, 255) / moved(dark, 0)];
+}
+
 // The OKLab matrices are Björn Ottosson's: https://bottosson.github.io/posts/oklab/
 export function toOklch(hex: string): Oklch {
   const [r, g, b] = linear(hex);
@@ -85,15 +101,18 @@ export function nearestPassing({
   backgrounds,
   needed,
   siteColors = [],
+  haze = 0,
 }: {
   text: string;
   backgrounds: string[];
   needed: number;
   siteColors?: string[];
+  /** A see-through layer over the text: how far it can move a colour, 0 to 1. */
+  haze?: number;
 }): string | null {
   if (backgrounds.length === 0 || ![text, ...backgrounds].every((c) => HEX.test(c))) return null;
   const passes = (c: string, limit: number) =>
-    backgrounds.every((b) => contrastRatio(c, b) >= limit);
+    backgrounds.every((b) => (haze ? contrastRange(c, b, haze)[0] : contrastRatio(c, b)) >= limit);
   if (passes(text, needed)) return text;
 
   const from = toOklch(text);

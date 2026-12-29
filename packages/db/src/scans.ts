@@ -59,7 +59,7 @@ export type ReportedIssue = {
   help: string;
   tags: string[];
   /** Weak contrast only (D-085). */
-  colors?: { text: string; background: string; ratio: number; needed: number };
+  colors?: { text: string; background: string; ratio: number; needed: number; haze?: number };
   /** Weak contrast only: the line that sets the colour, or why it cannot be changed (FR-18). */
   cause?: ColourLine | { stop: string };
   /** The view it shows up in, and the blob ref of a picture taken there (FR-37). */

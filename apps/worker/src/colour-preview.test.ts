@@ -128,6 +128,14 @@ describe('a colour fix from the address alone', { timeout: 120_000 }, () => {
     expect(llm.calls).toHaveLength(0);
   });
 
+  it('FR-18: a faint texture over the whole page does not stop the suggestion (D-113)', async () => {
+    const texture =
+      'body{position:relative}body::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;background-image:radial-gradient(rgba(0,0,0,.03) 1px,transparent 0)}';
+    const { previews } = await check({ ...SITE, 'style.css': CSS + texture });
+    expect(previews).toMatchObject([{ verified: true, colour: { before: { text: '#a8643a' } } }]);
+    expect(previews[0]?.colour?.after).not.toBe('#a8643a');
+  });
+
   it('FR-33: works when the page is built in the browser', async () => {
     const shell = (body: string) =>
       page(
