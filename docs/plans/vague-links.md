@@ -1,7 +1,7 @@
 # Plan: vague links (Stage 5b, FR-39)
 
 - **Date:** 2026-12-29
-- **Status:** waiting for the owner's yes. No code has changed.
+- **Status:** the owner agreed to the three suggested answers on 2026-12-29. Built and switched off (D-108).
 - **Goal:** when a link only says "Read more", and the page itself proves where it goes, Tenji offers to join it to the right heading. Otherwise it gives advice, as it does today.
 - **Replaces:** the rule for picking a heading in section 5b of `more-fixes.md`. The probe showed that rule can pick a wrong one.
 

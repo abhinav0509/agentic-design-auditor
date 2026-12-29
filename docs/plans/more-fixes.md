@@ -1,7 +1,7 @@
 # Plan: more fixes, one kind at a time (Stage 5)
 
 - **Date:** 2026-12-29
-- **Status:** the owner agreed to the three suggested answers on 2026-12-29. 5a is built and switched off (D-106). It waits for a real test run, which costs AI credit. 5b and 5c have not started.
+- **Status:** the owner agreed to the three suggested answers on 2026-12-29. 5a is built and switched off (D-106). It waits for a real test run, which costs AI credit. 5b is built and switched off (D-108). 5c has not started.
 - **Goal:** Tenji can fix links and buttons that have no name, and suggest clearer words for vague links. For heading order, this plan recommends **not** fixing it automatically.
 
 ## Who it helps

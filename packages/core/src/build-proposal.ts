@@ -49,6 +49,7 @@ const STANDARD_REFS: Record<string, string[]> = {
   'link-name': ['WCAG 2.4.4', 'WCAG 4.1.2'],
   'button-name': ['WCAG 4.1.2'],
   'color-contrast': ['WCAG 1.4.3'],
+  'vague-link': ['WCAG 2.4.9'],
 };
 const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const CONTEXT_LINES = 3;

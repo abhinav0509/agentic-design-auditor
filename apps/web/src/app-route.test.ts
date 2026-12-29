@@ -591,6 +591,27 @@ it('D-089: the demo counts problems by cause, as the report does, so the same mi
   }
 });
 
+it('FR-39: advice with a fix never adds to the problems the demo counts', async () => {
+  const { site, run, org } = await liveRun('https://advice.example.test/');
+  demo = { orgId: org, siteId: site };
+  const [page] = await db.sql<{ id: string }[]>`
+    insert into pages (org_id, run_id, url) values (${org}, ${run}, 'https://advice.example.test/')
+    returning id`;
+  await db.sql`
+    insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet) values
+      (${org}, ${run}, ${page?.id ?? ''}, 'a1', 'image-alt', 'critical', 'img', '<img>'),
+      (${org}, ${run}, ${page?.id ?? ''}, 'a2', 'vague-link', 'minor', 'a', '<a>')`;
+  await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
+  try {
+    const done = text(await call('GET', '/demo', null));
+    expect(done).toContain('Checked 1 page and found 1 problem');
+    expect(done).toMatch(/Home page[^]*1 problem\b/);
+  } finally {
+    await db.sql`update scan_runs set started_at = ${NOW} where id = ${run}`;
+    demo = undefined;
+  }
+});
+
 it('D-086: the running demo streams a new view each time the work changes, with no refresh, and ends when the run is ready', async () => {
   const { site, run, org } = await liveRun('https://stream.example.test/');
   demo = { orgId: org, siteId: site };

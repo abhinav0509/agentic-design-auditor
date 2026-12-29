@@ -90,22 +90,22 @@ describe('vague links', { timeout: 120_000 }, () => {
 
     const { previews } = await input(runId);
     expect(previews).toHaveLength(1);
-    expect(previews?.[0]).toMatchObject({
+    expect(previews[0]).toMatchObject({
       ruleId: 'vague-link',
       pageUrl: `${ORIGIN}/index.html`,
       verified: true,
       announcedBefore: expect.stringContaining('link "Read more"') as string,
       announcedAfter: expect.stringContaining('"Read more Glazing for beginners"') as string,
     });
-    expect(previews?.[0]?.after).toContain('aria-labelledby=');
-    expect(previews?.[0]?.rationale).toContain('This is advice, not a problem');
+    expect(previews[0]?.after).toContain('aria-labelledby=');
+    expect(previews[0]?.rationale).toContain('This is advice, not a problem');
     expect(d.llm.calls).toHaveLength(0);
   });
 
   it('FR-39: it is off unless asked for', async () => {
     const runId = await scan(SITE);
     await previewFixes(deps(), { orgId: ORG, runId });
-    expect((await input(runId)).previews ?? []).toEqual([]);
+    expect((await input(runId)).previews).toEqual([]);
   });
 
   it('FR-39: it is advice, so it never joins the problems or their number', async () => {
@@ -148,7 +148,7 @@ describe('vague links', { timeout: 120_000 }, () => {
     await asApp(db.sql, ORG, (tx) => setAgentPaused(tx, { paused: true, at: clock.now() }));
     try {
       await previewFixes({ ...deps(), links: true }, { orgId: ORG, runId });
-      expect((await input(runId)).previews ?? []).toEqual([]);
+      expect((await input(runId)).previews).toEqual([]);
     } finally {
       await asApp(db.sql, ORG, (tx) => setAgentPaused(tx, { paused: false, at: clock.now() }));
     }
@@ -159,6 +159,16 @@ describe('vague links', { timeout: 120_000 }, () => {
     for (let i = 0; i < 2; i++)
       await previewFixes({ ...deps(), links: true }, { orgId: ORG, runId });
     expect((await input(runId)).previews).toHaveLength(1);
+  });
+
+  it('FR-39: a page stored without its HTML is skipped, and the run still finishes', async () => {
+    const runId = await scan(SITE);
+    await db.sql`insert into pages (org_id, run_id, url) values (${ORG}, ${runId}, ${`${ORIGIN}/x`})`;
+    await previewFixes({ ...deps(), links: true }, { orgId: ORG, runId });
+    expect((await input(runId)).previews).toHaveLength(1);
+    const [run] = await db.sql<{ status: string }[]>`
+      select status from scan_runs where id = ${runId}`;
+    expect(run?.status).toBe('ready');
   });
 
   it('FR-39: from the code, one medium risk fix goes to a pull request and can be undone', async () => {
@@ -172,7 +182,7 @@ describe('vague links', { timeout: 120_000 }, () => {
     expect(rest).toEqual([]);
     expect(p).toMatchObject({ status: 'pending', risk_level: 'medium' });
     // Two ids and their order are not something to type over.
-    expect((await input(runId)).fixes?.[0]).not.toHaveProperty('edit');
+    expect((await input(runId)).fixes[0]).not.toHaveProperty('edit');
 
     const userId = await ensureOperator(db.sql, { orgId: ORG, email: 'operator@beacon.test' });
     await asApp(db.sql, ORG, (tx) =>

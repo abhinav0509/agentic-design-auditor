@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import type { Browser } from 'playwright';
 import { previewColours } from './colour-preview.ts';
 import { endOf, failure, leftOf, pageFile, runFixJob } from './fix-job.ts';
+import { runVagueLinks } from './vague-links.ts';
 
 /**
  * The copy a fix is made on: the HTML as served when the element is in it, else the page as
@@ -70,6 +71,8 @@ export async function previewFixes(
     max?: number;
     /** Suggest colours for faint text too (FR-18). They do not count towards `max` kinds. */
     colours?: boolean;
+    /** Join vague links to a heading the page proves is theirs (FR-39). Advice, so outside `max`. */
+    links?: boolean;
   },
   { orgId, runId }: { orgId: string; runId: string },
 ): Promise<void> {
@@ -163,5 +166,6 @@ export async function previewFixes(
   const finished = await Promise.all(Array.from({ length: deps.concurrency ?? 1 }, worker));
   if (finished.includes(false)) return; // a paused run stays unfinished until the org resumes
   if (deps.colours && !(await previewColours(deps, { orgId, runId, max }))) return;
+  if (deps.links && !(await runVagueLinks(deps, { orgId, runId }))) return;
   await app((tx) => tx`update scan_runs set status = 'ready' where id = ${runId}`);
 }

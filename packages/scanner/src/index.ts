@@ -8,3 +8,4 @@ export * from './scanner.ts';
 export * from './sitemap.ts';
 export * from './url-safety.ts';
 export * from './views.ts';
+export * from './vague-links.ts';

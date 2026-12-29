@@ -44,6 +44,11 @@ const RULES: Record<string, Record<string, readonly string[]>> = {
   'aria-prohibited-attr': { '*': [...NAME_ATTRS, 'aria-hidden', 'role'] },
   'link-name': { a: ['aria-label'], img: ['alt'] },
   'button-name': { button: ['aria-label'], img: ['alt'] },
+  // Tenji's own check (FR-39): a vague link takes its name from itself and one heading.
+  'vague-link': {
+    a: ['id', 'aria-labelledby'],
+    ...Object.fromEntries(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((h) => [h, ['id']])),
+  },
 };
 /** The element that has no name, for the two rules about that (FR-38). */
 const NAMELESS: Record<string, string> = { 'link-name': 'a', 'button-name': 'button' };
@@ -104,6 +109,26 @@ function closest(el: Element, tag: string): Element | undefined {
   for (let e: Element['parentNode'] | Element = el; e; e = 'parentNode' in e ? e.parentNode : null)
     if ('tagName' in e && e.tagName === tag) return e;
   return undefined;
+}
+
+/**
+ * A vague link's fix (FR-39): one link with no name of its own is now named by itself, then by one
+ * heading, and nothing but those two elements changed.
+ */
+function joinsHeading(before: Element[], after: Element[]): boolean {
+  const changed = after.flatMap((el, i) => {
+    const was = attrsOf(before[i] ?? el);
+    return el.attrs.some((a) => was.get(a.name) !== a.value) ? [{ el, was }] : [];
+  });
+  const [link, ...others] = changed.filter(({ el }) => el.tagName === 'a');
+  if (!link || others.length > 0) return false;
+  if (['aria-label', 'aria-labelledby', 'title'].some((n) => link.was.has(n))) return false;
+  const [own, ref, ...more] = ids(attrOf(link.el, 'aria-labelledby'));
+  if (!own || !ref || own === ref || more.length > 0 || own !== attrOf(link.el, 'id')) return false;
+  const heading = after.find((e) => attrOf(e, 'id') === ref);
+  // A reference to nothing has its own reason, DANGLING_REFERENCE.
+  if (heading && !/^h[1-6]$/.test(heading.tagName)) return false;
+  return changed.every(({ el }) => el === link.el || el === heading);
 }
 
 export const contentHash = (s: string) => `sha256:${createHash('sha256').update(s).digest('hex')}`;
@@ -191,6 +216,7 @@ function compare(before: string, after: string, ruleId: string, reasons: Set<Gua
     return;
   }
 
+  if (ruleId === 'vague-link' && !joinsHeading(elB, elA)) reasons.add('OUTSIDE_POSITION');
   const existingIds = new Set(idList(elA));
   elA.forEach((after, i) => {
     const before = elB[i];
@@ -208,7 +234,8 @@ function compare(before: string, after: string, ruleId: string, reasons: Set<Gua
       if (
         !allowed(policy, after.tagName).includes(name) ||
         (value !== undefined && REMOVE_ONLY.has(name)) ||
-        (ADD_ONLY.has(name) && (value === undefined || was.has(name)))
+        ((ADD_ONLY.has(name) || (name === 'id' && ruleId === 'vague-link')) &&
+          (value === undefined || was.has(name)))
       ) {
         reasons.add('ATTRIBUTE_NOT_ALLOWED');
         continue;

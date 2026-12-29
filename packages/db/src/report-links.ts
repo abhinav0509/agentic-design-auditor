@@ -6,7 +6,7 @@ import { ProposalSchema } from '@beacon/core';
 import type { LeftReason } from './jobs.ts';
 import type { FixPreviewRow } from './previews.ts';
 import type { ReviewFlagRow } from './reviews.ts';
-import type { KeyboardPath, ReportedIssue } from './scans.ts';
+import { ADVICE, type KeyboardPath, type ReportedIssue } from './scans.ts';
 import { asApp, setLocal } from './session.ts';
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -202,14 +202,19 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
       f.html_snippet as html, f.help, f.tags, f.evidence->>'crop' as crop,
       f.evidence->>'view' as view, f.evidence->'colors' as colors
     from findings f join pages p on p.id = f.page_id
-    where f.run_id = current_setting('app.run_id')::uuid order by p.url, f.selector, f.rule_id`,
+    where f.run_id = current_setting('app.run_id')::uuid and f.rule_id <> 'vague-link'
+    order by p.url, f.selector, f.rule_id`,
     tx<{ url: string }[]>`
     select url from pages where run_id = current_setting('app.run_id')::uuid and reviewed_at is not null order by url`,
     tx<(ReviewFlagRow & { pageUrl: string })[]>`
     select p.url as "pageUrl", r.candidate, r.kind, r.selector, r.current_text as text, r.reason,
       r.suggestion, r.crop
     from review_flags r join pages p on p.id = r.page_id
-    where r.run_id = current_setting('app.run_id')::uuid order by p.url, r.selector`,
+    where r.run_id = current_setting('app.run_id')::uuid
+      -- Advice that now has a fix is one entry, the fix (FR-39).
+      and not exists (select 1 from findings f
+        where f.page_id = r.page_id and f.selector = r.selector and f.rule_id = 'vague-link')
+    order by p.url, r.selector`,
     tx<
       {
         id: string;
@@ -341,7 +346,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
         announcedBefore: p.announced_before,
         announcedAfter: p.announced_after,
         crop: p.payload.evidence.after_screenshot,
-        ...editableOf(p.edit_ops),
+        ...(p.payload.rule.id === ADVICE ? {} : editableOf(p.edit_ops)),
         ...colourOf(p.edit_ops, p.colors, p.payload.evidence.before_screenshot),
       })),
     pullRequests: prs.map((e) => ({

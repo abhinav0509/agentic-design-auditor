@@ -31,6 +31,8 @@ export type RunReportDeps = {
   views?: boolean;
   /** Fix links and buttons with no name (FR-38). Off until a real test run says it is ready. */
   names?: boolean;
+  /** Join vague links to a heading the page proves is theirs (FR-39). Off until it is released. */
+  links?: boolean;
   /** The fix step (D-054): the fixer on the checkout of the repo that serves the site. */
   fix?: {
     llm: LlmClient;
@@ -105,6 +107,7 @@ export async function runReport(
         // Three at once fits 1 vCPU and 2 GiB on Cloud Run (D-081); one at a time took ~40 s a fix.
         concurrency: 3,
         colours: deps.colours === true,
+        links: deps.links === true,
         ...(deps.preview.max === undefined ? {} : { max: deps.preview.max }),
       },
       { orgId, runId },
@@ -126,7 +129,15 @@ export async function runReport(
             ${fix.defaultBranch})`;
     });
     await runFixJobs(
-      { sql, browser, llm: fix.llm, clock: deps.clock, ids: fix.ids, blobs: deps.blobs },
+      {
+        sql,
+        browser,
+        llm: fix.llm,
+        clock: deps.clock,
+        ids: fix.ids,
+        blobs: deps.blobs,
+        links: deps.links === true,
+      },
       { orgId, runId, site: { files: fix.files, commitSha: fix.commitSha, url: plan.siteUrl } },
     );
   }
