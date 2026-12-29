@@ -4,6 +4,7 @@ import { applyEditOps, type EditOp } from './edit-ops.ts';
 import { DomainError } from './errors.ts';
 import { changedLines, guard, type GuardReason } from './guard.ts';
 import { classifyRisk, type Risk, type RiskContext } from './risk.ts';
+import { applySourceEdit, guardSource, isComponent } from './source-edit.ts';
 
 export type RevisionInput = {
   ruleId: string;
@@ -29,18 +30,26 @@ export function reviseEdit(input: RevisionInput): RevisionResult {
     op.value = value;
   }
 
-  const after = applyEditOps(input.source, ops);
-  const checked = guard({
+  const { path, source } = input;
+  const component = isComponent(path);
+  const after = component
+    ? ops.reduce((s, op) => {
+        // A component fix sets one text (FR-47); anything else was never saved.
+        if (op.op !== 'set_attr' || ops.length > 1) throw new DomainError('INVALID_EDIT');
+        return applySourceEdit({ path, source: s, at: op.at, name: op.name, value: op.value });
+      }, source)
+    : applyEditOps(source, ops);
+  const checked = (component ? guardSource : guard)({
     ruleId: input.ruleId,
     baseHash: input.baseHash,
-    files: [{ path: input.path, before: input.source, after }],
+    files: [{ path, before: source, after }],
   });
   if (!checked.ok) return { ok: false, reasons: checked.reasons };
 
   const risk = classifyRisk({
     ruleId: input.ruleId,
     ops,
-    changedLines: changedLines(input.source, after),
+    changedLines: changedLines(source, after),
     context: input.context,
     confidence: input.confidence,
   });

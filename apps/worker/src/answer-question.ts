@@ -94,7 +94,7 @@ export async function answerQuestion(
     proposal: result.proposal,
     status: result.status,
     ...(result.announced ? { announced: result.announced } : {}),
-    ...(result.fixer.kind === 'patch' ? { ops: result.fixer.ops } : {}),
+    ...(result.ops ? { ops: result.ops } : {}),
   });
   return { status: 'reproposed', nextId, next: result.status };
 }

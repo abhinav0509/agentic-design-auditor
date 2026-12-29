@@ -144,6 +144,10 @@ export type ReportRows = {
   keyboard: (KeyboardPath & { pageUrl: string })[];
   /** Each page's headings in order, for the pages where they were read (FR-40). */
   headings: { pageUrl: string; headings: Heading[] }[];
+  /** The last finished scan of the same site (FR-48). */
+  previous?: Pick<ReportRows, 'scannedAt' | 'pages' | 'issues' | 'titles' | 'headings'> & {
+    sameChecks: boolean;
+  };
   /** Each page's title, as written in its HTML (FR-45). */
   titles: { pageUrl: string; title: string }[];
   /** Whether every page that loaded was also checked in the other views (FR-37). */
@@ -170,6 +174,12 @@ export async function reportSender(tx: TransactionSql, runId: string): Promise<s
   return row?.name ?? null;
 }
 
+/** The scan before this one: finished, and of the same site. */
+const lastRun = (tx: TransactionSql) => tx`
+  select b.id from scan_runs b join scan_runs a on a.site_id = b.site_id and b.started_at < a.started_at
+  where a.id = current_setting('app.run_id')::uuid and b.status = 'ready'
+  order by b.started_at desc limit 1`;
+
 export async function loadReportInput(tx: TransactionSql, runId: string): Promise<ReportRows> {
   await setLocal(tx, { 'app.run_id': runId });
   // Asked together: one wait for a far-away database, not one for each (D-107).
@@ -192,6 +202,9 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     titles,
     undecided,
     [seen],
+    [last],
+    lastPages,
+    lastIssues,
   ] = await Promise.all([
     tx<{ base_url: string; scanned_at: Date }[]>`
     select s.base_url, coalesce(r.started_at, r.created_at) as scanned_at
@@ -304,6 +317,20 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     where p.run_id = current_setting('app.run_id')::uuid order by p.url`,
     tx<{ views: boolean | null }[]>`
     select bool_and(views) as views from pages where run_id = current_setting('app.run_id')::uuid and scan_error is null`,
+    tx<{ scanned_at: Date; same_checks: boolean }[]>`
+    select started_at as scanned_at,
+      agent_version <> 'none' and agent_version =
+        (select agent_version from scan_runs where id = current_setting('app.run_id')::uuid) as same_checks
+    from scan_runs where id = (${lastRun(tx)})`,
+    tx<{ url: string; error: string | null; title: string | null; headings: Heading[] | null }[]>`
+    select url, scan_error as error, headings,
+      btrim(substring(coalesce(rendered_html, served_html) from '<title[^>]*>([^<]*)<'), E' \\n\\t') as title
+    from pages where run_id = (${lastRun(tx)}) order by url`,
+    tx<ReportRows['issues']>`
+    select p.url as "pageUrl", f.rule_id as "ruleId", f.actionable, f.impact, f.selector, '' as html,
+      f.help, f.tags, null as crop
+    from findings f join pages p on p.id = f.page_id
+    where f.run_id = (${lastRun(tx)}) and f.rule_id <> 'vague-link' order by p.url, f.selector`,
   ]);
   if (!run) throw new Error(`no run ${runId}`);
   // The payload is checked against the contract, so the report never renders a malformed one.
@@ -324,6 +351,20 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     ),
     unwritten: unwritten.map((r) => r.rule_id),
     left: [...left, ...unsafe],
+    ...(last
+      ? {
+          previous: {
+            scannedAt: last.scanned_at.toISOString(),
+            sameChecks: last.same_checks,
+            pages: lastPages.map(({ url, error }) => ({ url, error })),
+            issues: [...lastIssues],
+            titles: lastPages.flatMap(({ url, title }) => (title ? [{ pageUrl: url, title }] : [])),
+            headings: lastPages.flatMap(({ url, headings: h }) =>
+              h ? [{ pageUrl: url, headings: h }] : [],
+            ),
+          },
+        }
+      : {}),
     siteUrl: run.base_url,
     scannedAt: run.scanned_at.toISOString(),
     pages: [...pages],

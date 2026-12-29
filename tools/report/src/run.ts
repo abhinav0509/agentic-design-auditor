@@ -2,6 +2,7 @@
 // crops, the run marked ready, and a 14-day share link (FR-27, FR-29, D-041).
 import type { LlmClient } from '@beacon/agent';
 import type { BlobStore, Clock, IdGen } from '@beacon/core';
+import { CHECKS_VERSION } from '@beacon/scanner';
 import type { SiteFiles } from '@beacon/verifier';
 import { asApp, createReportLink, type Sql } from '@beacon/db';
 import { previewFixes, runFixJobs, scanRun } from '@beacon/worker';
@@ -69,7 +70,7 @@ export async function runReport(
     const [run] = await tx<{ id: string }[]>`
       insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
         model_name, budget, engine_version, started_at, requested_by)
-      values (${orgId}, ${siteId}, 'scanning', ${deps.fix?.commitSha ?? 'none'}, 'none', 'none', 'none', '{}',
+      values (${orgId}, ${siteId}, 'scanning', ${deps.fix?.commitSha ?? 'none'}, ${CHECKS_VERSION}, 'none', 'none', '{}',
         ${`axe-core-${axe.version}`}, ${deps.clock.now()}, ${plan.requestedBy})
       returning id`;
     if (!run) throw new Error('run not created');

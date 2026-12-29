@@ -155,7 +155,7 @@ export class GitHubProvider implements GitProvider {
 
 const MAX_FILES = 500;
 const MAX_BYTES = 20 * 1024 * 1024;
-const TEXT = /\.(html?|css|js|mjs|json|svg|txt|xml|md|webmanifest)$/i;
+const TEXT = /\.(html?|css|[cm]?[jt]sx?|json|svg|txt|xml|md|webmanifest)$/i;
 
 /**
  * A commit's files for the mapper and verifier (D-008: nothing is ever run): text files as strings,

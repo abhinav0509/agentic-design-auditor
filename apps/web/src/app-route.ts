@@ -22,6 +22,7 @@ import {
   createReportLink,
   issueOwnershipToken,
   listInstallations,
+  loadReportInput,
   ownershipFresh,
   recordOwnershipProof,
   registerSite,
@@ -33,7 +34,7 @@ import {
   type SiteConnection,
   type Sql,
 } from '@beacon/db';
-import { FONTS, MARK, TOKENS } from '@beacon/report';
+import { buildReport, FONTS, MARK, TOKENS, type Report } from '@beacon/report';
 import {
   causesOf,
   frameOf,
@@ -86,6 +87,11 @@ export type AppDeps = {
    */
   check?: { orgId: string };
   /**
+   * Weekly checks (FR-21, D-118): a scheduler posts to /weekly with this token, and `run` checks one due
+   * site, false when none is. Without it, weekly checks are not offered.
+   */
+  weekly?: { token: string; run: () => Promise<boolean> };
+  /**
    * How a page follows a running scan (D-086): it looks every `everyMs` (default 1.5 s), at most
    * `steps` times (default 180, about 4.5 minutes, inside Cloud Run's 5-minute request limit).
    */
@@ -103,7 +109,7 @@ type Request = {
   body?: string;
 };
 
-const SITE = /^\/sites\/([0-9a-f-]{36})(?:\/(verify|connect|scan))?$/;
+const SITE = /^\/sites\/([0-9a-f-]{36})(?:\/(verify|connect|scan|watch))?$/;
 const RUN = /^\/runs\/([0-9a-f-]{36})\/open$/;
 const LINK_MS = 24 * 60 * 60 * 1000;
 const CHECK = /^\/check\/([0-9a-f-]{36})(\/open)?$/;
@@ -119,6 +125,8 @@ const CSP = PRIVATE['content-security-policy'].replace("form-action 'none'", "fo
 const NOTICES: Record<string, string> = {
   proven: 'Proof found. Scans may run on this site for the next 30 days.',
   connected: 'Repository connected. Fixes you approve can now go into a pull request there.',
+  watching: 'Tenji will check this site every week. What changed will be on this page.',
+  not_watching: 'Weekly checks are off.',
   prove_first: 'Prove you control this site before scanning it.',
   scan_started: 'Scan started. This page updates by itself until it ends.',
   scan_running: 'A scan of this site is already running.',
@@ -209,6 +217,7 @@ header .button.secondary{padding:6px 16px}
 .sites .url{font-weight:700;font-size:1.05rem;overflow-wrap:anywhere}
 .sites .proof{font-size:.9rem;color:var(--bone-2)}
 .sites .go{color:var(--yellow);font-weight:700;font-size:.9rem}
+.changes{margin:8px 0 0;padding-left:20px;overflow-wrap:anywhere}.weekly{margin-top:24px}
 .history{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--rule)}
 .history li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--rule)}
 .intro{list-style:none;margin:40px 0 36px;padding:0;border-top:1px solid var(--rule);max-width:640px}
@@ -299,7 +308,12 @@ function siteUrlFrom(raw: string): string | null {
 type RunRow = { id: string; status: string; started_at: Date; pages: number };
 const running = (r: RunRow) =>
   r.status !== 'ready' && r.status !== 'failed' && r.status !== 'canceled';
-type SiteRow = { id: string; base_url: string; ownership_verified_at: Date | null };
+type SiteRow = {
+  id: string;
+  base_url: string;
+  ownership_verified_at: Date | null;
+  watched?: boolean;
+};
 
 const sleep = (ms: number) =>
   new Promise<void>((done) => {
@@ -351,6 +365,13 @@ const runsOf = (tx: Tx, siteId: string) => tx<RunRow[]>`
   from scan_runs
   where site_id = ${siteId} and started_at is not null
   order by started_at desc, id limit 10`;
+
+/** What changed between a site's last two finished scans, or null when there is only one. */
+async function changesIn(deps: AppDeps, orgId: string, runs: RunRow[]): Promise<Report['changes']> {
+  const [latest, before] = runs.filter((r) => r.status === 'ready');
+  if (!latest || !before) return null;
+  return buildReport(await asApp(deps.sql, orgId, (tx) => loadReportInput(tx, latest.id))).changes;
+}
 
 function proofState(site: SiteRow, now: Date): string {
   const until = site.ownership_verified_at
@@ -418,6 +439,34 @@ function stagesOf(active: RunRow | undefined, starting: boolean): string {
   }).join('')}</ol>`;
 }
 
+/** What the latest scan found next to the one before it (FR-48), in short; the report has the rest. */
+function changesOf({ since, problems }: NonNullable<Report['changes']>): string {
+  const named = (kinds: string[], words: string) => {
+    const titles = problems.filter((p) => kinds.includes(p.kind)).map((p) => esc(p.title));
+    return titles.length ? `<li><strong>${words}:</strong> ${titles.join('; ')}</li>` : '';
+  };
+  const lines = [
+    named(['new'], 'New'),
+    named(['more'], 'More than before'),
+    named(['gone'], 'No longer found'),
+    named(['fewer'], 'Fewer than before'),
+  ].join('');
+  return `<h3>Since the scan on ${esc(day(new Date(since)))}</h3>
+${lines ? `<ul class="changes">${lines}</ul>` : '<p>Nothing changed.</p>'}`;
+}
+
+/** The weekly check, on or off (FR-21). It needs the same fresh proof as any other scan (FR-04). */
+function weeklyOf(site: SiteRow, proven: boolean): string {
+  if (!proven && !site.watched) return '';
+  const said = !site.watched
+    ? 'Tenji can check this site again every week and show what changed here. It makes no fixes then, so no AI is used.'
+    : proven
+      ? 'Tenji checks this site every week. It makes no fixes then, so no AI is used.'
+      : 'Weekly checks are paused. Prove you control this site again to restart them.';
+  return `<form method="post" action="/sites/${site.id}/watch" class="weekly"><p class="small">${said}</p>
+<button type="submit" class="button secondary">${site.watched ? 'Stop weekly checks' : 'Check every week'}</button></form>`;
+}
+
 function sitePage(
   session: Session,
   site: SiteRow,
@@ -432,6 +481,7 @@ function sitePage(
   runs: RunRow[],
   scansPerDay = 0,
   live?: AppDeps,
+  changes?: Report['changes'],
 ): WebResponse {
   // The run row is written a moment after the click, so the notice alone also counts as running.
   const starting = done === 'scan_started' && !runs.some(running);
@@ -471,6 +521,8 @@ ${
   const scans = `<li class="card${scanned ? ' done' : ''}" data-stop="2">
 <h2>Scan</h2>
 <div class="reel"${busy ? ' aria-live="polite"' : ''}>${scanFrame(runs, starting)}${busy && live ? '<!--more-->' : ''}</div>
+${changes ? changesOf(changes) : ''}
+${live?.weekly ? weeklyOf(site, proven) : ''}
 </li>`;
   const host = new URL(site.base_url).hostname;
   const action = repo.connection ? 'Change repository' : 'Connect repository';
@@ -670,7 +722,7 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
   const fresh = deps.newToken ?? (() => `bv_${randomBytes(12).toString('hex')}`);
   const found = await asApp(deps.sql, session.orgId, async (tx) => {
     const [row] = await tx<SiteRow[]>`
-      select id, base_url, ownership_verified_at from sites where id = ${id} and deleted_at is null`;
+      select id, base_url, ownership_verified_at, watched from sites where id = ${id} and deleted_at is null`;
     return row
       ? {
           row,
@@ -698,6 +750,18 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
         recordOwnershipProof(tx, { siteId: id, at: now }),
       );
     return to(`/sites/${id}?done=${result.ok ? 'proven' : 'not_proven'}`);
+  }
+
+  if (action === 'watch') {
+    if (!deps.weekly) return to(`/sites/${id}`);
+    const on = !found.row.watched;
+    if (on && !found.fresh) return to(`/sites/${id}?done=prove_first`);
+    await asApp(
+      deps.sql,
+      session.orgId,
+      (tx) => tx`update sites set watched = ${on} where id = ${id}`,
+    );
+    return to(`/sites/${id}?done=${on ? 'watching' : 'not_watching'}`);
   }
 
   if (action === 'scan') {
@@ -779,6 +843,7 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
     found.runs,
     deps.limits?.scansPerDay,
     deps,
+    await changesIn(deps, session.orgId, found.runs),
   );
 }
 

@@ -6,6 +6,7 @@ import type { BrowserContext, CDPSession, Page, Route } from 'playwright';
 import { installPathOf, type PathOf } from './path-of.ts';
 import type { ReportedIssue, UndecidedCheck } from './scanner.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
+import { openPage } from './open-page.ts';
 
 export type KeyboardStop = { target: string; kind: string; name: string };
 export type KeyboardResult = {
@@ -22,9 +23,10 @@ export type KeyboardResult = {
 };
 
 const MAX_STOPS = 100;
+// shortcut: a page that waits longer than this before pulling the focus back is not caught
+const SETTLE_MS = 60;
 /** A date field holds focus for up to eight presses, one for each part of the date. */
 const STUCK_AFTER = 15;
-const NAVIGATION_TIMEOUT_MS = 30_000;
 const MAX_PICTURE_HEIGHT = 8000;
 
 const PROBLEMS = {
@@ -312,7 +314,7 @@ export async function checkKeyboard(
   let started = false;
   try {
     await page.routeWebSocket('**', (ws) => ws.close());
-    await page.goto(url, { waitUntil: 'networkidle', timeout: NAVIGATION_TIMEOUT_MS });
+    await openPage(page, url);
     await context.route('**', stop);
     context.on('page', closeNew);
     started = true;
@@ -356,7 +358,12 @@ export async function checkKeyboard(
       let held = 0;
       for (;;) {
         await page.keyboard.press(key);
-        const at: At | null = await keys.evaluate((k) => k.at());
+        let at: At | null = await keys.evaluate((k) => k.at());
+        if (!at || visits.has(at.id)) {
+          // A trap's own code may pull the focus back a moment after it left.
+          await page.waitForTimeout(SETTLE_MS);
+          at = await keys.evaluate((k) => k.at());
+        }
         if (!at) return { path, ended: true };
         held = at.id === last?.id ? held + 1 : 1;
         if (held > 1) {

@@ -1,12 +1,13 @@
 // Export a run (FR-14, FR-25, D-053): the run's approved proposals through the exporter (D-040),
 // with every proposal's finding re-verified on the batch's combined change against a fresh checkout
 // of the default branch head, then the outcome written back through the state machine.
-import type { Clock, GitProvider } from '@beacon/core';
+import { isComponent, type Clock, type GitProvider } from '@beacon/core';
 import { agentPaused, asApp, loadApproved, recordExport, type Sql } from '@beacon/db';
 import { exportBatch, type ExportResult } from '@beacon/exporter';
 import { fileFor } from '@beacon/mapper';
 import { verify, verifyColour, type SiteFiles } from '@beacon/verifier';
 import type { Browser } from 'playwright';
+import { placeOf } from './built-site.ts';
 
 export async function exportRun(
   deps: {
@@ -34,7 +35,7 @@ export async function exportRun(
         const base = await deps.checkout(head);
         const combined: SiteFiles = { ...base };
         for (const f of changed) combined[f.path] = f.content;
-        for (const { proposal, engineRule, colour, siteUrl } of approved) {
+        for (const { proposal, engineRule, colour, siteUrl, scanned } of approved) {
           const path = proposal.target.file;
           const after = combined[path];
           if (typeof after !== 'string') return { ok: false };
@@ -49,6 +50,13 @@ export async function exportRun(
               patch: { path, after },
             });
             if (v.status !== 'passed') return { ok: false };
+            continue;
+          }
+          if (isComponent(path)) {
+            // The fix was tested on a copy of the page. The new code cannot be run (D-008), so what is
+            // checked here is that the code as it is now still draws that element from that file.
+            const place = placeOf({ files: base, siteUrl, ...scanned });
+            if (!place.ok || place.line.file !== path) return { ok: false };
             continue;
           }
           const v = await verify(deps.browser, {

@@ -90,6 +90,21 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
     expect(r.complete).toBe(false);
   });
 
+  it.each([
+    ['first', '#grab', '<button id="grab">Pay</button><button>Help</button><button>Home</button>'],
+    ['last', '#grab', '<button>Help</button><button id="grab">Pay</button>'],
+  ])(
+    'FR-36: a control that pulls the focus back a moment later is a trap (%s)',
+    async (_, target, buttons) => {
+      const html = doc(
+        `${buttons}<script>grab.onblur=()=>setTimeout(()=>{grab.focus()},30)</script>`,
+      );
+      const r = await check(html);
+      expect(named(r.reported)).toContainEqual(['keyboard-trap', target]);
+      expect(r.complete).toBe(false);
+    },
+  );
+
   it('FR-36: stops after 100 stops, says so, and blames no control it did not get to', async () => {
     const many = Array.from(
       { length: 130 },

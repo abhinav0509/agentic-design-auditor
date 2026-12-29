@@ -177,6 +177,17 @@ describe('checkout', () => {
     });
   });
 
+  it('FR-46: reads component files as text', async () => {
+    const paths = ['app/page.tsx', 'app/nav.jsx', 'lib/a.ts', 'lib/b.mts', 'lib/c.cjs'];
+    const bytes = new TextEncoder().encode('export {}');
+    const { fetch } = fakeFetch({
+      ...tree(paths.map((path) => ({ path }))),
+      ...Object.fromEntries(paths.flatMap((p) => Object.entries(blob(p, bytes)))),
+    });
+    const files = await checkout(gh(fetch), 'c1');
+    expect(Object.values(files)).toEqual(paths.map(() => 'export {}'));
+  });
+
   it('NFR-05: refuses a checkout over the file or size caps, and a truncated tree', async () => {
     const many = Array.from({ length: 501 }, (_, i) => ({ path: `p${String(i)}.html` }));
     expect(

@@ -14,28 +14,15 @@ import {
   savePreview,
   type Sql,
 } from '@beacon/db';
-import { mapFinding, repoPathOf } from '@beacon/mapper';
+import { repoPathOf } from '@beacon/mapper';
 import type { Finding } from '@beacon/scanner';
 import type { SiteFiles } from '@beacon/verifier';
 import { createHash } from 'node:crypto';
 import type { Browser } from 'playwright';
+import { copyOf } from './built-site.ts';
 import { previewColours } from './colour-preview.ts';
 import { endOf, failure, leftOf, pageFile, runFixJob } from './fix-job.ts';
 import { runVagueLinks } from './vague-links.ts';
-
-/**
- * The copy a fix is made on: the HTML as served when the element is in it, else the page as
- * rendered, for a client-rendered site whose served HTML is an empty shell (FR-33, D-091).
- */
-function copyOf(
-  page: { url: string; served: string; rendered?: string | null },
-  finding: { target: string; html: string },
-): string {
-  const found = (html: string) =>
-    mapFinding({ files: { [pageFile(page.url)]: html }, pageUrl: page.url, served: html, finding })
-      .mapped;
-  return page.rendered && !found(page.served) && found(page.rendered) ? page.rendered : page.served;
-}
 
 /**
  * The changed lines of a one-hunk diff: what the element is now and what the fix makes it. On the

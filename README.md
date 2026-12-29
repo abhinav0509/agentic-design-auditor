@@ -46,7 +46,10 @@ It works from start to finish on a small shop I set up for testing. On real site
 - It looks at each page again on a small screen, with large text and in the dark theme. It reports pages that scroll sideways, words that are cut off, buttons too small to tap and text that is hard to read. It uses no real phone.
 - When a check can't decide, such as for text on top of a picture, the report lists it for a person to look at and doesn't count it as a problem.
 - If the AI service is down, Tenji still shows the problems and says it couldn't write the fixes this time.
-- It can only send fixes to sites made of plain HTML files.
+- It can send fixes to sites made of plain HTML files, and to Next.js sites that use the app folder. It reads the code to find the one line that drew an element, and never runs it. If two lines could have drawn it, Tenji makes no fix. It doesn't do this for Vue, Svelte or other ways of building a site yet.
+- When you scan a site again, the report starts with what changed: what is gone, what is left and what is new.
+- It can check a proven site every week, without AI, and show only the changes. This is built but not switched on yet.
+- It asks a person when a page seems marked with the wrong language, and reports a page that is forced on its side.
 - When it asks a question, you can answer it on the review page, and it tries again with your answer.
 
 In its [latest test of fixes](docs/evals/2026-12-18-claude-opus-5-5-prompt-v4.md), all 36 fixes that were scored removed the problem without adding a new one, including 7 of the new name fixes. In the four cases where it should have asked, it asked. These are small pages made for testing, so the results say little about real sites yet.
@@ -58,6 +61,8 @@ The checks for small screens, large text, touch and the dark theme have [their o
 Colours have [their own test](docs/evals/2026-12-28-contrast-v1.md): 25 small sites, each checked with its code and from its address alone. Tenji offered a working colour in all 10 where one line could safely change, and none in the other 15.
 
 Links and buttons with no name have [their own test](docs/evals/2026-12-29-claude-opus-5-5-nameless-v1.md) too, with the real AI: 17 small pages. It named 9 correctly and asked about the other 8, where 7 had no safe answer. It wrote no wrong name.
+
+The [fairest test](docs/evals/2026-12-30-act-v1.md) uses 1,197 pages made by the W3C, not by me. On its first run, without AI, Tenji reported 184 of 324 planted barriers and flagged 21 of 701 good pages, mostly for another real fault on the page. Most of what it missed needs judgement, or is sound and video.
 
 The [roadmap](docs/roadmap.md) shows what comes next.
 

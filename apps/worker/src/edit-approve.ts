@@ -3,8 +3,10 @@
 // classifier. Only a revision that passes them all is approved, as a new proposal that supersedes
 // the old one; otherwise the reviewer gets the reason and the old proposal stays as it was.
 import {
+  applyEditOps,
   buildProposal,
   DomainError,
+  isComponent,
   isPlainColour,
   reviseEdit,
   type BlobStore,
@@ -17,6 +19,7 @@ import {
 import { asApp, editApproveProposal, loadEditable, type Sql } from '@beacon/db';
 import { verify, type SiteFiles } from '@beacon/verifier';
 import type { Browser } from 'playwright';
+import { onPage, placeOf } from './built-site.ts';
 import { runColourJob } from './colour-job.ts';
 import { insideForm, sha } from './fix-job.ts';
 
@@ -95,9 +98,21 @@ export async function editAndApprove(
   }
 
   const ops = stored.ops.filter((o): o is EditOp => o.op !== 'set_colour');
+  // A component's fix is tested on a copy of the page it was found on (D-115).
+  const place = isComponent(path)
+    ? placeOf({ files, siteUrl: stored.siteUrl, ...stored.scanned })
+    : undefined;
+  const at = place?.ok
+    ? onPage(
+        { files, pageUrl: p.target.page_url, siteUrl: stored.siteUrl, html: place.html },
+        { file: path, at: ops[0]?.at ?? -1 },
+      )
+    : ops[0]?.at;
+  if (at === undefined || place?.ok === false)
+    throw new DomainError('STALE_PROPOSAL', `${path} no longer draws this element`);
   const context = {
     pageUrl: p.target.page_url,
-    insideForm: insideForm(source, ops[0]?.at ?? -1),
+    insideForm: insideForm(place?.html ?? source, at),
     decorativeAgreed: false,
     visualDiffRatio: 0,
   };
@@ -113,11 +128,20 @@ export async function editAndApprove(
   });
   if (!revised.ok) return { status: 'blocked', reasons: revised.reasons };
 
+  const page = place?.path ?? path;
   const v = await verify(deps.browser, {
-    files,
-    page: path,
+    files: place?.copy ?? files,
+    page,
     finding: { engine_rule: engineRule, target: p.target.selector },
-    patch: { path, after: revised.after },
+    patch: {
+      path: page,
+      after: place
+        ? applyEditOps(
+            place.html,
+            revised.ops.map((op) => ({ ...op, at })),
+          )
+        : revised.after,
+    },
   });
   if (v.status !== 'passed') return { status: 'failed_verification' };
 

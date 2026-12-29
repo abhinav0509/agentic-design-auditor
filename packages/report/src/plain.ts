@@ -170,6 +170,10 @@ const PLAIN: Record<string, Plain> = {
   'html-lang-valid': { title: 'The page states a language that does not exist', why: LANGUAGE },
   'html-xml-lang-mismatch': { title: 'The page states two different languages', why: LANGUAGE },
   'valid-lang': { title: 'Some text is marked with a language that does not exist', why: LANGUAGE },
+  'css-orientation-lock': {
+    title: 'The page is forced on its side',
+    why: 'Some people cannot turn their screen, such as when it is fixed to a wheelchair.',
+  },
   'meta-viewport': {
     title: 'The page stops people zooming in',
     why: 'People with low vision zoom in to read. On a phone, this page may not let them.',
@@ -380,6 +384,10 @@ const UNDECIDED: Record<string, Plain> = {
   'click-only': {
     title: 'Does this do something only when it is clicked?',
     why: 'It reacts to a mouse, but the Tab key does not stop on it and screen readers do not call it a control.',
+  },
+  'page-language': {
+    title: 'Is the page marked with the right language?',
+    why: 'Screen readers choose their voice by this mark. With the wrong one, every word is said wrongly.',
   },
   'focus-order': {
     title: 'Does the order make sense?',

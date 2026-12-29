@@ -1,7 +1,7 @@
 // The hosted app in a real browser (FR-01, FR-03, NFR-06, D-069): sign in through a scripted GitHub,
 // add a site with the page's own form, and scan each page of the app with axe in light and dark.
 import { InMemoryBlobStore } from '@beacon/core/testing';
-import { asApp, signInGitHubUser } from '@beacon/db';
+import { asApp, signInGitHubUser, startSession } from '@beacon/db';
 import { createTestDb, type TestDb } from '@beacon/db/testing';
 import { guardContext, scanPageContent } from '@beacon/scanner';
 import { createAppServer, type AppServerOptions } from '@beacon/web';
@@ -109,8 +109,48 @@ it('D-078: a visitor reaches the demo from the sign-in page, without signing in'
   }
 });
 
+it('FR-21: an owner turns weekly checks on by keyboard, on a small screen', async () => {
+  const owner = await signInGitHubUser(db.sql, {
+    githubId: 10,
+    login: 'grace',
+    email: 'grace@example.test',
+    name: 'Grace',
+  });
+  const [site] = await asApp(
+    db.sql,
+    owner.orgId,
+    (tx) => tx<{ id: string }[]>`
+      insert into sites (org_id, base_url, ownership_verified_at)
+      values (${owner.orgId}, 'https://grace.example.test/', now()) returning id`,
+  );
+  await startSession(db.sql, {
+    userId: owner.userId,
+    token: 'grace-session',
+    at: new Date('2026-12-11T09:00:00Z'),
+    expiresAt: new Date('2026-12-12T09:00:00Z'),
+  });
+  options.weekly = { token: 't'.repeat(40), run: () => Promise.resolve(false) };
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  try {
+    await context.addCookies([{ name: 'beacon_session', value: 'grace-session', url: base }]);
+    const page = await context.newPage();
+    await page.goto(`${base}/sites/${site?.id ?? ''}`);
+    const on = page.getByRole('button', { name: /every week/ });
+    await on.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: /Stop/ }).waitFor();
+    pages['watched'] = await page.content();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  } finally {
+    await context.close();
+    delete options.weekly;
+  }
+});
+
 it.each(
-  (['sign-in', 'home', 'site', 'demo'] as const).flatMap((p) =>
+  (['sign-in', 'home', 'site', 'watched', 'demo'] as const).flatMap((p) =>
     (['light', 'dark'] as const).map((c) => [p, c] as const),
   ),
 )(

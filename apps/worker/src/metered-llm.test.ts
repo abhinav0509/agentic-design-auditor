@@ -49,6 +49,25 @@ it('NFR-05: each turn is recorded against the organisation, and none starts past
   expect(await spent(OTHER)).toBe(1); // only seedOrg's own row: another org pays for nothing here
 });
 
+it('NFR-05: a caller that records its own cost is held to the limit but not charged twice', async () => {
+  const inner = new FakeLlm([textOnly('one')]);
+  const before = await spent(ORG);
+  const meter = (spendMicrosPerDay: number) =>
+    meteredLlm({
+      sql: db.sql,
+      orgId: ORG,
+      clock: { now: () => NOW },
+      spendMicrosPerDay,
+      inner,
+      callerRecords: true,
+    });
+
+  expect((await meter(before + 1).complete(REQUEST)).text).toBe('one');
+  expect(await spent(ORG)).toBe(before);
+  await expect(meter(before).complete(REQUEST)).rejects.toMatchObject({ code: 'USAGE_LIMIT' });
+  expect(inner.calls).toHaveLength(1);
+});
+
 it('has a stable error code for a used-up limit', () => {
   expect(ERROR_CODES).toContain('USAGE_LIMIT');
 });

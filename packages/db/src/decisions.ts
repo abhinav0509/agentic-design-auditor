@@ -178,12 +178,13 @@ export async function loadAnswerable(
       html_snippet: string;
       url: string;
       served_html: string;
+      rendered_html: string | null;
       visible_text: string;
       base_url: string;
     }[]
   >`
     select p.payload, p.status, p.version, f.rule_id, f.engine_rule, f.impact, f.selector,
-      f.html_snippet, g.url, g.served_html, g.visible_text, s.base_url
+      f.html_snippet, g.url, g.served_html, g.rendered_html, g.visible_text, s.base_url
     from proposals p
       join findings f on f.id = p.finding_id
       join pages g on g.id = f.page_id
@@ -204,7 +205,7 @@ export async function loadAnswerable(
       target: r.selector,
       html: r.html_snippet,
     },
-    page: { url: r.url, served: r.served_html, text: r.visible_text },
+    page: { url: r.url, served: r.served_html, rendered: r.rendered_html, text: r.visible_text },
   };
 }
 
