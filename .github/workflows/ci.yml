@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the unit job downloads the three parts of the test results
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -44,9 +45,14 @@ jobs:
           tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" git --redact --verbose --exit-code 1 .
 
-  unit:
+  # Three machines, because one took about ten minutes, the limit (D-112). `unit` joins the results.
+  tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     services:
       # packages/db tests create and drop their own databases through this superuser (D-019).
       postgres:
@@ -82,7 +88,32 @@ jobs:
           path: .cache/smokescreen
           key: smokescreen-${{ runner.os }}-${{ hashFiles('tools/smokescreen/src/install.ts') }}
       - run: pnpm smokescreen:install # pinned release, sha256-checked (D-021); skips when cached
-      - run: pnpm test:ci
+      - run: pnpm exec vitest run --reporter=default --reporter=blob --outputFile.blob=reports/parts/${{ matrix.part }}.json --shard=${{ matrix.part }}/3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-${{ matrix.part }}
+          path: reports/parts/
+
+  unit:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@d9184bf108216479bc5a137cc391f4d7b14c870b # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # gh is on the runner already, so no new action is needed to fetch the parts.
+      - run: gh run download "$GITHUB_RUN_ID" --pattern 'tests-*' --dir reports/got && mkdir -p reports/parts && mv reports/got/*/*.json reports/parts/
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: test "$(ls reports/parts | wc -l)" -eq 3
+      - run: pnpm test:ci --merge-reports=reports/parts
       - run: pnpm trace
       # The SBOM of what this commit installs (NFR-17, D-063), kept with the run.
       - run: pnpm --silent sbom > sbom.cdx.json
