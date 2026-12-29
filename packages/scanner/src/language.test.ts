@@ -31,6 +31,13 @@ describe('wrongLanguage', () => {
     expect(wrongLanguage(tag, TEXT[written] ?? '')).toContain(name);
   });
 
+  it('FR-50: formal English, with fewer small words, is still told apart', () => {
+    const formal =
+      'The museum lends a selection of printed maps to schools as a teaching aid. A borrowed map must be returned by the end of term, at a cost covered by the museum. Teachers may request an additional guide, written by a historian, as an introduction to reading old maps with younger pupils in a classroom.';
+    for (const tag of ['da', 'de', 'nl']) expect(wrongLanguage(tag, formal)).toContain('English');
+    expect(wrongLanguage('en', formal)).toBeNull();
+  });
+
   it('FR-50: a different script is told without guessing the language', () => {
     expect(wrongLanguage('en', TEXT['hi'] ?? '')).toBe(
       'The page says it is in English, but most of it is not written in Latin letters.',
