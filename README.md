@@ -62,7 +62,7 @@ Colours have [their own test](docs/evals/2026-12-28-contrast-v1.md): 25 small si
 
 Links and buttons with no name have [their own test](docs/evals/2026-12-29-claude-opus-5-5-nameless-v1.md) too, with the real AI: 17 small pages. It named 9 correctly and asked about the other 8, where 7 had no safe answer. It wrote no wrong name.
 
-ACTRESULT
+The [fairest test](docs/evals/2026-12-30-act-v1.md) uses 1,197 pages made by the W3C, not by me. On its first run, without AI, Tenji reported 184 of 324 planted barriers and flagged 21 of 701 good pages, mostly for another real fault on the page. Most of what it missed needs judgement, or is sound and video.
 
 The [roadmap](docs/roadmap.md) shows what comes next.
 
