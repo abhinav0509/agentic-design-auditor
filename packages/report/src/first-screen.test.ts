@@ -1,0 +1,156 @@
+// The report's first minute (FR-49, D-117): one real barrier from the reader's own site before the list,
+// then fixes short enough to read, and a printout with no half-empty sheets.
+import { chromium, type Browser, type Page } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildReport, type ReportInput } from './build.ts';
+import { renderReport } from './render.ts';
+
+const SITE = 'https://acme.test/';
+const crop = (c: string) => `blob://sha256/${c.repeat(64)}.png`;
+type Preview = NonNullable<ReportInput['previews']>[number];
+const preview = (o: Partial<Preview> = {}): Preview => ({
+  pageUrl: `${SITE}about.html`,
+  ruleId: 'image-alt',
+  title: 'Describe the studio photo',
+  rationale: 'The photo shows the studio at work.',
+  before: '<img src="studio.jpg">',
+  after: '<img src="studio.jpg" alt="Potter at the wheel">',
+  announcedBefore: '- img',
+  announcedAfter: '- img "Potter at the wheel"',
+  verified: true,
+  crop: crop('b'),
+  ...o,
+});
+const issue = (ruleId: string, c: string | null, n = 0): ReportInput['issues'][number] => ({
+  pageUrl: `${SITE}about.html`,
+  ruleId,
+  actionable: true,
+  impact: 'critical',
+  selector: `#x${String(n)}`,
+  html: '<img src="studio.jpg">',
+  help: null,
+  tags: [],
+  crop: c,
+});
+const html = (o: Partial<ReportInput>, siteUrl = SITE) => {
+  const input: ReportInput = {
+    siteUrl,
+    scannedAt: '2026-12-30T10:00:00.000Z',
+    pages: [{ url: siteUrl, error: null }],
+    issues: [issue('image-alt', crop('a'))],
+    ...o,
+  };
+  return renderReport(buildReport(input), {
+    siteUrl,
+    scannedAt: input.scannedAt,
+    expiresAt: '2027-01-13T10:00:00.000Z',
+    cropUrl: (ref) => `/crops/${ref.slice(-68)}`,
+  });
+};
+const specimen = (page: string) => /<figure class="specimen"[^]*?<\/figure>/.exec(page)?.[0] ?? '';
+
+describe('the first screen', () => {
+  it('FR-49: shows a barrier from the site and its checked fix, before the list', () => {
+    const page = html({ previews: [preview()] });
+    const s = specimen(page);
+    expect(s).toContain('/crops/' + 'b'.repeat(64));
+    expect(s).toContain('Image, with no name');
+    expect(s).toContain('“Potter at the wheel”, image');
+    expect(s).toContain('href="#p0"');
+    expect(page.indexOf('class="specimen"')).toBeLessThan(page.indexOf('class="route"'));
+  });
+
+  it('FR-49: a fix that failed its check is never the example', () => {
+    const s = specimen(html({ previews: [preview({ verified: false })] }));
+    expect(s).not.toContain('Potter at the wheel');
+    // The barrier itself is still real, so it is shown without a fix.
+    expect(s).toContain('/crops/' + 'a'.repeat(64));
+    expect(s).toContain('href="#g0"');
+  });
+
+  it('FR-49: skips a fix whose words do not change much to hear, and one with no picture', () => {
+    const s = specimen(
+      html({
+        previews: [
+          preview({ crop: null, title: 'No picture' }),
+          preview({ announcedAfter: '', title: 'Decoration' }),
+          preview({ title: 'The good one', crop: crop('c') }),
+        ],
+      }),
+    );
+    expect(s).toContain('/crops/' + 'c'.repeat(64));
+    expect(s).toContain('href="#p2"');
+  });
+
+  it('FR-49: with no picture at all there is no empty frame', () => {
+    expect(html({ issues: [issue('image-alt', null)] })).not.toContain('class="specimen"');
+    expect(html({ issues: [] })).not.toContain('class="specimen"');
+  });
+
+  it('FR-49: a long address is not the headline, and is still on the first screen', () => {
+    const long = 'https://someone0509.github.io/a-long-shop-name/';
+    const page = html({}, long);
+    expect(/<h1>([^<]*)/.exec(page)?.[1]).toBe(
+      '1 thing on this site that can stop people using it',
+    );
+    expect(/<p class="meta">([^]*?)<\/p>/.exec(page)?.[1]).toContain(
+      'someone0509.github.io/a-long-shop-name',
+    );
+  });
+});
+
+describe('in a browser', () => {
+  let browser: Browser;
+  beforeAll(async () => {
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser.close();
+  });
+  // A picture the size of a real one, so the layout is the real layout.
+  const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="640" height="420" fill="#345"/></svg>`;
+  const open = async (width: number, body: string): Promise<Page> => {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.route('**/*', (r) =>
+      r.request().url() === 'https://report.test/'
+        ? r.fulfill({ contentType: 'text/html', body })
+        : r.fulfill({ contentType: 'image/svg+xml', body: PICTURE }),
+    );
+    await page.goto('https://report.test/');
+    return page;
+  };
+  const many = Array.from({ length: 12 }, (_, i) =>
+    preview({ title: `Describe photo ${String(i)}`, crop: crop(i.toString(16)) }),
+  );
+
+  it.each([1440, 390])(
+    'FR-49: the example starts on the first screen at %i wide',
+    async (w) => {
+      const page = await open(w, html({ previews: [preview()] }));
+      const box = await page.locator('.specimen').boundingBox();
+      expect(box?.y).toBeLessThan(w === 1440 ? 450 : 620);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(w);
+      await page.close();
+    },
+    30_000,
+  );
+
+  it('FR-49: a dozen fixes stay short enough to read down', async () => {
+    const page = await open(1440, html({ previews: many }));
+    const heights = await page
+      .locator('#previews ~ ol > li')
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    expect(heights).toHaveLength(12);
+    expect(Math.max(...heights)).toBeLessThan(420);
+    // The code is there for a developer, one press away.
+    expect(await page.getByText('Show the code').count()).toBe(12);
+    await page.close();
+  }, 30_000);
+
+  it('FR-49: printed, a dozen fixes do not leave half-empty sheets', async () => {
+    const page = await open(1440, html({ previews: many }));
+    const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
+    expect((pdf.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length).toBeLessThanOrEqual(9);
+    await page.close();
+  }, 30_000);
+});

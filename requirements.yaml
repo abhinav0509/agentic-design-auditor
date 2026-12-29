@@ -134,6 +134,11 @@ requirements:
       phase: 2,
       text: 'A later scan shows what is no longer found, what is left and what is new, on the pages both scans opened',
     }
+  - {
+      id: FR-49,
+      phase: 2,
+      text: 'The first screen of a report shows one real barrier from the site, with its fix when one passed the check',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }
