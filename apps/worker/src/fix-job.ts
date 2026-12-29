@@ -17,26 +17,30 @@ import {
   type BuildInput,
   type BlobStore,
   type Clock,
+  type EditOp,
   type ErrorCode,
   type IdGen,
   type Proposal,
   type Status,
 } from '@beacon/core';
 import type { Left } from '@beacon/db';
-import { mapFinding, repoPathOf, type UnmappedReason } from '@beacon/mapper';
+import { mapFinding, repoPathOf } from '@beacon/mapper';
 import type { Finding } from '@beacon/scanner';
 import { verify, type SiteFiles } from '@beacon/verifier';
 import { createHash } from 'node:crypto';
 import type { Browser } from 'playwright';
+import { carry, placeOf, type BuiltReasons, type ScannedPage } from './built-site.ts';
 
 export type FixJobResult =
-  | { kind: 'unmapped'; reason: UnmappedReason | 'UNMAPPED_LOCAL_MISMATCH' }
+  | { kind: 'unmapped'; reason: BuiltReasons | 'UNMAPPED_LOCAL_MISMATCH' | 'not_one_text' }
   | { kind: 'no_proposal'; fixer: FixerResult }
   | {
       kind: 'proposal';
       proposal: Proposal;
       status: Status;
       fixer: FixerResult;
+      /** The patch's edit ops, where they apply in the proposal's file (FR-24). */
+      ops?: EditOp[];
       /** What assistive technology announces before and after, when the verifier rendered it. */
       announced?: { before: string; after: string };
     };
@@ -140,22 +144,33 @@ export async function runFixJob(
     /** url: the site's base URL, when the repo root is served under a path (a project site). */
     site: { files: SiteFiles; commitSha: string; url?: string };
     /** The page as the scan fetched it: its HTML and its visible text. */
-    page: { url: string; served: string; text: string };
+    page: ScannedPage;
     finding: Finding;
     /** A reviewer's answer to the question an earlier attempt asked (D-064). */
     answered?: { question: string; answer: string };
   },
 ): Promise<FixJobResult> {
   const { finding, page, site } = input;
-  const map = mapFinding({
+  const siteUrl = site.url ? { siteUrl: site.url } : {};
+  let map = mapFinding({
     files: site.files,
     pageUrl: page.url,
-    ...(site.url ? { siteUrl: site.url } : {}),
+    ...siteUrl,
     served: page.served,
     finding,
   });
+  let { files } = site;
+  // No file is served at this address: the site may be built from components (FR-46).
+  let built: { html: string } | undefined;
+  if (!map.mapped && map.reason === 'no_file') {
+    const place = placeOf({ files, ...siteUrl, page, finding });
+    if (!place.ok) return { kind: 'unmapped', reason: place.reason };
+    built = place;
+    files = place.copy;
+    map = { mapped: true, file: place.path, at: place.at, line: 1 };
+  }
   if (!map.mapped) return { kind: 'unmapped', reason: map.reason };
-  const source = site.files[map.file] as string; // the mapper maps only text files
+  const source = files[map.file] as string; // the mapper maps only text files
 
   const job: FixerJob = {
     finding: {
@@ -179,7 +194,7 @@ export async function runFixJob(
   const fixer = await runFixer({
     llm: deps.llm,
     job,
-    tools: siteTools(site.files, { pageUrl: page.url, snippet: finding.html }, site.url),
+    tools: siteTools(files, { pageUrl: page.url, snippet: finding.html }, site.url),
     ...(deps.limits ? { limits: deps.limits } : {}),
   });
   if (fixer.kind === 'blocked' || fixer.kind === 'failed') return { kind: 'no_proposal', fixer };
@@ -187,12 +202,14 @@ export async function runFixJob(
   let result: BuildInput['result'];
   let announced: { before: string; after: string } | undefined;
   let crop: string | null = null;
+  let file = job.file;
+  let ops: EditOp[] | undefined;
   if (fixer.kind === 'patch') {
     // shortcut: reproduction is checked after the model run, so a finding that does not reproduce
     // locally still costs one fixer run; check it first if that shows up in cost reports.
     const v = await verify(
       deps.browser,
-      { files: site.files, page: map.file, finding, patch: { path: map.file, after: fixer.after } },
+      { files, page: map.file, finding, patch: { path: map.file, after: fixer.after } },
       { evidence: true },
     );
     if (v.status === 'unmapped') return { kind: 'unmapped', reason: v.code };
@@ -200,11 +217,30 @@ export async function runFixJob(
       announced = { before: v.evidence.before, after: v.evidence.after };
       if (v.evidence.crop && deps.blobs) crop = await deps.blobs.put(v.evidence.crop, 'image/png');
     }
-    const { title, rationale, confidence, ops, after } = fixer;
+    const { title, rationale, confidence } = fixer;
+    let { after } = fixer;
+    ({ ops } = fixer);
+    if (built) {
+      // The fix works on the page. Now the same change, in the line that drew the element (FR-47).
+      const place = { files: site.files, pageUrl: page.url, ...siteUrl, html: built.html };
+      const carried = carry(place, finding.rule_id, ops);
+      if (!carried) return { kind: 'unmapped', reason: 'not_one_text' };
+      ({ after, ops } = carried);
+      file = { path: carried.file, source: carried.source, baseHash: sha(carried.source) };
+    }
     result = { kind: 'patch', title, rationale, confidence, ops, after, verification: v };
-  } else result = fixer;
+  } else {
+    result = fixer;
+    if (built) {
+      // A question is about the source line too, so its answer is checked against that file (D-064).
+      const place = placeOf({ files: site.files, ...siteUrl, page, finding });
+      const path = place.ok ? place.line.file : file.path;
+      const text = site.files[path];
+      if (typeof text === 'string') file = { path, source: text, baseHash: sha(text) };
+    }
+  }
 
-  const built = buildProposal(
+  const proposed = buildProposal(
     {
       runId: input.runId,
       agent: { name: 'beacon-fixer', version: PROMPT_VERSION },
@@ -214,14 +250,20 @@ export async function runFixJob(
         selector: finding.target,
         pageUrl: page.url,
       },
-      file: { ...job.file, commitSha: site.commitSha },
+      file: { ...file, commitSha: site.commitSha },
       context: job.context,
       screenshots: { before: null, after: crop },
       result,
     },
     deps,
   );
-  return { kind: 'proposal', ...built, fixer, ...(announced ? { announced } : {}) };
+  return {
+    kind: 'proposal',
+    ...proposed,
+    fixer,
+    ...(ops ? { ops } : {}),
+    ...(announced ? { announced } : {}),
+  };
 }
 
 /** Why a finished job made no fix, for the report (D-098); nothing when it made one, or on an outage. */
