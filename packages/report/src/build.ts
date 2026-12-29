@@ -91,6 +91,8 @@ export type ReportInput = {
     complete: boolean;
     blocked: boolean;
   }[];
+  /** Each page's headings in order, for the pages where they were read (FR-40). */
+  headings?: { pageUrl: string; headings: { level: number; text: string }[] }[];
   /** What the checks could not decide, for a person (addendum A.5). */
   undecided?: {
     pageUrl: string;
@@ -207,6 +209,11 @@ export type Report = {
     complete: boolean;
     blocked: boolean;
   }[];
+  /** Each page's headings (FR-40); `skipped` is the first and last level a jump leaves out. */
+  headings: {
+    pageUrl: string;
+    headings: { level: number; text: string; skipped: [number, number] | null }[];
+  }[];
   /** What the checks could not decide, by rule (D-094): never part of groups or totals. */
   undecided: {
     title: string;
@@ -277,11 +284,12 @@ const COVERAGE = {
   ],
 };
 
-/** The Tab key's (FR-36) and the other views' (FR-37) parts of the coverage, only when they ran. */
-const coverageOf = (keyboard: boolean, views: boolean): Report['coverage'] => ({
+/** The Tab key's (FR-36), the other views' (FR-37) and the headings' (FR-40) parts of the coverage, only when they ran. */
+const coverageOf = (keyboard: boolean, views: boolean, headings: boolean): Report['coverage'] => ({
   ...COVERAGE,
   checked: [
     ...COVERAGE.checked,
+    ...(headings ? ['The headings a screen reader gets, and the levels they skip'] : []),
     ...(keyboard ? ['Moving through the pages with the Tab key, on a wide screen'] : []),
     ...(views
       ? [
@@ -541,7 +549,21 @@ export function buildReport(input: ReportInput): Report {
       url: p.url,
       reason: REASONS[p.error ?? ''] ?? 'The page could not be scanned.',
     })),
-    coverage: coverageOf((input.keyboard ?? []).length > 0, input.views === true),
+    coverage: coverageOf(
+      (input.keyboard ?? []).length > 0,
+      input.views === true,
+      (input.headings ?? []).length > 0,
+    ),
+    headings: (input.headings ?? []).map((p) => ({
+      ...p,
+      headings: p.headings.map((h, i) => {
+        const before = p.headings[i - 1]; // the first heading may start at any level, as in axe
+        return {
+          ...h,
+          skipped: before && h.level > before.level + 1 ? [before.level + 1, h.level - 1] : null,
+        };
+      }),
+    })),
     keyboard: pathsOf(input),
     previews: (input.previews ?? []).map((p) => ({
       rule: p.ruleId,

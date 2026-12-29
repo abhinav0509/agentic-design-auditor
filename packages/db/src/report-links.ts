@@ -6,7 +6,7 @@ import { ProposalSchema } from '@beacon/core';
 import type { LeftReason } from './jobs.ts';
 import type { FixPreviewRow } from './previews.ts';
 import type { ReviewFlagRow } from './reviews.ts';
-import { ADVICE, type KeyboardPath, type ReportedIssue } from './scans.ts';
+import { ADVICE, type Heading, type KeyboardPath, type ReportedIssue } from './scans.ts';
 import { asApp, setLocal } from './session.ts';
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -142,6 +142,8 @@ export type ReportRows = {
   }[];
   /** The path the Tab key takes through each page it was tried on (FR-36). */
   keyboard: (KeyboardPath & { pageUrl: string })[];
+  /** Each page's headings in order, for the pages where they were read (FR-40). */
+  headings: { pageUrl: string; headings: Heading[] }[];
   /** Whether every page that loaded was also checked in the other views (FR-37). */
   views: boolean;
   /** What the checks could not decide, for a person (FR-17, addendum A.5). */
@@ -184,6 +186,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     left,
     unsafe,
     keyboard,
+    headings,
     undecided,
     [seen],
   ] = await Promise.all([
@@ -282,6 +285,9 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
     tx<{ pageUrl: string; path: KeyboardPath }[]>`
     select url as "pageUrl", keyboard as path from pages
     where run_id = current_setting('app.run_id')::uuid and keyboard is not null order by url`,
+    tx<ReportRows['headings']>`
+    select url as "pageUrl", headings from pages
+    where run_id = current_setting('app.run_id')::uuid and headings is not null order by url`,
     tx<ReportRows['undecided']>`
     select p.url as "pageUrl", u.engine_rule as "ruleId", u.target as selector, u.html, u.help, u.reason
     from pages p, jsonb_to_recordset(p.undecided)
@@ -299,6 +305,7 @@ export async function loadReportInput(tx: TransactionSql, runId: string): Promis
   return {
     views: seen?.views === true,
     keyboard: keyboard.map(({ pageUrl, path }) => ({ pageUrl, ...path })),
+    headings: [...headings],
     undecided: [...undecided],
     previews: previews.map(({ colour, beforeCrop, colors, ...p }) =>
       colour !== null && colors

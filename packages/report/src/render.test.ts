@@ -1486,3 +1486,99 @@ describe('small screens and themes (FR-37)', () => {
       expect(undecidedOf(rule, 'x').title, rule).toMatch(/\?$/);
   });
 });
+
+describe('the heading outline (FR-40)', () => {
+  const page = (...headings: [number, string][]) => ({
+    pageUrl: SITE,
+    headings: headings.map(([level, text]) => ({ level, text })),
+  });
+  const section = (html: string) =>
+    /<section aria-labelledby="headings">[^]*?<\/section>/.exec(html)?.[0] ?? '';
+
+  it('FR-40: shows each heading with its level, and marks only the skipped ones', () => {
+    const headings = [page([1, 'Shop'], [2, 'Mugs'], [4, 'Blue'], [2, 'Jars'], [3, ''])];
+    const html = render(sample({ headings }));
+    const s = section(html);
+    const items = [...s.matchAll(/<li class="l\d">([^]*?)<\/li>/g)].map((m) =>
+      (m[1] ?? '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+    expect(items).toEqual([
+      'Level 1 Shop',
+      'Level 2 Mugs',
+      'Level 4 Blue Skips level 3',
+      'Level 2 Jars',
+      'Level 3 No words',
+    ]);
+    expect(s).toMatch(/<details open>/);
+    expect(complianceClaims(html)).toEqual([]);
+  });
+
+  it('FR-40: a jump over several levels names them all; the first heading is never a jump', () => {
+    const s = section(render(sample({ headings: [page([3, 'Menu'], [1, 'Shop'], [5, 'Blue'])] })));
+    expect(s.match(/Skips/g)).toHaveLength(1);
+    expect(s).toContain('Skips levels 2 to 4');
+  });
+
+  it('FR-40: a page with no jump is folded away, and one with no headings says so', () => {
+    const s = section(render(sample({ headings: [page([1, 'Shop']), page()] })));
+    expect(s).toMatch(/<details>/);
+    expect(s).not.toMatch(/<details open>/);
+    expect(s).toContain('This page has no headings.');
+  });
+
+  it('FR-40: the outline never adds to the number of problems', () => {
+    const totals = (headings: ReturnType<typeof page>[]) =>
+      buildReport(sample({ headings })).totals;
+    expect(totals([page([1, 'Shop'], [4, 'Mugs'])])).toEqual(totals([]));
+  });
+
+  it('FR-40: a run that did not read headings shows no outline and claims none', () => {
+    expect(section(render(sample({})))).toBe('');
+    const checked = (headings: ReturnType<typeof page>[]) =>
+      buildReport(sample({ headings })).coverage.checked.join(' ');
+    expect(checked([])).not.toMatch(/headings/);
+    expect(checked([page()])).toMatch(/headings/);
+  });
+
+  it('FR-40: says when a long page was cut short', () => {
+    const many = page(...Array.from({ length: 200 }, (): [number, string] => [2, 'x']));
+    expect(section(render(sample({ headings: [many] })))).toContain('Only the first 200');
+    expect(section(render(sample({ headings: [page([1, 'x'])] })))).not.toContain('Only the first');
+  });
+
+  it('NFR-02: a heading’s words are shown as text, never as markup', () => {
+    const s = section(render(sample({ headings: [page([1, '<script>x()</script>'])] })));
+    expect(s).toContain('&lt;script&gt;');
+    expect(s).not.toMatch(/<script/);
+  });
+
+  it.each([390, 1440])(
+    'NFR-06: the outline has no axe violations and fits (%i wide)',
+    { timeout: 60_000 },
+    async (width) => {
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      try {
+        const url = 'https://report.test/r/tok';
+        const headings = [page([1, 'Shop'], [6, 'a'.repeat(200)]), page([1, 'Shop']), page()];
+        const body = render(sample({ headings }));
+        expect(section(body)).not.toBe('');
+        await context.route('**/*', (route) =>
+          route.request().url() === url
+            ? route.fulfill({ contentType: 'text/html', body })
+            : route.abort(),
+        );
+        await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+        const { findings, reported } = await scanPageContent(context, url);
+        expect([...findings, ...reported]).toEqual([]);
+        const p = await context.newPage();
+        await p.goto(url);
+        expect(await p.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width);
+      } finally {
+        await context.close();
+      }
+    },
+  );
+});

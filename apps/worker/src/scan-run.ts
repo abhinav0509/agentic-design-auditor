@@ -143,6 +143,7 @@ export async function scanRun(
         undecided,
         ...(path ? { keyboard: { ...path, picture } } : {}),
         views: page.views,
+        headings: page.headings,
         crops,
       });
       if (review?.flags)
