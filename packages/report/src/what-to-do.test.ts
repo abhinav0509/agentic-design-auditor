@@ -95,6 +95,23 @@ describe('what to do about a problem', () => {
     );
   });
 
+  it.each([
+    [3, false],
+    [4, true],
+  ])('FR-44: %i elements left for a person, folded away: %s', (n, folded) => {
+    const left = Array.from({ length: n }, (_, i) => ({
+      pageUrl: SITE,
+      ruleId: 'color-contrast',
+      selector: `#t${String(i)}`,
+      html: '<p>',
+      reason: 'colour_line' as const,
+      note: 'inline_style',
+    }));
+    const page = html(input({ issues: [faint('#888888', '#f5f5f5')], left }));
+    expect(page.includes(`Show the ${String(n)} elements and why`)).toBe(folded);
+    expect(page.match(/<li>On [^]*?#t\d/g)).toHaveLength(n);
+  });
+
   it('FR-44: a field with only a hint gets its label written out', () => {
     const field = (attrs: string) =>
       issue({
