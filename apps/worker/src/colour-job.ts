@@ -56,6 +56,7 @@ export function shadeFor(
     backgrounds: texts.map((t) => t.colors.background),
     needed: Math.max(...texts.map((t) => t.colors.needed)),
     siteColors,
+    haze: Math.max(...texts.map((t) => t.colors.haze ?? 0)),
   });
   return colour === null
     ? leave('No shade of this colour can be read on every background it sits on.')

@@ -170,6 +170,11 @@ function watcher() {
         if (el.matches(`html,body,label,${NATIVE},${CUSTOM}`) || related(el) || !usable(el))
           continue;
         if (el.closest(`label,${NATIVE},${CUSTOM},${GROUP}`)) continue;
+        // A picture that opens on a click, with a button for the same beside it, named after it.
+        const alt = el.matches('img') ? (el.getAttribute('alt') ?? '').trim() : '';
+        const beside = el.parentElement?.parentElement;
+        if (alt.length > 2 && reached.some((r) => beside?.contains(r) && nameOf(r).includes(alt)))
+          continue;
         // A wrapper that listens for its controls' clicks is not a control itself.
         if (el.querySelector(`${NATIVE},${CUSTOM}`)) continue;
         out.push({ rule: 'click-only', el });

@@ -2,6 +2,7 @@
 // The page in the ways the main scan does not see it (FR-37, docs/plans/small-screens.md): on a narrow
 // screen, with everything or only the text twice as big, for a finger, and in the dark theme. Report
 // only. It says "problem" only for what it can prove; the rest is for a person.
+import { seeThroughHaze } from '@beacon/core';
 import axe from 'axe-core';
 import type { BrowserContext, Page } from 'playwright';
 import { installPathOf, type PathOf } from './path-of.ts';
@@ -197,9 +198,52 @@ function readTooWide(): (Found & { mayNeedWidth: boolean })[] {
   return unique.length ? unique : [{ target: 'html', html: '<html>', mayNeedWidth: true }];
 }
 
+/**
+ * Runs in the page: boxes that make people slide across to read each line (D-113). Tables, code and
+ * pictures may need the width, and a row of cards starts its next card further along.
+ */
+function readSliders(): Found[] {
+  const pathOf = (window as unknown as { tenjiPathOf: PathOf }).tenjiPathOf;
+  const SCROLLS = /auto|scroll/;
+  const found = new Set<Element>();
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest('table,pre,textarea,select,svg,[role=table],[role=grid]')) continue;
+    const texts = Array.from(el.childNodes).filter(
+      (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+    );
+    if (!texts.length || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      continue;
+    let box: Element | null = el;
+    let edge = Infinity; // where a box further in already hides the words
+    while (box && box !== document.body && !SCROLLS.test(getComputedStyle(box).overflowX)) {
+      if (getComputedStyle(box).overflowX !== 'visible')
+        edge = Math.min(edge, box.getBoundingClientRect().right);
+      box = box.parentElement;
+    }
+    if (!box || box === document.body || found.has(box)) continue;
+    if (box.clientWidth < innerWidth * 0.6 || box.scrollWidth <= box.clientWidth + 8) continue;
+    const left = box.getBoundingClientRect().left + box.clientLeft;
+    const right = left + box.clientWidth;
+    const across = texts.some((t) => {
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      const lines = Array.from(range.getClientRects()).filter((r) => r.width > 0);
+      return (
+        lines.length > 1 &&
+        lines.some(
+          (r) => r.left < left + box.clientWidth / 4 && Math.min(r.right, edge) > right + 8,
+        )
+      );
+    });
+    if (across) found.add(box);
+  }
+  return Array.from(found, (el) => ({ target: pathOf(el), html: el.outerHTML.slice(0, 300) }));
+}
+
 type AxeNode = Found & { impact: string; help: string; tags: string[]; reason: string };
 const axeOn = async (page: Page, rule: string) => {
   await page.evaluate(axe.source);
+  await page.evaluate(seeThroughHaze);
   return page.evaluate(async (id) => {
     const { violations, incomplete } = await (window as unknown as { axe: typeof axe }).axe.run(
       document,
@@ -320,6 +364,7 @@ export async function checkViews(
           `${NARROW}, the page scrolls sideways.`,
         );
       else problem('page-scrolls-sideways', w, NARROW);
+    for (const s of await page.evaluate(readSliders)) problem('page-scrolls-sideways', s, NARROW);
     lost(await page.evaluate(readWords), NARROW, true);
     const targets = await axeOn(page, 'target-size');
     for (const { target, html, impact, help, tags } of targets.violations) {

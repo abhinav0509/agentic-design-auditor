@@ -63,7 +63,7 @@ const PLAIN: Record<string, Plain> = {
   },
   'page-scrolls-sideways': {
     title: 'The page scrolls sideways on a small screen',
-    why: 'People on a phone, or who zoom in a lot, have to scroll across to read every line.',
+    why: 'People on a phone, or who zoom in a lot, have to scroll across to read every line. The whole page does it, or a part of it.',
   },
   'words-cut-off': {
     title: 'Some words are cut off',
@@ -193,6 +193,10 @@ const PLAIN: Record<string, Plain> = {
   'form-field-multiple-labels': {
     title: 'A form field has more than one label',
     why: 'Screen readers may read only one of them, or the wrong one.',
+  },
+  'hint-as-label': {
+    title: 'Form fields lose their only label when someone types',
+    why: 'The hint inside the field goes away with the first letter. People who forget easily, or who check the form before they send it, cannot see what each field was for. Put a label above the field.',
   },
   'label-title-only': {
     title: 'A form field has no label on screen',
@@ -356,6 +360,10 @@ const UNDECIDED: Record<string, Plain> = {
   'control-skipped': {
     title: 'Can people do this another way with a keyboard?',
     why: 'The Tab key does not stop here. That is fine if the arrow keys or another control do the same.',
+  },
+  'label-not-joined': {
+    title: 'Are these words the label of the field?',
+    why: 'If they are, join them to it with a label. Now, a tap on the words does nothing, and screen readers may not read them.',
   },
   'click-only': {
     title: 'Does this do something only when it is clicked?',
