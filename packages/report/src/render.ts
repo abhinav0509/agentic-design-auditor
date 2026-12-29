@@ -1,6 +1,7 @@
 // The URL-only report as one static, accessible HTML page (FR-17, FR-29, D-044). No script runs on
 // it. Page content (snippets, URLs, axe help text) is untrusted and only ever appears as text.
 import type { ColourChange, Report } from './build.ts';
+import type { ChangeKind, Changes } from './changes.ts';
 import { FONTS, MARK, TOKENS } from './theme.ts';
 
 export type RenderOptions = {
@@ -158,6 +159,7 @@ ol.outline{list-style:none;margin:14px 0 0;padding:0}ol.outline li{margin:8px 0;
 ol.outline .l2{margin-left:1.25em}ol.outline .l3{margin-left:2.5em}ol.outline .l4{margin-left:3.75em}ol.outline .l5{margin-left:5em}ol.outline .l6{margin-left:6.25em}
 ul.plain{padding-left:20px;color:var(--on-wall-2)}
 ul.plain li{margin:4px 0}
+.changes{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.changes h3{margin:0 0 8px}.changes ul{list-style:none;padding:0;margin:0}.changes .page{display:block}
 .do{border-left:4px solid #f2b630;padding:2px 0 2px 16px;margin:16px 0}.do p{margin:0}.do .snippet{white-space:pre-wrap;margin-top:10px}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
 details.tree{margin-top:4px}details.tree summary{font-size:.85rem;font-weight:400;color:var(--ink-2)}
@@ -195,6 +197,41 @@ function shadeOf(shade: Report['groups'][number]['shades'][number] | undefined):
     return `<br>Keep the text, and make the background <code>${esc(background)}</code>.`;
   if (use === null) return '<br>No shade of this colour works here. Change the background.';
   return `<br>Use <code>${esc(use)}</code>.${shared ? '' : ' No one shade works on every background it sits on.'}`;
+}
+
+const CHANGE: Record<ChangeKind, string> = {
+  gone: 'No longer found',
+  fewer: 'Fewer than before',
+  new: 'New since then',
+  more: 'More than before',
+  same: 'Still there',
+};
+/** What a later scan found next to the one before it (FR-48). It never says why a problem went. */
+function changesSection({ since, pages, sameChecks, problems }: Changes): string {
+  const kinds = [...new Set(problems.map((p) => p.kind))];
+  const count = (p: Changes['problems'][number]) =>
+    p.kind === 'same'
+      ? plural(p.now, 'element')
+      : p.kind === 'gone' || p.kind === 'new'
+        ? plural(Math.max(p.before, p.now), 'element')
+        : `${String(p.before)} before, ${String(p.now)} now`;
+  return `<section aria-labelledby="changes">
+<h2 id="changes">Since the last scan on ${day(since)}</h2>
+<p>${plural(pages, 'page')} ${pages === 1 ? 'was' : 'were'} opened both times. This compares only ${pages === 1 ? 'that page' : 'those pages'}.${sameChecks || !kinds.includes('new') ? '' : ' Tenji has changed since the last scan, so something new here may only be new to Tenji.'}</p>
+${
+  problems.length
+    ? `<div class="card changes">${kinds
+        .map(
+          (k) =>
+            `<div><h3>${CHANGE[k]}</h3><ul class="plain">${problems
+              .filter((p) => p.kind === k)
+              .map((p) => `<li>${esc(p.title)}<span class="page">${count(p)}</span></li>`)
+              .join('')}</ul></div>`,
+        )
+        .join('')}</div>`
+    : '<p>The checks found no problems on them, then or now.</p>'
+}
+</section>`;
 }
 
 /** What to change (FR-44): worked out, so it never says it was tested. */
@@ -791,6 +828,8 @@ ${previews.length ? previewsSection(previews, options.cropUrl, stopOf) : ''}
 ${report.questions.length ? questionsSection(report.questions, options.review) : ''}
 
 ${fixes.length ? fixesSection(fixes, options.cropUrl, stopOf, options.review) : ''}
+
+${report.changes ? changesSection(report.changes) : ''}
 
 <section aria-labelledby="found">
 <h2 id="found">What the checks found</h2>

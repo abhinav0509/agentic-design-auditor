@@ -1,4 +1,5 @@
 import { contrastRatio } from '@beacon/core';
+import { changesOf, type Changes } from './changes.ts';
 import { causeOf, plainOf, undecidedOf } from './plain.ts';
 import { shadesFor, whatToDo, type ToDo } from './what-to-do.ts';
 
@@ -99,6 +100,10 @@ export type ReportInput = {
     complete: boolean;
     blocked: boolean;
   }[];
+  /** The last finished scan of this site (FR-48). */
+  previous?: Pick<ReportInput, 'scannedAt' | 'pages' | 'issues' | 'titles' | 'headings'> & {
+    sameChecks: boolean;
+  };
   /** Each page's title, as written in its HTML (FR-45). */
   titles?: { pageUrl: string; title: string }[];
   /** Each page's headings in order, for the pages where they were read (FR-40). */
@@ -148,6 +153,8 @@ type Instance = {
   view?: string;
 };
 export type Report = {
+  /** Since the last scan (FR-48); null for a first one. */
+  changes: Changes | null;
   /** One entry per cause (D-085): a rule, or the rules that one mistake sets off together. */
   groups: {
     rule: string;
@@ -602,6 +609,7 @@ export function buildReport(raw: ReportInput): Report {
   }
   const failed = input.pages.filter((p) => p.error !== null);
   return {
+    changes: changesOf(raw, (i) => buildReport(i).groups),
     groups: [...groups.values()].sort(
       (a, b) =>
         severity(a.impact) - severity(b.impact) || b.count - a.count || (a.rule < b.rule ? -1 : 1),

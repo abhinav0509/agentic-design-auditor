@@ -529,6 +529,10 @@ it('FR-48: a report knows the last finished scan of the same site, and no other'
     pages: [{ url: 'https://example.test/a', error: null }],
     issues: [{ ruleId: 'rule-2030' }],
   });
+  // Scans from before checks had a version cannot be said to have run the same ones.
+  await db.sql`update scan_runs set agent_version = 'none' where id in (${first}, ${now})`;
+  const old = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, now));
+  expect(old.previous?.sameChecks).toBe(false);
   const earliest = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, first));
   expect(earliest.previous).toBeUndefined();
 });

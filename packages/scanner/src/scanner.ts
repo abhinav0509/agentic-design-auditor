@@ -14,6 +14,9 @@ import { checkUrl, guardResolver } from './url-safety.ts';
 import { checkViews } from './views.ts';
 import { weakWordsOf } from './weak-words.ts';
 
+/** Change this whenever a check is added, removed or judges differently: two scans are compared by it (FR-48). */
+export const CHECKS_VERSION = 'checks-2026-12-30';
+
 export type RuleId =
   | 'html-has-lang'
   | 'image-alt'
