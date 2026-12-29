@@ -10,6 +10,7 @@ import { watchColours, type ColourCause } from './css-cause.ts';
 import { fieldHintsOf } from './field-hints.ts';
 import { headingsOf, type Heading } from './headings.ts';
 import { checkKeyboard, type KeyboardResult } from './keyboard.ts';
+import { openPage } from './open-page.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
 import { checkViews } from './views.ts';
 import { weakWordsOf } from './weak-words.ts';
@@ -55,7 +56,6 @@ export type Finding = {
   html: string;
 };
 
-const NAVIGATION_TIMEOUT_MS = 30_000;
 // shortcut: a rendered copy over 5 MB is not kept, so those pages get no fix previews; raise it if one matters.
 const MAX_RENDERED_CHARS = 5_000_000;
 
@@ -390,10 +390,7 @@ export async function scanPageContent(
   const page = await context.newPage();
   try {
     const causesOf = options.causes ? await watchColours(page) : undefined; // before it loads
-    const response = await page.goto(url, {
-      waitUntil: 'networkidle',
-      timeout: NAVIGATION_TIMEOUT_MS,
-    });
+    const response = await openPage(page, url);
     if (!response) throw new Error(`no response for ${url}`);
     const served = await response.text();
     // Before axe and the crops, which outline elements in the page itself.

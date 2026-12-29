@@ -8,8 +8,8 @@ import type { BrowserContext, Page } from 'playwright';
 import { installPathOf, type PathOf } from './path-of.ts';
 import { whereOf, type ReportedIssue, type UndecidedCheck } from './scanner.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
+import { openPage } from './open-page.ts';
 
-const NAVIGATION_TIMEOUT_MS = 30_000;
 const NARROW = 'At 320 pixels wide';
 const ZOOMED = 'Zoomed to 200% on a laptop';
 const DARK = 'In the dark theme';
@@ -291,7 +291,7 @@ export async function checkViews(
     try {
       await page.setViewportSize({ width: o.width ?? 1280, height: 800 });
       await page.emulateMedia({ colorScheme: o.dark ? 'dark' : 'light' });
-      await page.goto(url, { waitUntil: 'networkidle', timeout: NAVIGATION_TIMEOUT_MS });
+      await openPage(page, url);
       await page.evaluate(installPathOf);
       return page;
     } catch (e) {
