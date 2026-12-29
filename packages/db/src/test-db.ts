@@ -1,5 +1,6 @@
 // Test harness: a throwaway database per test file; re-exports asApp (session.ts) for older imports.
 // Not imported by production code.
+import { connect, createServer, type AddressInfo } from 'node:net';
 import postgres, { type Sql } from 'postgres';
 import { migrate } from './migrate.ts';
 
@@ -27,6 +28,45 @@ export async function createTestDb(tag: string): Promise<TestDb> {
       await sql.end();
       await admin.unsafe(`drop database ${name} with (force)`);
       await admin.end();
+    },
+  };
+}
+
+export type FarDb = { sql: Sql; crossings: () => number; close: () => Promise<void> };
+
+/**
+ * One connection to a test database through a proxy that counts crossings: the times the server spoke
+ * after hearing from the database. Each is a wait, and a long one when the two are far apart (D-107).
+ */
+export async function farAway(db: TestDb): Promise<FarDb> {
+  const target = new URL(db.url);
+  let crossings = 0;
+  const proxy = createServer((client) => {
+    const server = connect(Number(target.port || 5432), target.hostname);
+    let heard = true;
+    client.on('data', (d) => {
+      if (heard) crossings++;
+      heard = false;
+      server.write(d);
+    });
+    server.on('data', (d) => {
+      heard = true;
+      client.write(d);
+    });
+    client.on('close', () => server.destroy()).on('error', () => server.destroy());
+    server.on('close', () => client.destroy()).on('error', () => client.destroy());
+  });
+  await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done));
+  const url = new URL(db.url);
+  url.hostname = '127.0.0.1';
+  url.port = String((proxy.address() as AddressInfo).port);
+  const sql = postgres(url.href, { max: 1, onnotice: () => undefined });
+  return {
+    sql,
+    crossings: () => crossings,
+    close: async () => {
+      await sql.end();
+      proxy.close();
     },
   };
 }

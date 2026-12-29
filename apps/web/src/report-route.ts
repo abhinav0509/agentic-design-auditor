@@ -7,7 +7,10 @@ import {
   asApp,
   loadReportInput,
   reportSender,
-  resolveReportLink,
+  linkIn,
+  linkSettings,
+  setLocal,
+  type TransactionSql,
   runHasCrop,
   type Sql,
 } from '@beacon/db';
@@ -58,39 +61,57 @@ export async function handleReportRequest(
   const token = report?.[1] ?? crop?.[1];
   if (token === undefined) return notFound();
   const now = deps.clock.now();
-  const link = await resolveReportLink(deps.sql, token, now);
-  if (!link) return notFound();
-
-  if (crop) {
-    const ref = `blob://${crop[2] ?? ''}`;
-    const owned = await asApp(deps.sql, link.orgId, (tx) => runHasCrop(tx, link.runId, ref));
-    const png = owned ? await deps.blobs.get(ref) : null;
-    if (!png) return notFound();
-    return { status: 200, headers: { ...PRIVATE, 'content-type': 'image/png' }, body: png };
-  }
-
-  return reportPage(deps.sql, link, token, now);
+  if (token === '') return notFound();
+  const ref = crop ? `blob://${crop[2] ?? ''}` : null;
+  // One transaction, so a far-away database is waited for less often (D-107). The link's own org is
+  // set, and awaited, before anything of that org is read.
+  const found = await asApp(
+    deps.sql,
+    null,
+    async (tx) => {
+      const link = await linkIn(tx, now);
+      if (!link) return null;
+      await setLocal(tx, { 'app.org_id': link.orgId });
+      return ref === null
+        ? { page: await pageIn(tx, link, token, now) }
+        : { owned: await runHasCrop(tx, link.runId, ref) };
+    },
+    linkSettings(token),
+  );
+  if (!found) return notFound();
+  if (found.page) return found.page;
+  const png = found.owned && ref ? await deps.blobs.get(ref) : null;
+  if (!png) return notFound();
+  return { status: 200, headers: { ...PRIVATE, 'content-type': 'image/png' }, body: png };
 }
 
 /**
  * A run's report page for a token (share or reviewer). With `review`, it carries the reviewer's
  * controls and a CSP that lets its forms post back to this origin only.
  */
-export async function reportPage(
+export const reportPage = (
   sql: Sql,
   link: { orgId: string; runId: string },
   token: string,
   now: Date,
   review?: { actionBase: string; notice?: string },
+): Promise<WebResponse> => asApp(sql, link.orgId, (tx) => pageIn(tx, link, token, now, review));
+
+async function pageIn(
+  tx: TransactionSql,
+  link: { orgId: string; runId: string },
+  token: string,
+  now: Date,
+  review?: { actionBase: string; notice?: string },
 ): Promise<WebResponse> {
-  const [input, expiresAt, sender] = await asApp(sql, link.orgId, async (tx) => {
-    const rows = await loadReportInput(tx, link.runId);
-    const name = await reportSender(tx, link.runId);
-    const [l] = await tx<{ expires_at: Date }[]>`
+  const input = await loadReportInput(tx, link.runId);
+  const [sender, [l]] = await Promise.all([
+    reportSender(tx, link.runId),
+    tx<{ expires_at: Date }[]>`
       select expires_at from report_links where run_id = ${link.runId}
-        and token_hash = sha256(${token}::bytea)`;
-    return [rows, l?.expires_at ?? now, name] as const;
-  });
+        and token_hash = sha256(${token}::bytea)`,
+  ]);
+  const expiresAt = l?.expires_at ?? now;
   const html = renderReport(buildReport(input), {
     siteUrl: input.siteUrl,
     scannedAt: input.scannedAt,
