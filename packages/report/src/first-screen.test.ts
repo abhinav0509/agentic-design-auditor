@@ -87,6 +87,28 @@ describe('the first screen', () => {
     expect(html({ issues: [] })).not.toContain('class="specimen"');
   });
 
+  it('FR-49: a keyboard path with nothing wrong is folded away, and one with a problem is not', () => {
+    const path = (url: string, name: string) => ({
+      pageUrl: url,
+      stops: [{ target: '#a', kind: 'Link', name }],
+      picture: crop('d'),
+      complete: true,
+      blocked: false,
+    });
+    const section = (o: Partial<ReportInput>) =>
+      /<section aria-labelledby="keyboard"[^]*?<\/section>/.exec(html(o))?.[0] ?? '';
+    const fine = section({ keyboard: [path(SITE, 'Shop')] });
+    expect(fine.indexOf('<details>')).toBeLessThan(fine.indexOf('<img'));
+    expect(fine).toContain('1 stop, nothing flagged');
+    const broken = section({
+      keyboard: [path(SITE, 'Shop')],
+      issues: [
+        { ...issue('focus-not-visible', null), pageUrl: SITE, selector: '#a', actionable: false },
+      ],
+    });
+    expect(broken.indexOf('<img')).toBeLessThan(broken.indexOf('<details>'));
+  });
+
   it('FR-49: a long address is not the headline, and is still on the first screen', () => {
     const long = 'https://someone0509.github.io/a-long-shop-name/';
     const page = html({}, long);
