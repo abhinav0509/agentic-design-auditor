@@ -190,7 +190,9 @@ const MAX_PAIRS = 6;
 /** The shade to use instead (FR-44). */
 function shadeOf(shade: Report['groups'][number]['shades'][number] | undefined): string {
   if (!shade) return '';
-  const { use, shared } = shade;
+  const { use, shared, background } = shade;
+  if (background !== undefined)
+    return `<br>Keep the text, and make the background <code>${esc(background)}</code>.`;
   if (use === null) return '<br>No shade of this colour works here. Change the background.';
   return `<br>Use <code>${esc(use)}</code>.${shared ? '' : ' No one shade works on every background it sits on.'}`;
 }

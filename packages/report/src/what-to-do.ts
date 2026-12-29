@@ -1,6 +1,6 @@
 // What to change for each problem (FR-44, D-114): worked out from what the scan stored, with no model and
 // no access to the site's code. It is advice. Only a fix Tenji made and tested says it was tested.
-import { contrastRange, nearestPassing } from '@beacon/core';
+import { contrastRange, nearestPassing, toOklch } from '@beacon/core';
 import type { Report, ReportInput } from './build.ts';
 
 export type ToDo = {
@@ -129,8 +129,14 @@ export function shadesFor(
       .flatMap((p) => p.colour?.after ?? [])
       .find((c) => all.backgrounds.every((b) => contrastRange(c, b, all.haze)[0] >= all.needed));
     const shade = tested ?? nearestPassing(all);
-    return shade === null
-      ? { use: nearestPassing({ text, backgrounds: [background], needed, haze }), shared: false }
-      : { use: shade, shared: true };
+    const use = shade ?? nearestPassing({ text, backgrounds: [background], needed, haze });
+    // White on red would turn black: a different design. A darker red keeps it.
+    const lighter = (c: string) => toOklch(c).l > toOklch(background).l;
+    if (use === null || lighter(use) !== lighter(text)) {
+      const other = nearestPassing({ text: background, backgrounds: [text], needed, haze });
+      if (other !== null && lighter(text) === toOklch(text).l > toOklch(other).l)
+        return { use: null, shared: false, background: other };
+    }
+    return { use, shared: shade !== null };
   });
 }

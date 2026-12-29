@@ -165,7 +165,11 @@ export type Report = {
     /** Weak contrast by pair of colours, most used first. */
     colors: (Colors & { count: number })[];
     /** For each of `colors` (FR-44): a shade that passes, or null; `shared` when it passes on every background of that text. */
-    shades: { use: string | null; shared: boolean }[];
+    shades: {
+      use: string | null;
+      shared: boolean;
+      /** Change this instead of the text. */ background?: string;
+    }[];
     /** What to change (FR-44); null for a rule we have no advice for. */
     todo: ToDo | null;
   }[];
