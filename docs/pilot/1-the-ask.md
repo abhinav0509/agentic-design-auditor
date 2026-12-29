@@ -28,7 +28,7 @@ Two things to send to a site's owner. Fill in the [brackets] and change the word
 | Show that the site is yours, with a small change | 5 to 10 minutes  |
 | Go through the results with me                   | 30 to 45 minutes |
 
-If your site's code is on GitHub in plain HTML, Tenji can also send the fixes you accept as a pull request. Your developer checks it and decides. Tenji never merges anything.
+If your site's code is on GitHub in plain HTML or Next.js, Tenji can also send the fixes you accept as a pull request. Your developer checks it and decides. Tenji never merges anything.
 
 **What you get.** The full list of what it found, the fixes you accepted, and my own notes from checking the same pages by hand.
 

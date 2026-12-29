@@ -11,6 +11,8 @@ Written 29 December 2026. Order is by how much work it saves the owner of a site
 | 5     | AI where code cannot judge           | Descriptions that do not match their picture go to a person, with measured errors   |
 | 6     | Keep watching                        | A scheduled scan reports only what is new                                           |
 
+**Where it stands on 30 December 2026:** phases 1 to 4 are built. Phase 5 is connected but switched off, because it adds cost to every scan (D-120). Phase 6 is built and waits for a scheduler (D-118). None of it is live yet.
+
 Learning from owners' answers needs real owners. It starts when they do.
 
 ## Phase 1: built sites
@@ -27,6 +29,8 @@ Learning from owners' answers needs real owners. It starts when they do.
 | Official Next.js blog example, four pages                    | 173                    | 95    | 0     | 78         |
 
 A simpler way, comparing tags and attributes only, was wrong 3 times on the invented site. The 78 had one cause: a page that may show "not found" instead.
+
+**After building it** (30 December 2026), the real mapper named all 173 of the blog example's elements correctly, and all 150 on the invented site.
 
 **Steps**
 

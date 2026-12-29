@@ -41,7 +41,7 @@ You are not the expert here, and this list will miss things too. That is fine. I
 
 1. They open Tenji, sign in with GitHub and add the site.
 2. They prove it is theirs, in one of the three ways the page shows.
-3. If their code is plain HTML on GitHub, they connect that one repository.
+3. If their code is on GitHub, in plain HTML or in Next.js with the app folder, they connect that one repository.
 4. They press **Scan now**. The sample shop's six pages took 5 to 7 minutes and cost about $0.40.
 5. They press **Open results**.
 
