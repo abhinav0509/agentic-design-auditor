@@ -61,3 +61,68 @@ it('FR-05: a page that never answers is still an error', async () => {
     await context.close();
   }
 }, 60_000);
+
+it('FR-05: a page that sends its visitors on is scanned where they end up', async () => {
+  const context = await browser.newContext();
+  const next = doc('<button></button>');
+  try {
+    await context.route('**/*', (r) =>
+      r.fulfill({
+        contentType: 'text/html',
+        body: r.request().url().endsWith('/next')
+          ? next
+          : '<!doctype html><title>Moved</title><meta http-equiv="refresh" content="0; url=/next">',
+      }),
+    );
+    await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+    const page = await scanPageContent(context, 'https://moved.test/', { names: true });
+    expect(page.served).toBe(next);
+    expect(page.findings.map((f) => f.rule_id).sort()).toEqual(['button-name', 'image-alt']);
+  } finally {
+    await context.close();
+  }
+}, 60_000);
+
+it('FR-50: asks about a page marked with the wrong language, and leaves out quoted parts', async () => {
+  const context = await browser.newContext();
+  const german =
+    'Wir machen jeden Topf von Hand in unserem kleinen Atelier am Fluss, und das seit mehr als zehn Jahren. Sie können uns an jedem Tag der Woche besuchen, oder Sie bestellen auf dieser Seite und wir schicken es Ihnen nach Hause. ';
+  const pages: Record<string, string> = {
+    '/wrong': doc(`<p>${german.repeat(2)}</p>`),
+    '/quote': doc(`<p>We like this text from our friends.</p><p lang="de">${german.repeat(2)}</p>`),
+  };
+  try {
+    await context.route('**/*', (r) =>
+      r.fulfill({
+        contentType: 'text/html',
+        body: pages[new URL(r.request().url()).pathname] ?? '',
+      }),
+    );
+    await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+    const asked = async (path: string) =>
+      (await scanPageContent(context, `https://lang.test${path}`)).undecided
+        .filter((u) => u.engine_rule === 'page-language')
+        .map((u) => [u.target, u.reason]);
+    expect(await asked('/wrong')).toEqual([
+      ['html', 'The page says it is in English, but most of its words look German.'],
+    ]);
+    expect(await asked('/quote')).toEqual([]);
+  } finally {
+    await context.close();
+  }
+}, 60_000);
+
+it('FR-50: a page forced on its side is reported', async () => {
+  const context = await browser.newContext();
+  const turned = doc(
+    '<style>@media (orientation: portrait) { html { transform: rotate(90deg) } }</style>',
+  );
+  try {
+    await context.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: turned }));
+    await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+    const { reported } = await scanPageContent(context, 'https://turned.test/');
+    expect(reported.map((r) => r.engine_rule)).toContain('css-orientation-lock');
+  } finally {
+    await context.close();
+  }
+}, 60_000);

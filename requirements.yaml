@@ -139,6 +139,11 @@ requirements:
       phase: 2,
       text: 'The first screen of a report shows one real barrier from the site, with its fix when one passed the check',
     }
+  - {
+      id: FR-50,
+      phase: 2,
+      text: 'A page forced on its side is reported, and a page that seems marked with the wrong language is listed for a person',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }
