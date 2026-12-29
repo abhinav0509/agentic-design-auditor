@@ -160,7 +160,7 @@ describe('in a browser', () => {
   it('FR-49: a dozen fixes stay short enough to read down', async () => {
     const page = await open(1440, html({ previews: many }));
     const heights = await page
-      .locator('#previews ~ ol > li')
+      .locator('#previews ~ ol li.card')
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
     expect(heights).toHaveLength(12);
     expect(Math.max(...heights)).toBeLessThan(420);

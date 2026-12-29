@@ -180,6 +180,10 @@ ul.plain li{margin:4px 0}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
 .choice .edit{margin:10px 0 18px}
 details.tree{margin-top:4px}details.tree summary{font-size:.85rem;font-weight:400;color:var(--ink-2)}
+.issues>.rest{margin-top:-20px;min-width:0}.rest>details{margin:0}.rest .issues{margin:0}.rest .issues>.card:first-child{margin-top:0}
+.rest>details>summary{padding:16px 18px;background:var(--label);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+/* Only where the browser can show folded content without its button; elsewhere the button stays. */
+@supports selector(::details-content){@media print,(min-width:641px){.rest>details>summary{display:none}.rest>details::details-content{content-visibility:visible;block-size:auto}}}
 @media (max-width:640px){.specimen{grid-template-columns:minmax(0,1fr);margin-top:24px}.specimen .plate{padding:14px}.specimen img{max-height:220px}.specimen figcaption{padding:20px 18px 22px}.card{padding:20px 18px 22px}.issues>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:40px}.route a{grid-template-columns:36px 1fr;gap:12px}.route .stop{width:34px;height:34px}.route .state{grid-column:2}.lede{font-size:1.1rem}}
 @page{margin:16mm 14mm}
 @media print{.card.beside details{display:none}html,body{font-size:15px;background:#fff;color:#000}h1,h2,main>section>h3{color:#000}.meta,.note,.small,ul.plain,footer,.lede,.route a,.route .page,.route .state,header.top p.sender{color:#333}
@@ -404,13 +408,12 @@ function previewsSection(
   cropUrl: (ref: string) => string,
   stopOf: (rule: string) => number,
 ): string {
-  const items = previews
-    .map(
-      (
-        p,
-        i,
-        all,
-      ) => `<li class="card${p.colour ? '' : ' beside'}${i > 0 && all[i - 1]?.rule !== undefined && stopOf(all[i - 1]?.rule ?? '') === stopOf(p.rule) ? ' same' : ''}" data-stop="${stopOf(p.rule) > 0 ? String(stopOf(p.rule)) : '•'}">
+  const cards = previews.map(
+    (
+      p,
+      i,
+      all,
+    ) => `<li class="card${p.colour ? '' : ' beside'}${i > 0 && all[i - 1]?.rule !== undefined && stopOf(all[i - 1]?.rule ?? '') === stopOf(p.rule) ? ' same' : ''}" data-stop="${stopOf(p.rule) > 0 ? String(stopOf(p.rule)) : '•'}">
 ${p.colour ? colourPictures(p.colour, p.crop, cropUrl) : p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy"></figure>` : ''}
 <div>
 <h3 id="p${String(i)}">${esc(p.title)}</h3>
@@ -427,13 +430,30 @@ ${p.announced ? `<p class="small">The accessibility tree, before and after:</p>\
 </details>
 </div>
 </li>`,
-    )
-    .join('\n');
+  );
+  // On a phone, the rest of a kind folds after its first fix (FR-51). Wide screens and paper show all.
+  const items: string[] = [];
+  for (let from = 0; from < cards.length;) {
+    const stop = stopOf(previews[from]?.rule ?? '');
+    let to = from + 1;
+    while (to < cards.length && stopOf(previews[to]?.rule ?? '') === stop) to++;
+    const [first = '', ...rest] = cards.slice(from, to);
+    items.push(first);
+    if (rest.length > 1)
+      items.push(`<li class="rest"><details>
+<summary>Show ${String(rest.length)} more fixes of this kind<span class="visually-hidden">, like: ${esc(previews[from]?.title ?? '')}</span></summary>
+<ol class="issues">
+${rest.join('\n')}
+</ol>
+</details></li>`);
+    else items.push(...rest);
+    from = to;
+  }
   return `<section aria-labelledby="previews">
 <h2 id="previews">Fixes Tenji would make</h2>
 <p class="note">Tenji made each fix on a copy of this page and checked it: the issue should be gone and nothing new may appear. Applying them to the site needs access to the site’s code. Tenji then turns them into reviewed changes for your developers.</p>
 <ol class="issues">
-${items}
+${items.join('\n')}
 </ol>
 </section>`;
 }
