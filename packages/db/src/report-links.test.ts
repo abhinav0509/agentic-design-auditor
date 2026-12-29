@@ -478,3 +478,57 @@ it('FR-45: gives each page’s title: as rendered when there is a copy, else as 
     { pageUrl: 'https://example.test/b', title: 'Blue mug' },
   ]);
 });
+
+it('FR-48: a report knows the last finished scan of the same site, and no other', async () => {
+  const run = async (site: string, status: string, at: string, version = 'a1') => {
+    const [row] = await db.sql<{ id: string }[]>`
+      insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+        model_name, budget, engine_version, started_at)
+      values (${ORG}, ${site}, ${status}, 'none', ${version}, 'p1', 'm1', '{}', 'axe-4.14.0', ${at})
+      returning id`;
+    const runId = row?.id ?? '';
+    await asApp(db.sql, ORG, (tx) =>
+      savePageScan(tx, {
+        orgId: ORG,
+        runId,
+        url: 'https://example.test/a',
+        served: '',
+        text: '',
+        findings: [],
+        reported: [
+          {
+            page_url: 'https://example.test/a',
+            engine_rule: `rule-${at.slice(0, 4)}`,
+            impact: 'serious',
+            target: '.x',
+            html: '<p>',
+            help: 'h',
+            tags: [],
+          },
+        ],
+      }),
+    );
+    return runId;
+  };
+  const [own, other] = await Promise.all(
+    ['https://own.test/', 'https://other.test/'].map(async (url) => {
+      const [s] = await db.sql<{ id: string }[]>`
+        insert into sites (org_id, base_url) values (${ORG}, ${url}) returning id`;
+      return s?.id ?? '';
+    }),
+  );
+  const first = await run(own ?? '', 'ready', '2030-01-01T00:00:00Z', 'a0');
+  await run(own ?? '', 'failed', '2031-01-01T00:00:00Z');
+  await run(other ?? '', 'ready', '2032-01-01T00:00:00Z');
+  const now = await run(own ?? '', 'ready', '2033-01-01T00:00:00Z');
+
+  const { previous } = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, now));
+  expect(previous).toMatchObject({
+    scannedAt: '2030-01-01T00:00:00.000Z',
+    sameChecks: false,
+    pages: [{ url: 'https://example.test/a', error: null }],
+    issues: [{ ruleId: 'rule-2030' }],
+  });
+  const earliest = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, first));
+  expect(earliest.previous).toBeUndefined();
+});
