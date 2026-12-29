@@ -119,6 +119,11 @@ requirements:
       phase: 2,
       text: 'Pages that share one title are a problem; link names and picture descriptions that say little are left for a person',
     }
+  - {
+      id: FR-46,
+      phase: 2,
+      text: 'On a site built with Next.js, a problem maps to a source line only when every reading of the code gives that line',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }
