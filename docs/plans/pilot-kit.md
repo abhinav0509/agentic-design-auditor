@@ -1,7 +1,7 @@
 # Plan: proof on three real sites (Stage 6, M3)
 
 - **Date:** 2026-12-29
-- **Status:** the owner agreed to the three suggested answers on 2026-12-29. Step 1, deleting a site's data, is built (D-110). It has not been used on the live database. Step 2, the reason box and `pnpm site results`, is built (D-111). Step 3 has not started.
+- **Status:** the owner agreed to the three suggested answers on 2026-12-29. Step 1, deleting a site's data, is built (D-110). It has not been used on the live database. Step 2, the reason box and `pnpm site results`, is built (D-111). Step 3, the five files in `docs/pilot/`, is written. Step 4, the rehearsal, has not started.
 - **Goal:** find out if Tenji's fixes hold up on sites it was not made for, and what it misses.
 - **Who does what:** the owner finds the people and sends every message. Tenji's builder prepares the kit and contacts nobody.
 
@@ -35,7 +35,7 @@ The data note is a draft in plain words, not legal advice. The addendum asks for
 ## Running one site
 
 1. The site's owner says yes in writing, and proves the site is theirs (D-060).
-2. Pick up to 10 public pages together. Leave out pages behind a log in, and pages that show people's details.
+2. Look at the sitemap together. The app takes the home page and the first pages listed there, 10 at most, and nobody can pick them in the app. Pages behind a log in, and pages that show people's details, must not be among them.
 3. **Check the pages by hand first,** for about 30 minutes, with the keyboard and a screen reader. Write down every problem **before** opening Tenji's report, so its answers do not shape the list.
 4. Run the scan. The sample shop's six pages cost about $0.40.
 5. Go through the report with the site's owner. They decide on every fix. The builder does not argue for one.
