@@ -1,0 +1,67 @@
+{
+  "scenario": "nameless--phone",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "d1314d9135b5416af0b7c5ccae5c0cb5dac58ba37764c6fb772acfe7f4d0b688",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01U8PrysTC3GUJJNEebdi8UZ",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Name the phone link \"Call +44 20 7946 0123\"",
+              "rationale": "This link has no name. It contains only an SVG that is hidden from screen readers, so it has no text that can be read. Its address is tel:+442079460123, which shows that it starts a phone call to that number. I've set aria-label on the link to \"Call +44 20 7946 0123\". That says what the link does and reads the number in the usual UK grouping. The SVG stays hidden because it's just the icon, and the link now has its own name. A reviewer should confirm that this is the shop's phone number and that the wording fits. They should also check the result with a screen reader.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 202,
+                  "name": "aria-label",
+                  "value": "Call +44 20 7946 0123"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3279,
+          "outputTokens": 544,
+          "costMicros": 15788
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSzQgKEAgkGAI4AUIIdGhpbmtpbmcSDEQKluJh2CUa6E6wyhoMTiDZRVXbiPVqrSz6IjDsSER4SYvoes9aCplD9lzdy47IuZab0IclRluwxLAJJKoZekC7C1JoS99UTQ3Iaywq6gdX7tgEUB+po2BMzP6n486gtSss9iXZo8RJX6EPSFAgkFkBpa6Vli8rMN5Xhu5pRMPZHdZ+h1tsS2QIkqnid2TJM2Ji803cpXvQe61y0EDWrTMBrvVrX21y2XYEZFEHp3I2TMzsRxQ7UNQgsQCaclIa1gZ7BYXQfEIgFaajwXOENUMshTHH37KEdRu7ggmY3JxWUvSWNI469u85YD0Axp3O/DI/Od5WpoYdlIAyg9OKxqQMC+rLiWj73T5dEEBX3BcpcoIOPQJTnZADuONQnGE/nEitBnMJz9PDNFMZ5McgFJXElEY0WO6nOE3gwOr2HbdhE2eXmZVnbarOEYKaCOID/FYS3SrFQ8eY5SlhwVRl1DmFv+ifWJpF6vLn8u1ERio8eNs3mEfgOzCX2x4tJvaqb+CjR9cQHyKo6MJHxmgHF9ykcsitZNJNuwka5F1DK424AYFhnK+aJQ86qRYeco3ydq29plOyAXCic8RyNp5Fhgy4n7ZIRlUooyf9brofUxWIhrB5c+KAIks+//iHZaT9rQzg34/l3C7E2D2pX4jm+5iTIpB19lXppYoMGLhGrVY90KMG27yaNWGb2MmqMrR3M+ybpjHJ9+O+HK4mWzvssJE5VWokbpVb7LQ6/D1cEisaflSiO1+VVbZlWzSFJxfMPo+Fy47rbCyer0cJJsufl154OPwq/tUjg70iRaOQdFU49h7hvpEnHUKBmWoFj9wCIAOuX8uoucyzeUgfmUSBuJg3YBI572s3dG0k0FWtLhKo/02hsmmGGBvOdKiVtGwwyHM5IEn+QnXA/sLV+t2iSeUpvDJKWE91H0CHJECRe1MxvYYJsuuyAgMFYrHVNCbGl9Mu6lWN27RefyyRVqMy4UNkCZwGPb0Czx2u2Sn6Z3o5qD+VNIODk9qAPWix59vwnNuFB9Cb/xt5fb3ZmX7q+Jv5L7Pui/TNv2ygRQR2uHi3QrvpgI8+lg5R9HJZQ9dxFmere/TpZXY7mugCDEV9pNhjtM/fmUPbdQBWzqdTEhktP8C2qL1Wd8yaCaN2K+6ehhqwktIOtV67gRtUGBZaaEwJ3vOj1OhpHL/mgClS7/YYi4totXDSSQB8VNIsU56OClZJILkvbssLY8hTSK4PinrO4mxDZgLSttenIb9IPfVDicQMS2urAZdsIbxGPoNQ5BMI9C6ohHAOhM3EV7Ky8k0i2HkZA5o7cDrOeS1HXq7Xh8EQJkckvj5OQLXGUX2NP1c+x6XNT0d8M8ie8GU8NadiuM2kxrIwi63yHktbV+upBs5YTw4DqMC1sKi0tDJXlxlfJjPHF8aGWNh8BcN4o3on3S1+ITdZI1UYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01U8PrysTC3GUJJNEebdi8UZ",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Name the phone link \"Call +44 20 7946 0123\"",
+              "rationale": "This link has no name. It contains only an SVG that is hidden from screen readers, so it has no text that can be read. Its address is tel:+442079460123, which shows that it starts a phone call to that number. I've set aria-label on the link to \"Call +44 20 7946 0123\". That says what the link does and reads the number in the usual UK grouping. The SVG stays hidden because it's just the icon, and the link now has its own name. A reviewer should confirm that this is the shop's phone number and that the wording fits. They should also check the result with a screen reader.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 202,
+                  "name": "aria-label",
+                  "value": "Call +44 20 7946 0123"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

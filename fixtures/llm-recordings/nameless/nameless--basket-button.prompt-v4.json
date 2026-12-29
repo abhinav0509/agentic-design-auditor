@@ -1,0 +1,96 @@
+{
+  "scenario": "nameless--basket-button",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "c42771fa1d6652d5d36509912ccc0d1f8af47e442536e12981ca1244ca5c0c4b",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01QqjqKTvBYjh8S8FQABXENu",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 3144,
+          "outputTokens": 26,
+          "costMicros": 4888
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01QqjqKTvBYjh8S8FQABXENu",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "29128b63dd329959acc416130826549ebb36d2b97d77b228c6ff9c01413aba80",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01WRhN55v8YcXsb1KW2bXdUw",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Basket icon button needs a name: what does it do?",
+              "rationale": "The button's only content is an <img> with alt=\"\", so the button has no name. get_image shows a shopping basket icon. That tells us the button is about the basket, but not which action it takes. On this page (a pottery intro with no product details), it could open the basket or add an item to it. Those are different actions, and a wrong name would mislead screen reader users. Once you confirm, I'll set alt on the <img> at offset 224 (for example \"View basket\" or \"Add to basket\").",
+              "confidence": 0.6,
+              "question": {
+                "text": "The button shows a shopping basket icon. What happens when someone presses it?",
+                "options": [
+                  "It opens or shows the shopping basket (alt=\"View basket\")",
+                  "It adds a product to the basket (alt=\"Add to basket\")",
+                  "Something else (please describe)"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3603,
+          "outputTokens": 588,
+          "costMicros": 17964
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSxQkKEAgkGAI4AUIIdGhpbmtpbmcSDGptCogzLBwGgc5hSxoMeoyt8+vVkDdqVV6VIjDiyJwiAiIybb58WPt6YwXoq+BcVPfNRI0ymUwgHmZd7KhIqelHMfltD34X++CLH+gq4gheYyuLvkEqF+NmLhUACPMiFUyYiY89FfS6bKSeXVhn70UNapBY/GGuOe28su40xp8aePzHeAOFDUBRvSygkcUWRo4xh3bjJRxueC0XBduALmZH4aCs1brlpYtzPZHO9PFnJ1nLg6kLv72XhheoHBVG9I/ly96Rg7y2Ay9hUb58mZl2Jy4RhY3nxPzUXtPc6wbeB5OWuL3e/Blwdnbs9tZ1ls3/AaO5UQnLohXMp4gLvMsCL0zWov5yA8fk6q+l9DpEve1OO9Hr7lPFbqJJYtaTa8lhof6EAL0OEN4VQBP3JDewc4v8zLygoIRiDXE5umVe2qUgK9gRC3G1vYWWiIrWjWYIvVzYwS/UFbFeaijP2FlVbv5WhNVvgWMWWwuMYzywRT2qOY8zi18pDY776SL/bk7YAVXbMy/SfABWNad1+WIDkIM/c7nd/en7W+O1D2CIwxUU1d2dLbndM3PNhqvmfoyyKWJgP8HwzfXVjryA/5oBWKXVA/OwuiWazU5LhrsWsxfFH4jOHTGh+t/JCuX9A5K9/5u8Dpm/nakPutxYiubxaWLF0ZdOj18C88xC36hIRBHquFe0pNWkMuCl9kXDY9/2eXFBkmDcIqFqv5we9XKUuC4o25WxRU3c9Hl23PchHPxsS17AwvDtHU8DwlbAsEuhJNKYHjigiTh0xWfcbmpSG3LlH0BH1st6v8tT6OHyUe2zIFutmyYKPxV8ow05yw7Dn0HXN4M2y5oDgNECxI6emHbt/sTSeW62Cd4Hc5lTqKNwGMNyaTdW1okjjBSsbCb7s80N3C/qpM/HqI2d1E/UJeGRT5NiiT1t0y0LSMBOaM/2fTEbCDHWVuhPUmBAvs5Bo3/7z07kDBPcYpD4sMJy3zYUASvMpUXpMfceVCUtZ4n/XjSShb2CgkXrJoBv6NyubXa+9n9NwUm6eqtGam2eZ5XC8sL8AYus8HZHR6GQfCwN2/welLrHqG03MzbOU5LcniP5d2UD0ZHUI8/wAAzJ6Nw/3rofUjwMLrIgWRfrUqBqyDR8sAwsw7FOTymPjlpItnrtYzyMGMhWa461RHMqwsRJYFNR0GrIIKz8Hmn1k1QCkBKLslf9HXtSoeH7fXUhZCussPrsTyxI7hQNb1Jkxl3FKK202Guzs/ECcLUzAi6ow/Vvgbf//sFnch4Qkgx56CpjtPU7pYM3uj59PQsiF15lJYmd4UxI/4lt5R10MwzTX3iBxNvfRSsRlUw7Cq1vBilKUkWKuEpDs1MmqiKd5RLM4T0iSWDvsqwbqOLxjFSfPAHgQubbntn/P2zCDhsf7x7H4SGZzYFFh6cqdMvT449udi6GwD4diRdk4I3aYwwp3C19m+OGqHm0zmDhQpi5sg01psHOOc18S+UxMyeQ8o76ifDjFqeVff5KzOEdisXuzU75QDg0A0WpJ5n/G6WUjYtdAdZ9t2NRSPc17axvATxkUyrKTPlqYVUdAhSzVgldYtGW/3/H6ZfquTxTrRcYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01WRhN55v8YcXsb1KW2bXdUw",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Basket icon button needs a name: what does it do?",
+              "rationale": "The button's only content is an <img> with alt=\"\", so the button has no name. get_image shows a shopping basket icon. That tells us the button is about the basket, but not which action it takes. On this page (a pottery intro with no product details), it could open the basket or add an item to it. Those are different actions, and a wrong name would mislead screen reader users. Once you confirm, I'll set alt on the <img> at offset 224 (for example \"View basket\" or \"Add to basket\").",
+              "confidence": 0.6,
+              "question": {
+                "text": "The button shows a shopping basket icon. What happens when someone presses it?",
+                "options": [
+                  "It opens or shows the shopping basket (alt=\"View basket\")",
+                  "It adds a product to the basket (alt=\"Add to basket\")",
+                  "Something else (please describe)"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

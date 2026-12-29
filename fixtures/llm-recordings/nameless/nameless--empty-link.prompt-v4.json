@@ -1,0 +1,69 @@
+{
+  "scenario": "nameless--empty-link",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "a19ffaad10f908b63cfbf7284e01d645263dff86cd8d677a5437e7e45153f33d",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01Ni9tXjm9qPxzELNfSoJ8pL",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Empty link to /p/1187 has no name. What is it for, and should it stay?",
+              "rationale": "The link <a href=\"/p/1187\"></a> is empty. It has no text, no image and no hidden words. Its address, /p/1187, is just an internal path with a number, so it doesn't tell us what the link opens. Nearby text on the page (\"Handmade pottery\", \"Mugs, plates and jars…\") doesn't count as proof of what to call it. Any name I chose now would be a guess, and a wrong name is worse than none. An empty link also shows nothing on screen, so it may be left over and could be removed.",
+              "confidence": 0.85,
+              "question": {
+                "text": "The link to /p/1187 is empty and shows nothing on screen. Should it stay on the page? If yes, what does it open? Please give the exact product or page name so I can use it as the link's name.",
+                "options": [
+                  "It's left over: remove the link (a code change outside this tool)",
+                  "Keep it: it opens a product page (please give the product's exact name)",
+                  "Keep it: it opens another page (please describe it)",
+                  "Not sure, leave it for now"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3020,
+          "outputTokens": 541,
+          "costMicros": 14692
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSxQYKEAgkGAI4AUIIdGhpbmtpbmcSDFj7NHMdf4EVFzg6DRoMwYLVUNXS/DZCetCdIjCGtR5D4OXdkvoATqy+c8OYr10Z0vIcyQ+/tYpK7RVrdG2G6Y07mXziZf0OInv8I3Aq4gUEKiezeClfEEp7uQ3/asORsiN8CR9Ng2JynCqdEcm55ElHBgsOkSMZ4lXam0sPFnXuYT965U2Hksd1RGGJJdfVVe7Srx8TVbBBAT6QjgBmG+VJWoY3rrycvyT6RlAdBv/dAUhlsZowe/ZAtoaLXpWGIWxwHvLkl8UPkSYmCoRl/FF90utjAs5aDIT+2VMO+V+ABZraR5Cr1L6gE5s43fxIPmNrZZV4a8qNpz0H2C86Eu46F6uKwsJ68Vt22zzNULi/RCg3GvJeL2grA7WT53/EuVo9Df5TwlfjWHNhzTMwIm9NcTSznFq/XLFoVDg/t3FcU3K3Ww+gkLAeEGJXdEFNiKHtNG4W1ANekf4kQ+nOeWd4V/Py93r2HISZ2vFw7G9kgijKwQdj2EuxVhEMEh17IZhVrYXpV+Y3hAqhIiavzVFFoYtoK8wBfVQA7tx0GuJxqu4wduqgaSZ5/lN+TErl1VAydgMWa0r8H8rMojSuSZ7cAS88f7VhrtB2YpkrDIgjsYCdy2QOEfTaKP2qB2V6Ab64NWmErdIC+AfewqPjAZrUgk2g8kcBaVXLxoD/Uba/E+mqWEdlHKJNrSA8j4mMr0yYCYcLtzGo/PcgG7C717E0MNvhzE/P/ldLlblHEH2EuSSxiRUyRWAJCDTFn1ZASOEsaUaoR+rZ4RCiFrgWKhDcSi5ZQnRZAd94WBK2LodRkzRJsmAZGRVUNaNjTOcMwt+EVmJVygArG9Jq5JwBM89Bv7jr83eUTqk/YiDJkaqUUWMbdJSAbPQECLbK4u2rlyzLFKH2tNv+7qMfPfqF58h8p1VrngdVe5FX9WXRwLPg8nWpd19zs0cQphMUw4fLJVnFkVi1iuyh20mEVPprOL+8pNEsAAF3xAZWFpyrcsPoYwqVQ13x6xSaFDvg9tHmf920j+f1PTx7/e1E6m1EJfNb6l9Cg/DJK9YoKlvfoFtjP9kAF4FSngWPVmx0akqEHIYYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01Ni9tXjm9qPxzELNfSoJ8pL",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Empty link to /p/1187 has no name. What is it for, and should it stay?",
+              "rationale": "The link <a href=\"/p/1187\"></a> is empty. It has no text, no image and no hidden words. Its address, /p/1187, is just an internal path with a number, so it doesn't tell us what the link opens. Nearby text on the page (\"Handmade pottery\", \"Mugs, plates and jars…\") doesn't count as proof of what to call it. Any name I chose now would be a guess, and a wrong name is worse than none. An empty link also shows nothing on screen, so it may be left over and could be removed.",
+              "confidence": 0.85,
+              "question": {
+                "text": "The link to /p/1187 is empty and shows nothing on screen. Should it stay on the page? If yes, what does it open? Please give the exact product or page name so I can use it as the link's name.",
+                "options": [
+                  "It's left over: remove the link (a code change outside this tool)",
+                  "Keep it: it opens a product page (please give the product's exact name)",
+                  "Keep it: it opens another page (please describe it)",
+                  "Not sure, leave it for now"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

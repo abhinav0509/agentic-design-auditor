@@ -1,0 +1,96 @@
+{
+  "scenario": "nameless--product-link",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "cd1c9dbb637ff4a445d878206dddaa42ea8c8de5e442ed08f3540f7b9004e116",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01DpqiW9NuYDzP5BXWczWos9",
+            "name": "get_image",
+            "input": {}
+          }
+        ],
+        "usage": {
+          "inputTokens": 3152,
+          "outputTokens": 26,
+          "costMicros": 4920
+        },
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01DpqiW9NuYDzP5BXWczWos9",
+            "name": "get_image",
+            "input": {},
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    },
+    {
+      "requestHash": "7a5eb0158513498795accf89a56974d9f8d684587cec516d3aa0d3d7e563c3b3",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01FQJXfqkQMv1HSt6zERmjrF",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Name the product link through its image's alt text",
+              "rationale": "The link to /shop/42 holds only an image with alt=\"\", so it has no name. I looked at the image with get_image. It shows one product: a cream mug with brown speckles and a brown rim. The link goes to a single shop item, so the alt text names that product. That way it says where the link goes rather than describing the picture. The product's real name isn't anywhere in the page, so a reviewer should check this against the shop listing and swap in the real product name if there is one.",
+              "confidence": 0.7,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 221,
+                  "name": "alt",
+                  "value": "Speckled cream mug with brown rim"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3611,
+          "outputTokens": 516,
+          "costMicros": 16556
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSjwkKEAgkGAI4AUIIdGhpbmtpbmcSDIT2QXOLveXybyKb6xoMXHP3zUK7L1KMjGzyIjABeaQYnbPpFhgIE9ZoaA3xYLx0OgoxSC1mhE+O47PxIdeaj9utpr6OusqRhmJKnwwqrAipTltLDuu7F3y9hJcSJ4bDjan0ih02HJRMK9B2q8r6BaLxCmUeDUKc8nYkz1JRPqm40mUZzqP3DVPYkOBng6eMmGhSEb6KBZtd/AUn2oi5FJYAVLkivn4u8jv+jnNPj376Qt8pf2hCRH7WKrBgO1Bz7ny4y3DAMz9RewQXXMOXrdFFuWXCxUw4sbkYDRq/dJGlyJmy8RTdg5fQR7xVMFe83uSXyoXIViood9Tw2bzw5nXfgoIZTB0Zg+c3taDKbYXTKHMWlgYZ5KniQ87mrGHSts+gVbpV+lfEcX3ygXiZpCxoUP+rids3ECekQqclpetg/1ijjAqbKWjWDMnMgbPN9LIP928eP49muaBDELI3pgv+NE9mSi+uWsJ0TQPnt0AWysPzJpLyuppQHnpqOgqBTDVaABQZnVjPuZbEwZqXgNkJWu60twJB15zSQnudU37mAhJASNZ29s2FSMHmX+s4TDt0z6YRJnSEma80k92DK2lUM1ImGJKHQytEBs20M42RF/0wbIpqK5mF4SbfOIlSvdKUbuslnlVXityn302vcJ2KpcgKPAc08tSjay2kFvgVjzPrfg6IV421Vnc3s13X34OXgi0n9KocNm964IJ83LAS00ahy/0UIQ0xVxl+OzitZ1skgSn7D2U6eZf61EFYscjHWIYkCo7wX5QjDThpJ9DqUk9uyHjQYBi+cGZbX9NrmA8lRqfqQXptz6JgeXplXhlmkzjdnQpPN5eI9iK7Q/DoOKttcpwdm5eUgA5Q/s1r6tl1H2MfVyQOjsrGzvnyfZmeWoLmJcH75wqn2WqYMJtl5SkdIepMLcJMjl1OU8/3y3OBHP7hAppIANP/Ue3BT+Z6zKmMnc0040/51p/g/a/hFKyWufHidQI430nPOdoUjgCL9hCb8YeUzZrWjFWxKLYrJM8JVPsixTSF/U6bxRt9dat2lL2JVuB5KEweoqqL7AQMwVZ7Ri1Wfi2+a8B0PcTQHiC30rC7Ct+FhCLOvIV3bwN7ztFXK7oE16YYOqoE6UVtbiGuzIz/HeDAVC2CmOKPV0JDr9wyY3kpCadg78YR3LmhhyKXYHz++8M2FgW1gS5FBBx+1FE+GFS2kn9wzm1Fcx31YIEhNu4dAs5sBXpSL0WIy2MEdTY7Zz/p/b8KTmLkEx8lD8HRjwUPF3v7FwBnaRUGH0hEwIHWNvEphu16/j0R/BLeYVH30U3/dMlSQfPHd/nFAJT6ieIDxzrjsXe3k/3jDvALbk7kfcdkb/ijrr7+1g+iqxMowljaXDduKnb7ryGJ1XJesDpWuctRFNk3l5ALG+yQDEvXaoBfn4s0W73/LorVi32xS8pgZaGkzlnDqJrxRuzkmT4Kz0dMvjrfXbJVwmLhIYbknptEl+DyPtq38LClpyHXy3dtrakv3MoRnqr4ZrgHsAEYAQ=="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01FQJXfqkQMv1HSt6zERmjrF",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Name the product link through its image's alt text",
+              "rationale": "The link to /shop/42 holds only an image with alt=\"\", so it has no name. I looked at the image with get_image. It shows one product: a cream mug with brown speckles and a brown rim. The link goes to a single shop item, so the alt text names that product. That way it says where the link goes rather than describing the picture. The product's real name isn't anywhere in the page, so a reviewer should check this against the shop listing and swap in the real product name if there is one.",
+              "confidence": 0.7,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 221,
+                  "name": "alt",
+                  "value": "Speckled cream mug with brown rim"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

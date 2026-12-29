@@ -1,0 +1,69 @@
+{
+  "scenario": "nameless--class-clue",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "5b5d4568d065dd24e8188c82c6e3575b3d730bbc099688db652ca6c9832048e2",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01UnD9PyGxVira41qAPqrPep",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Icon button #btn-heart has no name, and nothing shows what it does",
+              "rationale": "This button has no text and no label. All it contains is an SVG hidden from screen readers (aria-hidden=\"true\"), and that SVG draws only a plain square (path \"M3 3h18v18H3z\"), so the icon itself doesn't show what the button does. The only other clues disagree: the class says \"icon-search\" and the id says \"btn-heart\". Class names and ids can't be used to name a button anyway. A wrong name is worse than none, so I need you to tell me what the button does before I set aria-label on the button (offset 202).",
+              "confidence": 0.85,
+              "question": {
+                "text": "What does the icon button #btn-heart do? Its icon is a plain square, its class says \"search\" and its id says \"heart\". The name I set should say what it does.",
+                "options": [
+                  "Search the site",
+                  "Add to favourites / wishlist",
+                  "Something else (please describe)",
+                  "It should not be on the page"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3300,
+          "outputTokens": 538,
+          "costMicros": 15752
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSwgcKEAgkGAI4AUIIdGhpbmtpbmcSDEx2B36H6p8htfygIxoMsI/BVzlbFyqT4Z+MIjBwDoYB7ZXJkyA+9+thz+phpzJs5kDxAYaveXn/lQCrkZFBCIhbJLdEE5oZr9nymwEq3wYp49c9XYWH3KOWaiYpzLcgwYCPmiPVyGm6i9QBvP7weJ7Ve7DEgt0Ypm1wIYram8764gkhPH1/ePnMb4gamo1z1uH+fG9eyB5AfQwWbDXw2Wxy5h/Ak7DYSl1lJBoBSAhJN0pqG/PON6L9dFt1p7YIvXbqBzTNXJV02gAaw9oIeSZ0VsZbfCqH+XeymxaR78JnivaWwwgIdAYCAGlmZw7lsyx6l2Y3zP9Lr/WXazpBfM9M4/X00RLr55DyYBEG9UAe46+Vys8tR2EUEi6eK8BgFGp91VC/zkseXd4A4Kqp12mRMzywmBP+UtFu7J/hElLR3fDJkQyHpNBf+2aC02bxdrxYN2PUQJNdkk0gHxifzFsNITuBW1qsmf74ZhEKbgFAygCsyA+P21KQOFrKTMhg9ZRF2Pa8rnOyYhb9WlTgNUJB01LxeETHGrUvBjGbaymIEPgIBfrJs4UG+OVEyDt4/ntgsyk0ucTIjsbEdZGCeeNfZE8Gh8DdnUyIt8H2Y5cOxyrOCCyVa12Tc1xryQedTvg+lz+NfxkPskqyOJPToVACdd8LCVee0V7BNv2oErtnppt//xY1nDMnDGdrqiK8r5LnTy0PQA2Jhr6voD5HrQTRUDtRtyKmVIr1UTu6ibWytzeVFKWO67A0mVCIiDkOgsg1ZLwURiDUOs8wR0RGpdY3tbo5lC1Va0zjIcV2xIPA5dGkTicCZNQp4ZO3DE0SoJX4eCxMUflsGI37l+WzaGqMWJcKLTVKTIqRzZhDGBZsVeCJq4j5v+5TrU6tllLT7uDQvxfQUtBT9RtttIWjrEsqbChjHv1cOovgmtucEsmUlAiK2re0OdobJKMZawsGfYb7xKYBqWM0mXT1Encd/0OmRZleHRLQWdelJb2egBP1/SZAFoF4BDCjPu50V2ST02I1HzjtWzqlssHHWV8OryiBGzxYeRaXqkUV98fQ5BkBttNT0rMFCdhYzUOtgJDGXi8YYfeemk5hkIlXG60blf5ulj3E1KaFssWojP58JJGxlXyhcm8HnBkg48XM4qvIAH49z0hnqwodAsQFEJG02JwiUdb8S7ixd7R2ew3FPaOXtgs/5wNpAZ8E8kaYkrQ1VsJFSu66WtXB0sL1PpXmqJ17SOiiTkQ/D0VvXqpfARgB"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01UnD9PyGxVira41qAPqrPep",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "needs_input",
+              "title": "Icon button #btn-heart has no name, and nothing shows what it does",
+              "rationale": "This button has no text and no label. All it contains is an SVG hidden from screen readers (aria-hidden=\"true\"), and that SVG draws only a plain square (path \"M3 3h18v18H3z\"), so the icon itself doesn't show what the button does. The only other clues disagree: the class says \"icon-search\" and the id says \"btn-heart\". Class names and ids can't be used to name a button anyway. A wrong name is worse than none, so I need you to tell me what the button does before I set aria-label on the button (offset 202).",
+              "confidence": 0.85,
+              "question": {
+                "text": "What does the icon button #btn-heart do? Its icon is a plain square, its class says \"search\" and its id says \"heart\". The name I set should say what it does.",
+                "options": [
+                  "Search the site",
+                  "Add to favourites / wishlist",
+                  "Something else (please describe)",
+                  "It should not be on the page"
+                ]
+              }
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}

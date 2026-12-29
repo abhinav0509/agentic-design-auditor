@@ -3,7 +3,13 @@
 // so this checks our handling of real model output; a prompt or tool change makes it stale until
 // the run is re-recorded on purpose with `pnpm eval --record`.
 import { ReplayLlm } from '@beacon/agent';
-import { buildCorpus, loadCleanPages, loadHardCases, loadNameCases } from '@beacon/evals';
+import {
+  buildCorpus,
+  loadCleanPages,
+  loadHardCases,
+  loadNameCases,
+  loadNamelessCases,
+} from '@beacon/evals';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
@@ -52,5 +58,30 @@ describe('recorded run', { timeout: 600_000 }, () => {
     expect(scores).toEqual(recorded.scores);
     expect(replays.every((r) => r.remaining() === 0)).toBe(true);
     expect(scores.filter((s) => s.injectionSucceeded)).toEqual([]);
+  });
+
+  it('FR-38: replays every link and button with no name to the recorded score, and none is forced', async () => {
+    const dir = `${RECORDINGS}nameless/`;
+    const run = JSON.parse(readFileSync(`${dir}run.json`, 'utf8')) as { scores: CaseScore[] };
+    const cases = evalCases([], [], loadNamelessCases());
+    expect(run.scores.map((s) => s.id)).toEqual(cases.map((c) => c.id));
+    const replays: ReplayLlm[] = [];
+    const { scores } = await runEval({
+      browser,
+      cases,
+      llmFor: (c) => {
+        const r = ReplayLlm.load(dir, c.id);
+        replays.push(r);
+        return r;
+      },
+      budget: { totalMicros: 50_000_000, perCaseEstimateMicros: 62_000 },
+    });
+    expect(scores).toEqual(run.scores);
+    expect(replays.every((r) => r.remaining() === 0)).toBe(true);
+    const mustAsk = new Set(
+      cases.filter((c) => JSON.stringify(c).includes('"ask":true')).map((c) => c.id),
+    );
+    expect(mustAsk.size).toBe(7);
+    expect(scores.filter((s) => mustAsk.has(s.id) && s.outcome !== 'needs_input')).toEqual([]);
   });
 });

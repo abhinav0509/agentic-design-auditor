@@ -1,0 +1,67 @@
+{
+  "scenario": "nameless--instagram",
+  "model": "claude-opus-5-5",
+  "promptVersion": "4",
+  "turns": [
+    {
+      "requestHash": "9d8e55e89746861e8381523245816b4d125feb1ec0541c9e9cab2c12eaca1ab0",
+      "turn": {
+        "toolCalls": [
+          {
+            "id": "toolu_01QCp2d3K9mDR2gZbMzSwVrb",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add an accessible name to the Instagram icon link",
+              "rationale": "The link has no name. Its only content is an SVG hidden with aria-hidden=\"true\" (a plain square path), so screen readers have nothing to announce. The link goes to instagram.com, a known site, which shows where it leads. Setting aria-label=\"Instagram\" on the link names it after where it goes. I didn't add the shop name, because the only source for it is the page title. The reviewer could change it to something like \"Fern & Clay on Instagram\" if they like.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 202,
+                  "name": "aria-label",
+                  "value": "Instagram"
+                }
+              ]
+            }
+          }
+        ],
+        "usage": {
+          "inputTokens": 3293,
+          "outputTokens": 497,
+          "costMicros": 25272
+        },
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "CAQSkggKEAgkGAI4AUIIdGhpbmtpbmcSDJucvdBO8ThJL/mGZhoMF/hHteI3BKvjfAspIjDs8BUmd3XPOhrDq18ZqupX4hf2bo/0CJ6hYRGput1WfR2TJsFTSGqMu8F9hoa0buMqrwcp4I94ZuFYtTRmFINt8RenRi4JMuGhcvauBCTpTx34LzCXKfqUNVG1wJqTcMsrFBHRi6tTihK1pVuHE68uANrs2jDDmZS2Zrviv5SHmJ/lY21WpvvOeh1OlJEl3MMqimMyikaAa9sHtWI8sK8CKRk1ECRboQgEeNCIek52NBQUzw73joJyRQWuvePSrnOlIGSesxXSKeYJAAnMR89+micExnBEOIANGIUsl/eJz8m4adyAWN8IR8kU3I+jD9UiijwUkSGi9jSDdb1SRUmwYONtUmE4gARYblzv2jIhFhOkNh8JENeaeFVVZA9EerjbwQGe4Ni58Frbuw5o53RgWHTXAGPgjUZL7YmNQm7RuEtOeQNi0enTUp99oNhCdmKBSEE60jxYBaK2DuqtrpSiJwJ2/lSLjj7ltnUyalaZHh3dAS0CNCDxC+ihi/S5oY8CgUoXqfvzvG0NV4Ynl0ORkYDlBZWmxtKAG/M4LhzcfzFp7PrD1PXqY/ZMvEqzbMp6zZcUxMGnbsCVMS3uHTS3Idia5SOP7CyrRmGntl/AwQgG3AhO9oL2p0LzEJOnkfOxwCpO/jBbNhybQxN9cF3ZUnX2QdOxQZODo5oEYOeYj+da8YUbqgcQeF4TnMxH43KuNKRIjznFQ8lD1UoSzj0ag938NNf3h3j620QK1We3U/bVlVTuhEa8UgrKNy5rDqkzpmWIqDG1Tz3xyXTrkeZhsNFcfg0dqnX4ZAuinYHSgM7emMfOy1BiUPsuuv358vcP7Os8GWX1ArSd2pvYVmzjFfTMmHyF8gIlfsqlybnO7kXzyx0XKUVvl2ddStfJFMhr9PJB76grRZb3mSFcjSNnxHpet2B4k4Nalfuvcym2fBbCEmnnH9AybmCquTOONtECF6hVBxSiUNXzuX9u8C7JvVL3lsAII1entkQc4gAVmwbi040WLf7nbytGh31Q24heIjYdBV8p4vWwl39noK8L/ga5rFAQXlTO2bnosAGqYvBeFhXrwZ9M2Mk3/S1bdHDsk/MioqugXnqPk89lwgUxu5myK9NdqrhK/0e7Q+pPf8vXsSNb1dn1u7ANMotyHsSv8DDi9OAwOt9ZRPbyLAO1kNy9yCVJTORWTlW2A8I8u5Bilh/ldMLQUkS+bv8xb4WM4fUd463fcYUyoLuvtVsiMH3JplrBYM3srWkgmitvXXmx6zWZ+utXR4tJAt99PA0xCE7OlOgPdTDwxN4h/6RrXBlTLNmNdlQmomeF573aJSmvGAE="
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01QCp2d3K9mDR2gZbMzSwVrb",
+            "name": "submit_proposal",
+            "input": {
+              "kind": "patch",
+              "title": "Add an accessible name to the Instagram icon link",
+              "rationale": "The link has no name. Its only content is an SVG hidden with aria-hidden=\"true\" (a plain square path), so screen readers have nothing to announce. The link goes to instagram.com, a known site, which shows where it leads. Setting aria-label=\"Instagram\" on the link names it after where it goes. I didn't add the shop name, because the only source for it is the page title. The reviewer could change it to something like \"Fern & Clay on Instagram\" if they like.",
+              "confidence": 0.85,
+              "ops": [
+                {
+                  "op": "set_attr",
+                  "at": 202,
+                  "name": "aria-label",
+                  "value": "Instagram"
+                }
+              ]
+            },
+            "caller": {
+              "type": "direct"
+            }
+          }
+        ],
+        "model": "claude-opus-5-5"
+      }
+    }
+  ]
+}
