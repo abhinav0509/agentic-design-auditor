@@ -447,3 +447,34 @@ it('FR-18: faint text whose colour cannot be changed safely says why, once for e
     },
   ]);
 });
+
+it('FR-45: gives each page’s title: as rendered when there is a copy, else as served', async () => {
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'fixing', 'none', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  const save = (path: string, served: string, rendered: string | null) =>
+    asApp(db.sql, ORG, (tx) =>
+      savePageScan(tx, {
+        orgId: ORG,
+        runId,
+        url: `https://example.test/${path}`,
+        served,
+        rendered,
+        text: '',
+        findings: [],
+      }),
+    );
+  await save('a', '<title>Fern &amp; Clay</title><svg><title>Logo</title></svg>', null);
+  await save('b', '<title>Loading</title>', '<title\n>Blue mug</title>');
+  await save('c', '<p>No title</p>', null);
+
+  const { titles } = await asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+
+  expect(titles).toEqual([
+    { pageUrl: 'https://example.test/a', title: 'Fern &amp; Clay' },
+    { pageUrl: 'https://example.test/b', title: 'Blue mug' },
+  ]);
+});
