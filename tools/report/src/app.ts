@@ -27,7 +27,7 @@ import { promises as dns } from 'node:dns';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import postgres from 'postgres';
-import { liveModel, startProxy } from './operator.ts';
+import { liveModel, reviewerBehindGate, startProxy } from './operator.ts';
 import { reviewActions } from './review-actions.ts';
 import { runReport } from './run.ts';
 
@@ -114,6 +114,11 @@ const llm = (orgId: string) =>
     inner: hasModel ? (model ??= liveModel('Model')).llm : noModel, // FR-35: a missing key is said, not hidden
   });
 
+// The agent review (D-120): off unless the host asks for it, since it adds to the cost of every scan.
+// The gate is checked at start-up, so an unmeasured prompt or model stops the app, not a scan.
+const inReview =
+  process.env['BEACON_AGENT_REVIEW'] === 'on' && hasModel ? reviewerBehindGate().llm : null;
+
 /** The connected repository, reached with a fresh one-hour token for that repository only. */
 async function repoOf(connection: SiteConnection | null): Promise<GitHubProvider | null> {
   if (!connection || !appId || !privateKey) return null;
@@ -170,6 +175,20 @@ function scan(job: {
           names: true,
           keyboard: true,
           views: true,
+          ...(inReview && !job.lookOnly
+            ? {
+                reviewer: {
+                  llm: meteredLlm({
+                    sql,
+                    orgId: job.orgId,
+                    clock,
+                    spendMicrosPerDay: limits.spendMicrosPerDay,
+                    inner: inReview,
+                    callerRecords: true,
+                  }),
+                },
+              }
+            : {}),
           ...(git && head && job.connection
             ? {
                 fix: {
@@ -197,6 +216,7 @@ function scan(job: {
           urls,
           requestedBy: job.requestedBy,
           siteProven: true,
+          ...(inReview && !job.lookOnly ? { agentReview: true as const } : {}),
         },
       );
     } finally {

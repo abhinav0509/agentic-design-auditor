@@ -13,6 +13,8 @@ export function meteredLlm(deps: {
   clock: Clock;
   spendMicrosPerDay: number;
   inner: LlmClient;
+  /** The caller puts the cost on the ledger itself, as the agent review does with its page (D-048). */
+  callerRecords?: boolean;
 }): LlmClient {
   const { sql, orgId } = deps;
   return {
@@ -23,7 +25,8 @@ export function meteredLlm(deps: {
       if (used.costMicros >= deps.spendMicrosPerDay)
         throw new DomainError('USAGE_LIMIT', 'the organisation has used its model spend for today');
       const turn = await deps.inner.complete(request);
-      await asApp(sql, orgId, (tx) => recordModelUsage(tx, { orgId, usage: turn.usage }));
+      if (!deps.callerRecords)
+        await asApp(sql, orgId, (tx) => recordModelUsage(tx, { orgId, usage: turn.usage }));
       return turn;
     },
   };
