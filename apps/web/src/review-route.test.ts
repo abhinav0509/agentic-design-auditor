@@ -450,3 +450,52 @@ describe('handleReviewRequest: answer a question (D-064)', () => {
     });
   });
 });
+
+describe('handleReviewRequest: why a fix was rejected', () => {
+  const add = async (n: number): Promise<string> => {
+    const id = `00000000-0000-4000-8000-000000000c0${String(n)}`;
+    const [page] = await db.sql<{ id: string }[]>`select page_id as id from findings limit 1`;
+    await asApp(db.sql, ORG, async (tx) => {
+      const [f] = await tx<{ id: string }[]>`
+        insert into findings (org_id, run_id, page_id, fingerprint, rule_id, impact, selector, html_snippet)
+        values (${ORG}, ${runId}, ${page?.id ?? ''}, ${`fp-why-${String(n)}`}, 'image-alt', 'critical', 'img', '<img>')
+        returning id`;
+      await saveProposal(tx, {
+        orgId: ORG,
+        findingId: f?.id ?? '',
+        proposal: makeProposal({ proposal_id: id, run_id: runId }),
+        status: 'pending',
+      });
+    });
+    return id;
+  };
+  const reasonOf = async (id: string) =>
+    (
+      await db.sql<
+        { reason: string | null }[]
+      >`select reason from decisions where proposal_id = ${id}`
+    )[0]?.reason;
+
+  it('FR-11: keeps the reason typed next to Reject, and leaves it out when it is blank', async () => {
+    const [why, blank] = [await add(1), await add(2)];
+    await post(`/review/${REVIEW}/reject/${why}`, ORIGIN, 'reason=+The+photo+%26+text+differ+');
+    await post(`/review/${REVIEW}/reject/${blank}`, ORIGIN, 'reason=+++');
+    expect(await reasonOf(why)).toBe('The photo & text differ');
+    expect(await reasonOf(blank)).toBeNull();
+    expect(await statusOf(blank)).toBe('rejected');
+  });
+
+  it('FR-11: a reason longer than the box allows is refused, and nothing is decided', async () => {
+    const id = await add(3);
+    const res = await post(`/review/${REVIEW}/reject/${id}`, ORIGIN, `reason=${'a'.repeat(501)}`);
+    expect(res.status).toBe(400);
+    expect(await statusOf(id)).toBe('pending');
+  });
+
+  it('FR-11: a reason sent with Approve is not kept as one', async () => {
+    const id = await add(4);
+    await post(`/review/${REVIEW}/approve/${id}`, ORIGIN, 'reason=x');
+    expect(await statusOf(id)).toBe('approved');
+    expect(await reasonOf(id)).toBeNull();
+  });
+});
