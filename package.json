@@ -19,6 +19,7 @@
     "smokescreen:install": "node tools/smokescreen/src/install.ts",
     "demo": "node tools/demo/src/server.ts",
     "eval": "node --env-file-if-exists=.env.local tools/eval/src/cli.ts",
+    "eval:act": "node tools/eval/src/act-cli.ts",
     "eval:review": "node --env-file-if-exists=.env.local tools/eval/src/review-cli.ts",
     "corpus:images": "node tools/corpus-images/src/render.ts",
     "report": "node --env-file-if-exists=.env.local tools/report/src/cli.ts",
