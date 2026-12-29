@@ -11,11 +11,28 @@ import {
   type Status,
 } from '@beacon/core';
 import type { TransactionSql } from 'postgres';
-import { loadColourFix, type ColourJobInput } from './scans.ts';
+import { loadColourFix, type ColourJobInput, type FixJobInput } from './scans.ts';
 
 export type ExportOutcome =
   | { status: 'pr_open'; branch: string; pr: PullRequest; proposalIds: string[] }
   | { status: 'apply_failed'; proposalIds: string[] };
+
+type ProblemRow = {
+  selector: string;
+  html_snippet: string;
+  url: string;
+  served_html: string;
+  rendered_html: string | null;
+  visible_text: string;
+};
+/** One problem as the scan saw it: the element, and the page it is on. */
+export type ScannedProblem = Pick<FixJobInput, 'page'> & {
+  finding: { target: string; html: string };
+};
+const problemOf = (r: ProblemRow): ScannedProblem => ({
+  finding: { target: r.selector, html: r.html_snippet },
+  page: { url: r.url, served: r.served_html, rendered: r.rendered_html, text: r.visible_text },
+});
 
 /** Approved proposals of a run, in id order, with the engine rule the verifier re-checks. */
 export async function loadApproved(
@@ -27,22 +44,25 @@ export async function loadApproved(
     engineRule: string;
     version: number;
     siteUrl: string;
+    /** Where the problem is, and its page as scanned: a component fix is checked against it (D-115). */
+    scanned: ScannedProblem;
     /** Colour fixes only (FR-18). */
     colour?: ColourJobInput;
   }[]
 > {
   const rows = await tx<
-    {
+    ({
       payload: unknown;
       engine_rule: string | null;
       rule_id: string;
       version: number;
       cause_key: string | null;
       base_url: string;
-    }[]
+    } & ProblemRow)[]
   >`
-    select p.payload, f.engine_rule, f.rule_id, p.version, f.cause_key, s.base_url
-    from proposals p join findings f on f.id = p.finding_id
+    select p.payload, f.engine_rule, f.rule_id, p.version, f.cause_key, s.base_url,
+      f.selector, f.html_snippet, g.url, g.served_html, g.rendered_html, g.visible_text
+    from proposals p join findings f on f.id = p.finding_id join pages g on g.id = f.page_id
       join scan_runs r on r.id = p.run_id join sites s on s.id = r.site_id
     where p.run_id = ${runId} and p.status = 'approved'
     order by p.id`;
@@ -53,6 +73,7 @@ export async function loadApproved(
       engineRule: r.engine_rule ?? r.rule_id,
       version: r.version,
       siteUrl: r.base_url,
+      scanned: problemOf(r),
       ...(await loadColourFix(tx, { runId, causeKey: r.cause_key, ruleId: r.rule_id })),
     });
   return approved;
@@ -178,10 +199,11 @@ export async function loadEditable(
   ops: (EditOp | ColourOp)[] | null;
   engineRule: string;
   siteUrl: string;
+  scanned: ScannedProblem;
   colour?: ColourJobInput;
 } | null> {
   const [r] = await tx<
-    {
+    ({
       payload: unknown;
       edit_ops: (EditOp | ColourOp)[] | null;
       engine_rule: string | null;
@@ -189,10 +211,11 @@ export async function loadEditable(
       run_id: string;
       cause_key: string | null;
       base_url: string;
-    }[]
+    } & ProblemRow)[]
   >`
-    select p.payload, p.edit_ops, f.engine_rule, f.rule_id, p.run_id, f.cause_key, s.base_url
-    from proposals p join findings f on f.id = p.finding_id
+    select p.payload, p.edit_ops, f.engine_rule, f.rule_id, p.run_id, f.cause_key, s.base_url,
+      f.selector, f.html_snippet, g.url, g.served_html, g.rendered_html, g.visible_text
+    from proposals p join findings f on f.id = p.finding_id join pages g on g.id = f.page_id
       join scan_runs r on r.id = p.run_id join sites s on s.id = r.site_id
     where p.id = ${proposalId}`;
   if (!r) return null;
@@ -201,6 +224,7 @@ export async function loadEditable(
     ops: r.edit_ops,
     engineRule: r.engine_rule ?? r.rule_id,
     siteUrl: r.base_url,
+    scanned: problemOf(r),
     ...(await loadColourFix(tx, {
       runId: r.run_id,
       causeKey: r.cause_key,

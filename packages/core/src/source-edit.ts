@@ -23,6 +23,9 @@ const RULES: Record<string, Record<string, string>> = {
 };
 const NAMELESS = new Set(['link-name', 'button-name']);
 
+/** A file of components, which a page is built from; an .html file is the page itself. */
+export const isComponent = (path: string) => /\.[jt]sx?$/.test(path);
+
 /** Component files only: never settings or files that run on their own. */
 const COMPONENT = /^(?!.*(?:\.config|\.setup|\.test|\.spec|\.stories|\.d)\.[jt]sx?$).*\.[jt]sx?$/;
 

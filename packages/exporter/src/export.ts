@@ -3,6 +3,8 @@ import {
   DomainError,
   guard,
   guardColour,
+  guardSource,
+  isComponent,
   type ColourPosition,
   type GitProvider,
   type GuardReason,
@@ -151,7 +153,7 @@ async function planBatch(
           files: [{ path, before: original, after: alone.join('') }],
           position,
         })
-      : guard({
+      : (isComponent(path) ? guardSource : guard)({
           ruleId: p.rule.id,
           baseHash: sha256(before),
           files: [{ path, before, after: lines.join('') }],

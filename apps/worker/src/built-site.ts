@@ -16,8 +16,6 @@ export type ScannedPage = { url: string; served: string; rendered?: string | nul
 type Place = { files: SiteFiles; pageUrl: string; siteUrl?: string; html: string };
 export type BuiltReasons = UnmappedReason | BuiltReason | 'drawn_many_times';
 
-export const isComponent = (path: string) => /\.[jt]sx?$/.test(path);
-
 /**
  * The copy a fix is made on: the HTML as served when the element is in it, else the page as
  * rendered, for a client-rendered site whose served HTML is an empty shell (FR-33, D-091).
@@ -73,9 +71,18 @@ export function placeOf(input: {
 }
 export type SourceLine = { file: string; at: number };
 
+/** Where on the copy a source line's element is, or undefined when the code no longer draws it there. */
+export function onPage(place: Place, line: SourceLine): number | undefined {
+  for (const { index } of place.html.matchAll(/<[a-z]/gi)) {
+    const m = mapBuilt({ ...place, at: index });
+    if (m.mapped && m.file === line.file && m.at === line.at) return index;
+  }
+  return undefined;
+}
+
 /** The same one change, in the source: null when it is not one text on an element the code drew once. */
 export function carry(
-  place: Omit<Place, 'html'> & { html: string },
+  place: Place,
   ruleId: string,
   ops: EditOp[],
 ): { file: string; source: string; after: string; ops: EditOp[] } | null {
