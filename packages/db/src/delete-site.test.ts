@@ -62,6 +62,34 @@ const crop = async (blobs: BlobStore, findingId: string | undefined, byte: numbe
   return ref;
 };
 
+/** In an order the foreign keys allow. */
+const COPIED = [
+  ...['sites', 'scan_runs', 'pages', 'findings', 'proposals', 'agent_traces', 'llm_calls'],
+  ...['fix_previews', 'review_flags', 'fix_jobs', 'report_links'],
+];
+/** A second site in the same organisation: a copy of every row, each marked with the new site's id. */
+const neighbour = async (s: { orgId: string }): Promise<{ siteId: string; runId: string }> => {
+  const mark = org();
+  const ids: Record<string, string> = {};
+  for (const t of [...COPIED, 'site_connections', 'exports']) {
+    const [row] = await db.sql.unsafe<{ r: Record<string, unknown> }[]>(
+      `select to_jsonb(x) as r from ${t} x where org_id = $1`,
+      [s.orgId],
+    );
+    const id = t === 'sites' ? mark : crypto.randomUUID();
+    ids[`${t.replace(/^scan_/, '').replace(/s$/, '')}_id`] = id;
+    const r: Record<string, unknown> = { ...row?.r, id };
+    for (const [k, v] of Object.entries(ids)) if (r[k]) r[k] = v;
+    if (t === 'sites') r['base_url'] = 'https://second.test/';
+    if (t === 'report_links') r['token_hash'] = `\\x${Buffer.from(mark).toString('hex')}`;
+    await db.sql.unsafe(
+      `insert into ${t} select (jsonb_populate_record(null::${t}, $1::jsonb)).*`,
+      [db.sql.json(r as never)] as never,
+    );
+  }
+  return { siteId: mark, runId: ids['run_id'] ?? '' };
+};
+
 describe('deleteSite', () => {
   it('FR-41: leaves none of the site’s words anywhere but in the permanent logs', async () => {
     const s = await finished();
@@ -84,8 +112,9 @@ describe('deleteSite', () => {
       if (value === null) continue;
       await db.sql.unsafe(`update ${t} set ${c} = ${value} where ${mine}`).then(
         () => marked.add(`${t}.${c}`),
-        (e: { code?: string }) => {
-          if (e.code !== '23514') throw e as Error; // only a fixed list of values may refuse the mark
+        (e: unknown) => {
+          // Only a column with a fixed list of values may refuse the mark.
+          if ((e as { code?: string }).code !== '23514') throw e as Error;
         },
       );
     }
@@ -109,22 +138,18 @@ describe('deleteSite', () => {
   it('FR-41: touches no other site, in the same organisation or another', async () => {
     const s = await finished();
     const other = await finished();
-    const [second] = await db.sql<{ id: string }[]>`
-      insert into sites (org_id, base_url) values (${s.orgId}, 'https://second.test') returning id`;
-    const [run] = await db.sql<{ id: string }[]>`
-      insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
-        model_name, budget, engine_version)
-      values (${s.orgId}, ${second?.id ?? ''}, 'ready', 'abc', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
-      returning id`;
-    await db.sql`
-      insert into pages (org_id, run_id, url, served_html) values (${s.orgId}, ${run?.id ?? ''}, 'https://second.test/', '<p>')`;
-    const kept = `$row like '%${other.orgId}%' or $row like '%${second?.id ?? ''}%' or $row like '%${run?.id ?? ''}%'`;
+    const second = await neighbour(s);
+    const kept = [other.orgId, second.siteId, second.runId]
+      .map((id) => `$row like '%${id}%'`)
+      .join(' or ');
     const before = await dump(kept);
+    // Both neighbours have a row in every table the deletion touches, so none can go unnoticed.
+    for (const t of [...COPIED, 'site_connections', 'exports'])
+      expect(before[t]?.length, t).toBeGreaterThanOrEqual(2);
 
     await deleteSite({ sql: db.sql, blobs: new InMemoryBlobStore() }, s);
 
     expect(await dump(kept)).toEqual(before);
-    expect(before['pages']?.length).toBeGreaterThan(1);
   });
 
   it('FR-41: the permanent logs stay exactly as they were', async () => {

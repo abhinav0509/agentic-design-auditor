@@ -6,6 +6,8 @@ export type IdGen = { uuid(): string };
 export type BlobStore = {
   put(bytes: Uint8Array, contentType: string): Promise<string>;
   get(ref: string): Promise<Uint8Array | null>;
+  /** Deleting what is not there is not an error, so a half-finished deletion can be run again. */
+  delete(ref: string): Promise<void>;
 };
 
 export type PullRequest = { number: number; url: string };
