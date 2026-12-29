@@ -3,6 +3,7 @@
 // and runs in the caller's guarded context (D-017, D-020), and the work is capped.
 import type { BrowserContext } from 'playwright';
 import { checkUrl, guardResolver } from './url-safety.ts';
+import { closePage } from './open-page.ts';
 
 const TIMEOUT_MS = 15_000;
 /** /sitemap.xml plus the first sitemaps of an index (WordPress splits posts, pages and so on). */
@@ -57,7 +58,7 @@ async function fetchText(context: BrowserContext, url: string): Promise<string |
   } catch {
     return null;
   } finally {
-    await page.close();
+    await closePage(page);
   }
 }
 

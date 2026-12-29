@@ -6,7 +6,7 @@ import type { BrowserContext, CDPSession, Page, Route } from 'playwright';
 import { installPathOf, type PathOf } from './path-of.ts';
 import type { ReportedIssue, UndecidedCheck } from './scanner.ts';
 import { checkUrl, guardResolver } from './url-safety.ts';
-import { openPage } from './open-page.ts';
+import { closePage, openPage } from './open-page.ts';
 
 export type KeyboardStop = { target: string; kind: string; name: string };
 export type KeyboardResult = {
@@ -427,7 +427,7 @@ export async function checkKeyboard(
   } finally {
     context.off('page', closeNew);
     await context.unroute('**', stop);
-    await Promise.all([page.close(), blank.close()]);
+    await Promise.all([closePage(page), closePage(blank)]);
   }
   return result;
 }
