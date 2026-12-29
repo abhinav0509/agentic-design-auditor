@@ -236,6 +236,46 @@ describe('in a browser', () => {
     await page.close();
   }, 30_000);
 
+  it('FR-51: on a phone, fixes of one kind fold after the first, and open by keyboard or by a link', async () => {
+    const page = await open(390, html({ previews: many }));
+    const shown = (i: number) => page.locator(`#p${String(i)}`).isVisible();
+    expect(await shown(0)).toBe(true);
+    expect(await shown(1)).toBe(false);
+    const more = page.locator('summary', {
+      hasText: `Show ${String(many.length - 1)} more fixes of this kind`,
+    });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    expect(await shown(many.length - 1)).toBe(true);
+    await page.keyboard.press('Enter');
+    expect(await shown(1)).toBe(false);
+    await page.evaluate(() => {
+      location.hash = '#p2';
+    });
+    await page.waitForFunction(() => document.querySelector('#p2')?.checkVisibility());
+    await page.close();
+  }, 30_000);
+
+  it('FR-51: on a wide screen and on paper, every fix is open', async () => {
+    const page = await open(1440, html({ previews: many }));
+    const all = async () => {
+      for (const i of many.keys())
+        expect(await page.locator(`#p${String(i)}`).isVisible()).toBe(true);
+      expect(await page.locator('summary', { hasText: 'of this kind' }).isVisible()).toBe(false);
+    };
+    await all();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.emulateMedia({ media: 'print' });
+    await all();
+    await page.close();
+  }, 30_000);
+
+  it('FR-51: one or two fixes of a kind are not folded', async () => {
+    const page = await open(390, html({ previews: many.slice(0, 2) }));
+    expect(await page.locator('#p1').isVisible()).toBe(true);
+    await page.close();
+  }, 30_000);
+
   it('FR-49: printed, a dozen fixes do not leave half-empty sheets', async () => {
     const page = await open(1440, html({ previews: many }));
     const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');

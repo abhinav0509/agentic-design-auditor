@@ -144,6 +144,11 @@ requirements:
       phase: 2,
       text: 'A page forced on its side is reported, and a page that seems marked with the wrong language is listed for a person',
     }
+  - {
+      id: FR-51,
+      phase: 2,
+      text: 'On a phone, the fixes of one kind fold after the first, so the report is not a long scroll',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }
