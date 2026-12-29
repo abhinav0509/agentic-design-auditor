@@ -98,6 +98,12 @@ const prBody = (proposals: Proposal[]) =>
       (p) => `- **${p.title}** (\`${p.rule.id}\`, \`${p.target.file}\`): ${p.rationale}`,
     ),
     '',
+    ...(proposals.some((p) => isComponent(p.target.file))
+      ? [
+          'Each change was tested on a copy of the page as it was scanned. Tenji did not build or run the site. Check the preview before you merge.',
+          '',
+        ]
+      : []),
     'Each commit carries a `Beacon-Proposal` trailer. Automated checks cannot find every barrier, so please test the pages with real users and assistive technology.',
   ].join('\n');
 
