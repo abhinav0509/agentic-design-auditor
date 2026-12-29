@@ -5,8 +5,8 @@ Do one site from start to end before you begin the next. Keep the [record sheet]
 ## Before the very first pilot
 
 - [ ] The permission note has been checked by someone who knows data protection.
-- [ ] The delete command is live, with migration 0031, and has been tried there on a site made for that. **On 2026-12-29 it was not live.**
-- [ ] You have done the rehearsal on the sample shop.
+- [ ] The delete command works on the live site, and has been tried there on a site made for that. It must run next to the live pictures, as a one-off Cloud Run job. **On 2026-12-29 that job did not exist.**
+- [ ] You have read [what the rehearsal found](rehearsal-2026-12-29.md).
 
 ## 1. Get the yes
 
@@ -88,4 +88,5 @@ It only reads. Copy the numbers to the sheet, then compare your list from step 3
 
 - [ ] Send the owner their report, your own list, and a thank you.
 - [ ] Write one paragraph on what went badly in this kit, and fix the kit.
+- [ ] Check that every count is on the sheet. After the delete, `pnpm site results` has nothing left to count.
 - [ ] On the agreed date, delete the site's data and the backups that hold it, and tell the owner when it is done.
