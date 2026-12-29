@@ -18,3 +18,4 @@ export * from './proposal.ts';
 export * from './revision.ts';
 export * from './risk.ts';
 export * from './state-machine.ts';
+export { applySourceEdit, guardSource } from './source-edit.ts';

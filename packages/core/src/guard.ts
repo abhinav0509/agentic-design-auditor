@@ -78,7 +78,7 @@ const UNSAFE_TEXT =
 const ID = /^[A-Za-z][\w:.-]{0,63}$/;
 const ids = (v: string) => v.trim().split(/\s+/);
 
-const VALUE_OK: Record<string, (v: string) => boolean> = {
+export const VALUE_OK: Record<string, (v: string) => boolean> = {
   alt: (v) => v.length <= 250 && !UNSAFE_TEXT.test(v),
   'aria-label': (v) => v.trim().length > 0 && v.length <= 120 && !UNSAFE_TEXT.test(v),
   'aria-labelledby': (v) => v.trim().length > 0 && ids(v).every((id) => ID.test(id)),
@@ -89,7 +89,7 @@ const VALUE_OK: Record<string, (v: string) => boolean> = {
 };
 
 /** A name that says nothing, or is an address or a file name (FR-38). */
-const EMPTY_NAME =
+export const EMPTY_NAME =
   /^\s*(?:(?:link|button|icon|image|img|picture|photo|graphic|svg)?\s*|(?:www\.|[./#]).*|\S+\.[a-z]{2,5}(?:\/\S*)?)$/i;
 
 const attrOf = (el: Element, name: string) => el.attrs.find((a) => a.name === name)?.value ?? '';
