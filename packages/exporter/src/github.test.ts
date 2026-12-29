@@ -182,7 +182,7 @@ describe('checkout', () => {
     const bytes = new TextEncoder().encode('export {}');
     const { fetch } = fakeFetch({
       ...tree(paths.map((path) => ({ path }))),
-      ...Object.assign({}, ...paths.map((p) => blob(p, bytes))),
+      ...Object.fromEntries(paths.flatMap((p) => Object.entries(blob(p, bytes)))),
     });
     const files = await checkout(gh(fetch), 'c1');
     expect(Object.values(files)).toEqual(paths.map(() => 'export {}'));
