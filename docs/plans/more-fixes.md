@@ -39,6 +39,8 @@
 
 ## 5b. Vague links
 
+> A later probe found that picking the nearest heading can give a wrong name. `vague-links.md` has the current plan.
+
 The AI review already flags these. No automated rule can say whether "Read more" is clear, so "the problem is gone" cannot be measured in the same way. That needs a narrower fix.
 
 **What the fix does:** the link keeps its words and also points to a heading already on the page. "Read more" is then announced as "Read more Glazing for beginners". It uses `aria-labelledby`, so Tenji **writes no new words**. Speaking the words on screen still works, because they come first.
