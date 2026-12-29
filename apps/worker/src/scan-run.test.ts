@@ -404,3 +404,29 @@ it('FR-37: with `views`, a run keeps which view a problem is in and its picture'
   expect(plain.wide).toBeUndefined();
   expect(plain.input.views).toBe(false);
 }, 60_000);
+
+it('FR-40: a run keeps each page’s headings, and older pages say they were not read', async () => {
+  const [a, b] = [`${ORIGIN}/headings`, `${ORIGIN}/no-headings`];
+  PAGES[a] = doc('<main><h1>Shop</h1><h3>Mugs</h3></main>');
+  PAGES[b] = doc('<main><p>Shop</p></main>');
+  const [run] = await db.sql<{ id: string }[]>`
+    insert into scan_runs (org_id, site_id, status, base_commit_sha, agent_version, prompt_version,
+      model_name, budget, engine_version)
+    values (${ORG}, ${seed['site'] ?? ''}, 'queued', 'abc', 'a1', 'p1', 'm1', '{}', 'axe-4.14.0')
+    returning id`;
+  const runId = run?.id ?? '';
+  await scanRun({ sql: db.sql, context }, { orgId: ORG, runId, urls: [a, b] });
+  const load = () => asApp(db.sql, ORG, (tx) => loadReportInput(tx, runId));
+  expect((await load()).headings).toEqual([
+    {
+      pageUrl: a,
+      headings: [
+        { level: 1, text: 'Shop' },
+        { level: 3, text: 'Mugs' },
+      ],
+    },
+    { pageUrl: b, headings: [] },
+  ]);
+  await db.sql`update pages set headings = null where run_id = ${runId} and url = ${b}`;
+  expect((await load()).headings.map((h) => h.pageUrl)).toEqual([a]);
+}, 60_000);
