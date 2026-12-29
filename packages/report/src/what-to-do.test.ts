@@ -85,6 +85,16 @@ describe('what to do about a problem', () => {
     expect(page).toContain('No one shade works on every background it sits on');
   });
 
+  it('FR-44: light text that would have to turn dark keeps its colour, and the background moves', () => {
+    const issues = [faint('#ffffff', '#d74949')];
+    const [shade] = buildReport(input({ issues })).groups[0]?.shades ?? [];
+    expect(shade?.use).toBeNull();
+    expect(contrastRatio('#ffffff', shade?.background ?? '')).toBeGreaterThanOrEqual(4.5);
+    expect(html(input({ issues }))).toContain(
+      `Keep the text, and make the background <code>${shade?.background ?? ''}</code>`,
+    );
+  });
+
   it('FR-44: a field with only a hint gets its label written out', () => {
     const field = (attrs: string) =>
       issue({
