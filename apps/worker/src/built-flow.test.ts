@@ -134,6 +134,7 @@ it('FR-14: an approved fix becomes a pull request that changes one line of the c
   if (result.status !== 'pr_open') throw new Error(JSON.stringify(result));
   expect(git.file(result.branch, FILE)).toBe(sent('Send'));
   expect(git.file('main', FILE)).toBe(CODE[FILE]);
+  expect(git.prs[0]?.body).toContain('Tenji did not build or run the site. Check the preview');
 }, 120_000);
 
 it('FR-25: when the code no longer draws the element there, nothing is sent', async () => {
