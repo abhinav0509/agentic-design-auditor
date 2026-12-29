@@ -1,5 +1,5 @@
 // The keyboard check (FR-36, docs/plans/keyboard-check.md): Tab and Shift+Tab only, on a page of its own.
-import { KEYBOARD_CASES } from '@beacon/evals';
+import { KEYBOARD_CASES, PILOT_KEYBOARD_CASES } from '@beacon/evals';
 import { chromium, type Browser, type BrowserContext } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkKeyboard } from './keyboard.ts';
@@ -117,12 +117,15 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
 });
 
 describe.concurrent('keyboard cases', { timeout: 60_000 }, () => {
-  it.each(KEYBOARD_CASES.map((c) => [c.id, c] as const))('FR-36: %s', async (_id, c) => {
-    const r = await check(c.html);
-    expect({ problems: named(r.reported), check: named(r.undecided) }).toEqual({
-      problems: c.problems,
-      check: c.check,
-    });
-    expect(r.sent).toEqual([]);
-  });
+  it.each([...KEYBOARD_CASES, ...PILOT_KEYBOARD_CASES].map((c) => [c.id, c] as const))(
+    'FR-36: %s',
+    async (_id, c) => {
+      const r = await check(c.html);
+      expect({ problems: named(r.reported), check: named(r.undecided) }).toEqual({
+        problems: c.problems,
+        check: c.check,
+      });
+      expect(r.sent).toEqual([]);
+    },
+  );
 });

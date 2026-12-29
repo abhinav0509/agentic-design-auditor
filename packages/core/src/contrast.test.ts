@@ -1,7 +1,7 @@
 // Colour maths for weak contrast (FR-18, docs/plans/contrast-fix.md step 1): the nearest shade of
 // the same colour that people can read. Plain arithmetic, so the same input gives the same colour.
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, nearestPassing, toOklch } from './contrast.ts';
+import { contrastRange, contrastRatio, nearestPassing, toOklch } from './contrast.ts';
 
 const CLAY = '#a8643a';
 const PAPER = '#f6f1e8';
@@ -82,5 +82,16 @@ describe('nearestPassing', () => {
     expect(pick(CLAY, ['url(x)'])).toBeNull();
     expect(pick(CLAY, [])).toBeNull();
     expect(pick(CLAY, [PAPER], 4.5, ['red;}'])).toBe(pick(CLAY, [PAPER]));
+  });
+
+  it('FR-18: under a faint layer the shade still passes at the layer’s worst (D-113)', () => {
+    const plain = nearestPassing({ text: '#888888', backgrounds: ['#f5f5f5'], needed: 4.5 }) ?? '';
+    const hazy =
+      nearestPassing({ text: '#888888', backgrounds: ['#f5f5f5'], needed: 4.5, haze: 0.04 }) ?? '';
+    expect(contrastRange(plain, '#f5f5f5', 0.04)[0]).toBeLessThan(4.5);
+    expect(contrastRange(hazy, '#f5f5f5', 0.04)[0]).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRange('#888888', '#f5f5f5', 0)).toEqual(
+      Array(2).fill(contrastRatio('#888888', '#f5f5f5')),
+    );
   });
 });

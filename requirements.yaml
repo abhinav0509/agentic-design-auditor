@@ -104,6 +104,11 @@ requirements:
       phase: 2,
       text: 'An operator can count what people decided about one site, scan by scan, with the reasons they gave',
     }
+  - {
+      id: FR-43,
+      phase: 2,
+      text: 'Form fields whose only name is the hint inside them are reported; report only',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }
