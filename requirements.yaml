@@ -94,6 +94,11 @@ requirements:
       phase: 2,
       text: 'The headings of each page as an outline, with skipped levels marked; report only',
     }
+  - {
+      id: FR-41,
+      phase: 2,
+      text: 'An operator can delete everything Tenji keeps about one site; only the permanent logs stay',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }

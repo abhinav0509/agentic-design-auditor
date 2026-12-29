@@ -39,3 +39,21 @@ it('FR-29: refuses a ref that would read outside the store', async () => {
   expect(error).toBeInstanceOf(DomainError);
   expect((error as DomainError).code).toBe('INVALID_BLOB_REF');
 });
+
+it('FR-41: deletes a crop, and deleting it again is not an error', async () => {
+  const store = new FsBlobStore(root);
+  const [ref, other] = [
+    await store.put(PNG, 'image/png'),
+    await store.put(new Uint8Array([1]), 'image/png'),
+  ];
+  await store.delete(ref);
+  await store.delete(ref);
+  expect(await store.get(ref)).toBeNull();
+  expect(await store.get(other)).not.toBeNull();
+});
+
+it('FR-41: refuses to delete a file outside the store', async () => {
+  await expect(new FsBlobStore(root).delete('blob://sha256/../../etc/passwd')).rejects.toThrow(
+    'not a blob ref',
+  );
+});
