@@ -37,8 +37,10 @@ It works from start to finish on a small shop I set up for testing. On real site
 - From a site's address alone, it makes a report to share: each problem with a screenshot of where it is, what a screen reader says now, and the fix already tried on a copy of the page.
 - It's online. Anyone can [watch it check the test shop](https://tenji-890472437098.us-central1.run.app/demo) or [check a site from its address](https://tenji-890472437098.us-central1.run.app/check). The free check opens up to 10 pages, shows every problem it finds, and tests fixes for the three most serious kinds.
 - Signed in with GitHub, you can prove a site is yours, connect its code, review the fixes and send them as a pull request.
-- It can fix six kinds of problem: faint text, missing image descriptions, missing form labels, a missing page language, a spoken name that leaves out the words on screen, and a name where none is allowed. It reports the rest without fixing them.
+- It can fix eight kinds of problem: links with no name, buttons with no name, faint text, missing image descriptions, missing form labels, a missing page language, a spoken name that leaves out the words on screen, and a name where none is allowed. It reports the rest without fixing them.
 - For faint text, it suggests the nearest readable shade of the same colour and changes one line of the style sheet. A person confirms every colour or types their own. It doesn't check hover or focus colours, or a dark theme switched on by a button.
+- It names a link or button only from proof: the picture inside it, an address such as Instagram, or words that are on screen but hidden from screen readers. Otherwise it asks. A person confirms every name.
+- For a link that only says "Read more", it can join the link to its own heading, so a screen reader says what it leads to. It does this only when the page proves which heading is right. A person confirms each one. It knows English phrases only, and it never counts these links as problems.
 - It moves through each page with the Tab key and shows the path as numbered stops on a screenshot. It reports where the focus gets stuck or can't be seen, and controls it can't reach. It presses no other key, so it can't say whether a control works.
 - It looks at each page again on a small screen, with large text and in the dark theme. It reports pages that scroll sideways, words that are cut off, buttons too small to tap and text that is hard to read. It uses no real phone.
 - When a check can't decide, such as for text on top of a picture, the report lists it for a person to look at and doesn't count it as a problem.
@@ -53,6 +55,8 @@ The keyboard check has [its own test](docs/evals/2026-12-28-keyboard-v1.md) too:
 The checks for small screens, large text, touch and the dark theme have [their own test](docs/evals/2026-12-29-views-v1.md) as well: 47 small pages, with no missed problems and no false alarms after fixes along the way.
 
 Colours have [their own test](docs/evals/2026-12-28-contrast-v1.md): 25 small sites, each checked with its code and from its address alone. Tenji offered a working colour in all 10 where one line could safely change, and none in the other 15.
+
+Links and buttons with no name have [their own test](docs/evals/2026-12-29-claude-opus-5-5-nameless-v1.md) too, with the real AI: 17 small pages. It named 9 correctly and asked about the other 8, where 7 had no safe answer. It wrote no wrong name.
 
 The [roadmap](docs/roadmap.md) shows what comes next.
 

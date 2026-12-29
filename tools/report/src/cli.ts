@@ -88,6 +88,8 @@ try {
       ...(planned.plan.previewFixes
         ? {
             colours: true,
+            links: true,
+            names: true,
             preview: { llm: liveModel('Fix previews').llm, ids: { uuid: () => randomUUID() } },
           }
         : {}),

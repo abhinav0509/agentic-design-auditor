@@ -1,7 +1,7 @@
 # D-106: Name links and buttons only from proof, or ask
 
 - **Date:** 2026-12-29
-- **Decision:** Tenji can fix `link-name` and `button-name` (FR-38, `docs/plans/more-fixes.md`). It is built and **switched off** (`names`) until a real test run shows no wrong names.
+- **Decision:** Tenji can fix `link-name` and `button-name` (FR-38, `docs/plans/more-fixes.md`). The switch is `names`. It was **turned on 2026-12-29**, after a real test run with no wrong names (`docs/evals/2026-12-29-claude-opus-5-5-nameless-v1.md`).
 
 ## Choices
 

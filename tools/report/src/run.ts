@@ -29,9 +29,9 @@ export type RunReportDeps = {
   keyboard?: boolean;
   /** Look at each page on a small screen, with large text and in the dark theme too (FR-37). */
   views?: boolean;
-  /** Fix links and buttons with no name (FR-38). Off until a real test run says it is ready. */
+  /** Fix links and buttons with no name (FR-38). The app and the command line turn it on (D-106). */
   names?: boolean;
-  /** Join vague links to a heading the page proves is theirs (FR-39). Off until it is released. */
+  /** Join vague links to a heading the page proves is theirs (FR-39). The app and the command line turn it on (D-108). */
   links?: boolean;
   /** The fix step (D-054): the fixer on the checkout of the repo that serves the site. */
   fix?: {

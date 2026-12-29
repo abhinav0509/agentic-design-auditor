@@ -1,7 +1,7 @@
 # D-108: Join a vague link to a heading only with proof
 
 - **Date:** 2026-12-29
-- **Decision:** when a link only says "Read more" and the page proves which heading is its own, Tenji offers to join the two (FR-39, `docs/plans/vague-links.md`). It is built and **switched off** (`links`).
+- **Decision:** when a link only says "Read more" and the page proves which heading is its own, Tenji offers to join the two (FR-39, `docs/plans/vague-links.md`). The switch is `links`. It was **turned on 2026-12-29**, when the owner asked to ship it.
 
 ## Choices
 
