@@ -109,14 +109,16 @@ describe('the first screen', () => {
     });
     const fixed = (o = {}) =>
       preview({ before: '<img src="b.png">', after: '<img src="b.png" alt="Basket">', ...o });
-    const stop2 = (links: ReturnType<typeof link>[], previews = [fixed()]) => {
+    const linkStop = (links: ReturnType<typeof link>[], previews = [fixed()]) => {
       const page = html({ issues: [issue('image-alt', crop('a')), ...links], previews });
-      const row = /<ol class="route"[^]*?<\/ol>/.exec(page)?.[0].split('</li>')[1] ?? '';
-      return { row, card: page.slice(page.indexOf('id="g1"')) };
+      const rows = /<ol class="route"[^]*?<\/ol>/.exec(page)?.[0].split('</li>') ?? [];
+      const at = rows.findIndex((r) => r.includes('Links need words'));
+      const card = page.slice(page.indexOf(`id="g${String(at)}"`));
+      return { row: rows[at] ?? '', card: card.slice(0, card.indexOf('<h3', 5)) };
     };
 
     it('FR-29: says the fix for the picture solves the link too, and where it is', () => {
-      const { row, card } = stop2([link('<img src="b.png">')]);
+      const { row, card } = linkStop([link('<img src="b.png">')]);
       expect(row).toContain('Fixed at stop 1');
       expect(row).toContain('href="#p0"');
       expect(card).toContain('The fix at stop 1 solves this too.');
@@ -137,7 +139,7 @@ describe('the first screen', () => {
       ],
       ['a fix that failed its check', [link('<img src="b.png">')], [fixed({ verified: false })]],
     ])('FR-29: does not say so for %s', (_, links, previews) => {
-      const { row, card } = stop2(links, previews);
+      const { row, card } = linkStop(links, previews);
       expect(row).toContain('Found');
       expect(card).not.toContain('solves this too');
     });

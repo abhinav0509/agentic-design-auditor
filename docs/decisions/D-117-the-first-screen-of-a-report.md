@@ -24,3 +24,9 @@ A fix that failed its check is never the example.
 
 - The example is the first in the list, not the most striking one. Choosing by eye would need a model or a person.
 - In print the code is left out of fixes made from the address alone, because a folded part cannot be opened on paper.
+
+## Changed on 30 December 2026, after the first live report
+
+- **The example is the fix that tells a listener most,** within the most serious kind of problem. The first live report opened with a tiny basket icon beside a blurred photo. Words too long to read at a glance (over 110 characters) are passed over.
+- **A link or button named by the picture inside it says "Fixed at stop 1",** not "Found". Every element of that kind must hold a picture whose description passed its test. It does not cover fixes sent to the code yet.
+- **On a phone, the fixes of one kind fold after the first** (FR-51). Wide screens and paper show them all. The reviewer's page never folds, so no waiting decision is hidden.
