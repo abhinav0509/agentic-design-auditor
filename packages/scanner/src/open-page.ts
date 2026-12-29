@@ -5,6 +5,7 @@ import type { Page, Response } from 'playwright';
 const NAVIGATION_TIMEOUT_MS = 30_000;
 const LOAD_MS = 10_000;
 const QUIET_MS = 5_000;
+const CLOSE_MS = 2_000;
 
 /** Returns the HTML the server sent for the page a visitor ends up on. */
 export async function openPage(page: Page, url: string): Promise<string> {
@@ -32,4 +33,18 @@ export async function openPage(page: Page, url: string): Promise<string> {
   } finally {
     page.off('response', keep);
   }
+}
+
+/**
+ * Closes a page, but never waits long for it. The browser sometimes does not confirm it for a page that
+ * is replacing itself; such a page goes away when its browser window closes.
+ */
+export async function closePage(page: Page): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const enough = new Promise<void>((done) => {
+    timer = setTimeout(done, CLOSE_MS);
+  });
+  await Promise.race([page.close(), enough]).finally(() => {
+    clearTimeout(timer);
+  });
 }

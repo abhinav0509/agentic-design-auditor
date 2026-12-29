@@ -82,6 +82,69 @@ describe('the first screen', () => {
     expect(s).toContain('href="#p2"');
   });
 
+  it('FR-49: the example is the fix that tells a listener most, within the first kind of problem', () => {
+    const says = (words: string, c: string, ruleId = 'image-alt') =>
+      preview({ ruleId, announcedAfter: `- img "${words}"`, crop: crop(c) });
+    const s = specimen(
+      html({
+        issues: [issue('image-alt', null), issue('label', null, 1)],
+        previews: [
+          says('Basket', 'c'),
+          says('Terracotta pots and bowls on stone slabs', 'd'),
+          says('Potter at the wheel', 'e'),
+          says('x'.repeat(200), 'f'), // too long to read at a glance
+          says('The address we write to about your order today', '9', 'label'),
+        ],
+      }),
+    );
+    expect(s).toContain('/crops/' + 'd'.repeat(64));
+    expect(s).toContain('href="#p1"');
+  });
+
+  describe('a link named by the picture inside it', () => {
+    const link = (inside: string) => ({
+      ...issue('link-name', null, 1),
+      actionable: false,
+      html: `<a class="basket" href="/basket">${inside}</a>`,
+    });
+    const fixed = (o = {}) =>
+      preview({ before: '<img src="b.png">', after: '<img src="b.png" alt="Basket">', ...o });
+    const linkStop = (links: ReturnType<typeof link>[], previews = [fixed()]) => {
+      const page = html({ issues: [issue('image-alt', crop('a')), ...links], previews });
+      const rows = /<ol class="route"[^]*?<\/ol>/.exec(page)?.[0].split('</li>') ?? [];
+      const at = rows.findIndex((r) => r.includes('Links need words'));
+      const card = page.slice(page.indexOf(`id="g${String(at)}"`));
+      return { row: rows[at] ?? '', card: card.slice(0, card.indexOf('<h3', 5)) };
+    };
+
+    it('FR-29: says the fix for the picture solves the link too, and where it is', () => {
+      const { row, card } = linkStop([link('<img src="b.png">')]);
+      expect(row).toContain('Fixed at stop 1');
+      expect(row).toContain('href="#p0"');
+      expect(card).toContain('The fix at stop 1 solves this too.');
+    });
+
+    it.each([
+      ['another picture', [link('<img src="other.png">')], undefined],
+      ['only one of two links', [link('<img src="b.png">'), link('<img src="c.png">')], undefined],
+      [
+        'a picture hidden from screen readers',
+        [link('<img src="b.png" aria-hidden="true">')],
+        undefined,
+      ],
+      [
+        'a fix that marks it as decoration',
+        [link('<img src="b.png">')],
+        [fixed({ after: '<img src="b.png" alt="">' })],
+      ],
+      ['a fix that failed its check', [link('<img src="b.png">')], [fixed({ verified: false })]],
+    ])('FR-29: does not say so for %s', (_, links, previews) => {
+      const { row, card } = linkStop(links, previews);
+      expect(row).toContain('Found');
+      expect(card).not.toContain('solves this too');
+    });
+  });
+
   it('FR-49: with no picture at all there is no empty frame', () => {
     expect(html({ issues: [issue('image-alt', null)] })).not.toContain('class="specimen"');
     expect(html({ issues: [] })).not.toContain('class="specimen"');
@@ -160,7 +223,7 @@ describe('in a browser', () => {
   it('FR-49: a dozen fixes stay short enough to read down', async () => {
     const page = await open(1440, html({ previews: many }));
     const heights = await page
-      .locator('#previews ~ ol > li')
+      .locator('#previews ~ ol li.card')
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
     expect(heights).toHaveLength(12);
     expect(Math.max(...heights)).toBeLessThan(420);
@@ -233,6 +296,46 @@ describe('in a browser', () => {
     await card.locator('summary', { hasText: 'Reject it' }).focus();
     await page.keyboard.press('Enter');
     expect(await card.locator('#why-p1').isVisible()).toBe(true);
+    await page.close();
+  }, 30_000);
+
+  it('FR-51: on a phone, fixes of one kind fold after the first, and open by keyboard or by a link', async () => {
+    const page = await open(390, html({ previews: many }));
+    const shown = (i: number) => page.locator(`#p${String(i)}`).isVisible();
+    expect(await shown(0)).toBe(true);
+    expect(await shown(1)).toBe(false);
+    const more = page.locator('summary', {
+      hasText: `Show ${String(many.length - 1)} more fixes of this kind`,
+    });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    expect(await shown(many.length - 1)).toBe(true);
+    await page.keyboard.press('Enter');
+    expect(await shown(1)).toBe(false);
+    await page.evaluate(() => {
+      location.hash = '#p2';
+    });
+    await page.waitForFunction(() => document.querySelector('#p2')?.checkVisibility());
+    await page.close();
+  }, 30_000);
+
+  it('FR-51: on a wide screen and on paper, every fix is open', async () => {
+    const page = await open(1440, html({ previews: many }));
+    const all = async () => {
+      for (const i of many.keys())
+        expect(await page.locator(`#p${String(i)}`).isVisible()).toBe(true);
+      expect(await page.locator('summary', { hasText: 'of this kind' }).isVisible()).toBe(false);
+    };
+    await all();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.emulateMedia({ media: 'print' });
+    await all();
+    await page.close();
+  }, 30_000);
+
+  it('FR-51: one or two fixes of a kind are not folded', async () => {
+    const page = await open(390, html({ previews: many.slice(0, 2) }));
+    expect(await page.locator('#p1').isVisible()).toBe(true);
     await page.close();
   }, 30_000);
 

@@ -180,6 +180,10 @@ ul.plain li{margin:4px 0}
 footer{border-top:1px solid var(--wall-line);padding:24px 0 48px;color:var(--on-wall-2);font-size:.9rem}
 .choice .edit{margin:10px 0 18px}
 details.tree{margin-top:4px}details.tree summary{font-size:.85rem;font-weight:400;color:var(--ink-2)}
+.issues>.rest{margin-top:-20px;min-width:0}.rest>details{margin:0}.rest .issues{margin:0}.rest .issues>.card:first-child{margin-top:0}
+.rest>details>summary{padding:16px 18px;background:var(--label);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+/* Only where the browser can show folded content without its button; elsewhere the button stays. */
+@supports selector(::details-content){@media print,(min-width:641px){.rest>details>summary{display:none}.rest>details::details-content{content-visibility:visible;block-size:auto}}}
 @media (max-width:640px){.specimen{grid-template-columns:minmax(0,1fr);margin-top:24px}.specimen .plate{padding:14px}.specimen img{max-height:220px}.specimen figcaption{padding:20px 18px 22px}.card{padding:20px 18px 22px}.issues>.card::before{position:static;width:36px;height:36px;font-size:1.05rem;margin-bottom:10px}main.wrap{padding-top:40px}.route a{grid-template-columns:36px 1fr;gap:12px}.route .stop{width:34px;height:34px}.route .state{grid-column:2}.lede{font-size:1.1rem}}
 @page{margin:16mm 14mm}
 @media print{.card.beside details{display:none}html,body{font-size:15px;background:#fff;color:#000}h1,h2,main>section>h3{color:#000}.meta,.note,.small,ul.plain,footer,.lede,.route a,.route .page,.route .state,header.top p.sender{color:#333}
@@ -285,7 +289,7 @@ function group(
   g: Report['groups'][number],
   i: number,
   cropUrl: (ref: string) => string,
-  fix: { href: string; made: number; total: number } | null,
+  fix: { href: string; made: number; total: number; at?: number } | null,
   unwritten: boolean,
   left: Report['left'],
 ): string {
@@ -304,9 +308,11 @@ ${e.crop ? `<img src="${esc(cropUrl(e.crop))}" alt="Screenshot of the page, with
     )
     .join('\n');
   // An issue with a fix above points to it, so the reader meets each screenshot once (D-076).
-  const shown = fix
-    ? `<p class="small">${fix.made < fix.total ? `${String(fix.made)} of ${String(fix.total)} fixes are ready.` : 'Tenji has a fix ready for this.'} <a href="${fix.href}">See it at stop ${String(i + 1)}<span class="visually-hidden">: ${esc(g.title)}</span></a>.</p>`
-    : where(g.instances, cropUrl);
+  const shown = fix?.at
+    ? `<p class="small">The fix at stop ${String(fix.at)} solves this too. <a href="${fix.href}">See that fix<span class="visually-hidden"> for: ${esc(g.title)}</span></a>.</p>`
+    : fix
+      ? `<p class="small">${fix.made < fix.total ? `${String(fix.made)} of ${String(fix.total)} fixes are ready.` : 'Tenji has a fix ready for this.'} <a href="${fix.href}">See it at stop ${String(i + 1)}<span class="visually-hidden">: ${esc(g.title)}</span></a>.</p>`
+      : where(g.instances, cropUrl);
   return `<li class="card" data-stop="${String(i + 1)}">
 <h3 id="g${String(i)}">${esc(g.title)}</h3>
 <ul class="chips" aria-label="Severity and references">
@@ -404,13 +410,12 @@ function previewsSection(
   cropUrl: (ref: string) => string,
   stopOf: (rule: string) => number,
 ): string {
-  const items = previews
-    .map(
-      (
-        p,
-        i,
-        all,
-      ) => `<li class="card${p.colour ? '' : ' beside'}${i > 0 && all[i - 1]?.rule !== undefined && stopOf(all[i - 1]?.rule ?? '') === stopOf(p.rule) ? ' same' : ''}" data-stop="${stopOf(p.rule) > 0 ? String(stopOf(p.rule)) : '•'}">
+  const cards = previews.map(
+    (
+      p,
+      i,
+      all,
+    ) => `<li class="card${p.colour ? '' : ' beside'}${i > 0 && all[i - 1]?.rule !== undefined && stopOf(all[i - 1]?.rule ?? '') === stopOf(p.rule) ? ' same' : ''}" data-stop="${stopOf(p.rule) > 0 ? String(stopOf(p.rule)) : '•'}">
 ${p.colour ? colourPictures(p.colour, p.crop, cropUrl) : p.crop ? `<figure class="where"><img src="${esc(cropUrl(p.crop))}" alt="Screenshot of the page, with the element this fix changes outlined in yellow" loading="lazy"></figure>` : ''}
 <div>
 <h3 id="p${String(i)}">${esc(p.title)}</h3>
@@ -427,13 +432,30 @@ ${p.announced ? `<p class="small">The accessibility tree, before and after:</p>\
 </details>
 </div>
 </li>`,
-    )
-    .join('\n');
+  );
+  // On a phone, the rest of a kind folds after its first fix (FR-51). Wide screens and paper show all.
+  const items: string[] = [];
+  for (let from = 0; from < cards.length;) {
+    const stop = stopOf(previews[from]?.rule ?? '');
+    let to = from + 1;
+    while (to < cards.length && stopOf(previews[to]?.rule ?? '') === stop) to++;
+    const [first = '', ...rest] = cards.slice(from, to);
+    items.push(first);
+    if (rest.length > 1)
+      items.push(`<li class="rest"><details>
+<summary>Show ${String(rest.length)} more fixes of this kind<span class="visually-hidden">, like: ${esc(previews[from]?.title ?? '')}</span></summary>
+<ol class="issues">
+${rest.join('\n')}
+</ol>
+</details></li>`);
+    else items.push(...rest);
+    from = to;
+  }
   return `<section aria-labelledby="previews">
 <h2 id="previews">Fixes Tenji would make</h2>
 <p class="note">Tenji made each fix on a copy of this page and checked it: the issue should be gone and nothing new may appear. Applying them to the site needs access to the site’s code. Tenji then turns them into reviewed changes for your developers.</p>
 <ol class="issues">
-${items}
+${items.join('\n')}
 </ol>
 </section>`;
 }
@@ -759,7 +781,15 @@ ${o.words}
   const checked = (test: (p: Report['previews'][number]) => boolean) =>
     previews.findIndex((p) => p.verified && p.crop && stopOf(p.rule) > 0 && test(p));
 
-  const heard = checked((p) => !p.colour && !!p.announced?.after.trim());
+  // Of the most serious kind, the words that tell a listener most: a photo says more than a basket icon.
+  const hears = (p: Report['previews'][number]) => !p.colour && !!p.announced?.after.trim();
+  const kind = previews[checked(hears)]?.rule;
+  const told = (p: Report['previews'][number]) => {
+    const words = p.announced ? spokenAfter(p.announced).length : 0;
+    return p.rule === kind && words <= 110 ? words : 0;
+  };
+  const most = Math.max(...previews.map((p) => (hears(p) && p.verified && p.crop ? told(p) : 0)));
+  const heard = checked((p) => hears(p) && p.rule === kind && (most === 0 || told(p) === most));
   const h = previews[heard];
   if (h?.crop && h.announced)
     return frame({
@@ -826,10 +856,31 @@ export function renderReport(report: Report, options: RenderOptions): string {
     (a, b) => (stopOf(a.rule) || Infinity) - (stopOf(b.rule) || Infinity),
   );
   const leftOf = (rule: string) => report.left.filter((l) => l.rule === rule);
+  /**
+   * A link or button with no name is solved by the fix for the picture inside it. Gives that fix, or -1
+   * unless every element of the kind holds a picture with a checked description.
+   * shortcut: not for fixes to the code, which do not keep the element they started from
+   */
+  const pictureFixFor = (rule: string): number => {
+    if (rule !== 'link-name' && rule !== 'button-name') return -1;
+    const holding = (html: string) =>
+      /aria-hidden|role=/.test(html)
+        ? -1
+        : previews.findIndex((p) => {
+            const src = /<img\b[^>]*?\ssrc="([^"]+)"/.exec(p.before)?.[1];
+            return (
+              p.verified && !!src && /\salt="[^"]+"/.test(p.after) && html.includes(`src="${src}"`)
+            );
+          });
+    const found = (report.groups.find((g) => g.rule === rule)?.instances ?? []).map((e) =>
+      holding(e.html),
+    );
+    return found.includes(-1) ? -1 : (found[0] ?? -1);
+  };
   /** Where an issue's fix is and what state it is in: a checked preview, or a fix for the code. */
   const fixOf = (
     rule: string,
-  ): { href: string; state: string; made: number; total: number } | null => {
+  ): { href: string; state: string; made: number; total: number; at?: number } | null => {
     const preview = previews.findIndex((p) => p.rule === rule && p.verified);
     if (preview >= 0) {
       // Whatever was tried and has no working fix counts, so a partly fixed problem never reads as done.
@@ -842,8 +893,12 @@ export function renderReport(report: Report, options: RenderOptions): string {
     }
     const i = fixes.findIndex((f) => f.rule === rule && Object.hasOwn(FIX_STATE, f.status));
     const fix = fixes[i];
-    return fix
-      ? { href: `#f${String(i)}`, state: FIX_STATE[fix.status] ?? '', made: 1, total: 1 }
+    if (fix)
+      return { href: `#f${String(i)}`, state: FIX_STATE[fix.status] ?? '', made: 1, total: 1 };
+    const named = pictureFixFor(rule);
+    const at = stopOf(previews[named]?.rule ?? '');
+    return at > 0
+      ? { href: `#p${String(named)}`, state: `Fixed at stop ${String(at)}`, made: 1, total: 1, at }
       : null;
   };
   const issues =
