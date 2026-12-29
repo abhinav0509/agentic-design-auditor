@@ -193,6 +193,53 @@ describe('in a browser', () => {
     await page.close();
   }, 30_000);
 
+  it('FR-24: a reviewer sees three choices, and the forms open by keyboard', async () => {
+    const fix: NonNullable<ReportInput['fixes']>[number] = {
+      id: 'p1',
+      status: 'pending',
+      title: 'Describe the photo',
+      rationale: 'It has no text.',
+      ruleId: 'image-alt',
+      pageUrl: SITE,
+      file: 'index.html',
+      diff: undefined,
+      risk: 'medium',
+      announcedBefore: null,
+      announcedAfter: null,
+      crop: null,
+      edit: { name: 'alt', value: 'Potter' },
+    };
+    const input: ReportInput = {
+      siteUrl: SITE,
+      scannedAt: '2026-12-30T10:00:00.000Z',
+      pages: [{ url: SITE, error: null }],
+      issues: [issue('image-alt', null)],
+      fixes: [fix],
+    };
+    const page = await open(
+      390,
+      renderReport(buildReport(input), {
+        siteUrl: SITE,
+        scannedAt: input.scannedAt,
+        expiresAt: input.scannedAt,
+        cropUrl: (r) => r,
+        review: { actionBase: '/review/x' },
+      }),
+    );
+    const card = page.locator('#f0');
+    expect(await card.getByRole('button', { name: 'Approve' }).isVisible()).toBe(true);
+    for (const [choice, field] of [
+      ['Change it first', '#edit-p1'],
+      ['Reject', '#why-p1'],
+    ] as const) {
+      expect(await card.locator(field).isVisible()).toBe(false);
+      await card.locator('summary', { hasText: choice }).focus();
+      await page.keyboard.press('Enter');
+      expect(await card.locator(field).isVisible()).toBe(true);
+    }
+    await page.close();
+  }, 30_000);
+
   it('FR-49: printed, a dozen fixes do not leave half-empty sheets', async () => {
     const page = await open(1440, html({ previews: many }));
     const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
