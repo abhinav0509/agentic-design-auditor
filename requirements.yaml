@@ -124,6 +124,11 @@ requirements:
       phase: 2,
       text: 'On a site built with Next.js, a problem maps to a source line only when every reading of the code gives that line',
     }
+  - {
+      id: FR-47,
+      phase: 2,
+      text: 'A fix to a component changes one text attribute of one element, and its own guard refuses anything else',
+    }
 
   - { id: NFR-01, phase: 1, text: 'Never write to a repo default branch' }
   - { id: NFR-02, phase: 1, text: 'Resistant to prompt injection in page content' }
