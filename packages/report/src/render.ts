@@ -269,7 +269,8 @@ ${shown}
 ${
   left.length
     ? `<p>${left.length === 1 ? 'This one needs' : 'These need'} a person:</p>
-<ul class="left">${left.map((l) => `<li>On ${pageLink(l.pageUrl)}, element <code>${esc(l.selector)}</code><br>${esc(l.why)}</li>`).join('')}</ul>`
+${left.length > 3 ? `<details><summary>Show the ${String(left.length)} elements and why<span class="visually-hidden"> for ${esc(g.title)}</span></summary>` : ''}
+<ul class="left">${left.map((l) => `<li>On ${pageLink(l.pageUrl)}, element <code>${esc(l.selector)}</code><br>${esc(l.why)}</li>`).join('')}</ul>${left.length > 3 ? '</details>' : ''}`
     : ''
 }
 <details>
