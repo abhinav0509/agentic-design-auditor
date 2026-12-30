@@ -1,7 +1,7 @@
 // Forward-only migrations (addendum D.3).
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { migrate } from './migrate.ts';
-import { createTestDb, type TestDb } from './test-db.ts';
+import { createTestDb, farAway, type TestDb } from './test-db.ts';
 
 let db: TestDb;
 
@@ -25,4 +25,23 @@ it('two migrators racing apply each migration once', async () => {
   const [r] = await db.sql<{ n: number }[]>`
     select count(*)::int as n from schema_migrations where name = '0001_init.sql'`;
   expect(r?.n).toBe(1);
+});
+
+it('NFR-04: a start with nothing new to apply asks the database once', async () => {
+  const far = await farAway(db);
+  try {
+    await far.sql`select 1`;
+    const before = far.crossings();
+    expect(await migrate(far.sql)).toEqual([]);
+    expect(far.crossings() - before).toBe(1);
+  } finally {
+    await far.close();
+  }
+});
+
+it('a database that is missing one migration still gets it', async () => {
+  await db.sql`delete from schema_migrations where name = '0001_init.sql'`;
+  // The file runs again, and fails because its tables exist: proof that it was not skipped.
+  await expect(migrate(db.sql)).rejects.toThrow(/already exists/);
+  await db.sql`insert into schema_migrations (name) values ('0001_init.sql')`;
 });

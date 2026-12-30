@@ -18,6 +18,10 @@ RUN pnpm install --frozen-lockfile \
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=8080 \
-    BEACON_BLOB_DIR=/data/blobs
+    BEACON_BLOB_DIR=/data/blobs \
+    NODE_COMPILE_CACHE=/app/.compiled
+# Loads all the code once, so Node saves it ready to run and a sleeping server wakes sooner (D-122).
+# With no settings the app stops with code 2 before it does anything; any other ending fails the build.
+RUN node tools/report/src/app.ts; [ $? -eq 2 ] && [ -n "$(ls -A "$NODE_COMPILE_CACHE")" ]
 EXPOSE 8080
 CMD ["node", "tools/report/src/app.ts"]
