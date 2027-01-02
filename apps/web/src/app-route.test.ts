@@ -877,3 +877,11 @@ it('FR-35: when the AI service fails, the demo and the free check say the fixes 
     check = undefined;
   }
 });
+
+it('D-123: page titles and the clock use Barlow, and a site address stays in Atkinson', async () => {
+  const page = text(await call('GET', '/', null));
+  expect(page).toMatch(/\nh1\{font-family:var\(--headline\);font-weight:600/);
+  // An address has to be read letter by letter, so I, l and 1 must look different.
+  expect(page).toMatch(/\nh1\.address\{font-family:"Atkinson Hyperlegible Next"/);
+  expect(page).toMatch(/\n\.clock \.t\{font:600 [^;]*var\(--headline\)/);
+});

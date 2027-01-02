@@ -94,6 +94,16 @@ describe('renderReport', () => {
     expect(html).not.toMatch(/https?:\/\/[^"'\s]*font/i);
   });
 
+  it('D-123: headlines use Barlow, carried inside the report, and reading text stays Atkinson', () => {
+    const html = render();
+    expect(html).toMatch(
+      /@font-face\{font-family:"Barlow Semi Condensed";font-weight:600;[^}]*src:url\("data:font\/woff2;base64,[A-Za-z0-9+/=]{1000,}"\)/,
+    );
+    expect(html).toMatch(/--headline:"Barlow Semi Condensed","Atkinson Hyperlegible Next"/);
+    expect(html).toMatch(/\nh1,h2\{font-family:var\(--headline\);font-weight:600/);
+    expect(html).toMatch(/\nbody\{[^}]*"Atkinson Hyperlegible Next"/);
+  });
+
   it('FR-17: shows totals, each issue group with its references, crops, unscanned pages and what was not checked', () => {
     const html = render();
 
