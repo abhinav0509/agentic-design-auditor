@@ -321,13 +321,13 @@ export const STUDIO_CSS = `
 .verdict.ok{color:var(--bone)}
 .quiet{color:var(--bone-2);margin:0}
 .waiting{margin-top:28px;padding-top:18px;border-top:1px solid var(--rule)}
-.sum{font-size:clamp(1.3rem,2.4vw,1.7rem);line-height:1.3;font-weight:800;letter-spacing:-.01em;max-width:30ch;margin:0 0 28px;color:#fff;text-wrap:pretty}
+.sum{font-family:var(--headline);font-size:clamp(1.45rem,2.7vw,1.9rem);line-height:1.2;font-weight:600;max-width:36ch;margin:0 0 28px;color:#fff;text-wrap:pretty}
 .frame.done .treatment{margin-top:0}
 .frame .row{margin-top:28px}
 .register{display:grid;gap:28px;align-content:start}
 .register h3{font-size:.95rem;font-weight:700;color:var(--bone-2);margin:0 0 6px}
 .clock{margin:0;display:grid;gap:2px}
-.clock .t{font:800 clamp(3rem,6vw,4.5rem)/1 "Atkinson Hyperlegible Next",system-ui,sans-serif;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums}
+.clock .t{font:600 clamp(3.2rem,6.4vw,4.8rem)/1 var(--headline);color:#fff;font-variant-numeric:tabular-nums}
 .clock .t>span{display:none}
 .clock .t::after{content:counter(m) ":" counter(s,decimal-leading-zero)}
 .clock .t{animation:tick 3600s linear both;animation-delay:calc(var(--from,0) * -1s);--m:calc(var(--s) / 60 - .5);counter-reset:m var(--m) s calc(var(--s) - var(--m) * 60)}

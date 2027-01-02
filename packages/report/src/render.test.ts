@@ -90,7 +90,7 @@ describe('renderReport', () => {
   it('NFR-06: the report carries its own fonts, so a saved, emailed or printed copy reads the same', () => {
     const html = render();
     expect(html).toContain('font-family:"Atkinson Hyperlegible Next"');
-    expect(html.match(/src:url\("data:font\/woff2;base64,[A-Za-z0-9+/=]+"\)/g)).toHaveLength(2);
+    expect(html.match(/src:url\("data:font\/woff2;base64,[A-Za-z0-9+/=]+"\)/g)).toHaveLength(3);
     expect(html).not.toMatch(/https?:\/\/[^"'\s]*font/i);
   });
 

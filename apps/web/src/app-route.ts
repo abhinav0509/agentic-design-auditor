@@ -168,12 +168,13 @@ header.top .wrap{display:flex;justify-content:space-between;align-items:center;g
 header.top form{margin:0;display:flex;align-items:center;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
 main.wrap{padding-top:52px;padding-bottom:112px}
-h1{font-size:clamp(2rem,4.2vw,3rem);line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:0 0 14px;color:#fff;text-wrap:balance;overflow-wrap:anywhere;max-width:24ch}
+h1{font-family:var(--headline);font-weight:600;font-size:clamp(2.2rem,4.6vw,3.3rem);line-height:1.02;letter-spacing:-.01em;margin:0 0 14px;color:#fff;text-wrap:balance;overflow-wrap:anywhere;max-width:30ch}
 h2{font-size:1.3rem;line-height:1.25;font-weight:800;margin:0 0 8px;color:#fff}
 main>h2{margin:64px 0 12px}
 p{margin:0 0 12px}
 .lede{font-size:1.12rem;line-height:1.55;max-width:56ch;color:var(--bone);text-wrap:pretty}
 .small{font-size:.9rem;color:var(--bone-2);max-width:68ch}
+h1.address{font-family:"Atkinson Hyperlegible Next",system-ui,sans-serif;max-width:24ch;font-weight:800;font-size:clamp(2rem,4.2vw,3rem);letter-spacing:-.03em}
 h1 .scheme,h1 .path{color:var(--bone-2);font-weight:700}
 details.again{margin:0 0 16px}
 details.again summary{cursor:pointer;font-weight:700;margin-bottom:8px;text-decoration:underline;text-decoration-color:var(--yellow);text-underline-offset:3px}
