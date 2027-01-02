@@ -157,9 +157,10 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
   });
 
   it('FR-36, D-124: a control under an opening screen is judged once the screen has gone', async () => {
+    // It lets clicks through, as many do, so nothing but the picture shows that it is there.
     const r = await check(
-      doc(`<button id="a">A</button><button id="b">B</button><div id="intro" style="position:fixed;inset:0;background:#222"></div>
-<script>document.addEventListener('focusin',()=>setTimeout(()=>{intro.remove()},2500),{once:true})</script>`),
+      doc(`<button id="a">A</button><button id="b">B</button><div id="intro" style="position:fixed;inset:0;background:#222;color:#fff;pointer-events:none">0</div>
+<script>const t=setInterval(()=>{intro.textContent=Number(intro.textContent)+1},50);setTimeout(()=>{clearInterval(t);intro.remove()},3000)</script>`),
     );
     expect(named(r.reported)).toEqual([]);
   });
@@ -178,6 +179,39 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
     expect(r.complete).toBe(true);
   });
 });
+
+it('FR-36, D-124: a control repeated on the next page is pictured once, unless its mark changed', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const body = '<button id="a">Menu</button> <button id="b">Help</button>';
+  const pages: Record<string, string> = {
+    [URL_]: doc(body),
+    [`${URL_}same`]: doc(body),
+    [`${URL_}changed`]: doc(`<style>#b{outline:0}</style>${body}`),
+  };
+  let pictures = 0;
+  context.on('page', (p) => {
+    const take = p.screenshot.bind(p);
+    p.screenshot = (o) => {
+      if (o?.clip && !o.fullPage) pictures++;
+      return take(o);
+    };
+  });
+  await context.route('**/*', (r) =>
+    r.fulfill({ contentType: 'text/html', body: pages[r.request().url()] ?? '' }),
+  );
+  await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+  try {
+    await checkKeyboard(context, URL_);
+    expect(pictures).toBe(4);
+    const same = await checkKeyboard(context, `${URL_}same`);
+    expect(pictures).toBe(4);
+    expect(same.stops).toHaveLength(2);
+    const changed = await checkKeyboard(context, `${URL_}changed`);
+    expect(named(changed.reported)).toEqual([['focus-not-visible', '#b']]);
+  } finally {
+    await context.close();
+  }
+}, 60_000);
 
 describe.concurrent('keyboard cases', { timeout: 60_000 }, () => {
   it.each([...KEYBOARD_CASES, ...PILOT_KEYBOARD_CASES].map((c) => [c.id, c] as const))(
