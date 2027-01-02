@@ -128,7 +128,8 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
     const r = await check(doc('<button>A</button> <a href="#x">B</a> <input type="checkbox">'));
     expect(r.stops).toHaveLength(3);
     expect(named(r.reported)).toEqual([]);
-    expect(r.wholeViews).toBe(0);
+    // The same few as a page with one control: none of them is for a control.
+    expect(r.wholeViews).toBe((await check(doc('<button>A</button>'))).wholeViews);
   });
 
   it('FR-36, D-124: a mark drawn far from its control still counts, and none at all is still a problem', async () => {
@@ -162,7 +163,10 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
       doc(`<button id="a">A</button><button id="b">B</button><div id="intro" style="position:fixed;inset:0;background:#222;color:#fff;pointer-events:none">0</div>
 <script>const t=setInterval(()=>{intro.textContent=Number(intro.textContent)+1},50);setTimeout(()=>{clearInterval(t);intro.remove()},3000)</script>`),
     );
-    expect(named(r.reported)).toEqual([]);
+    expect({ problems: named(r.reported), check: named(r.undecided) }).toEqual({
+      problems: [],
+      check: [],
+    });
   });
 
   it('FR-36: gives the path as a picture and as words', async () => {
