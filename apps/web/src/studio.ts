@@ -37,6 +37,8 @@ export type DemoView = {
   issues: DemoIssue[];
   /** Fixes the AI service failed to write (FR-35). */
   unwritten: number;
+  /** The page being checked now, when the list of pages is known (D-124). */
+  checking: { url: string; n: number; of: number } | null;
   now: Date;
 };
 
@@ -141,6 +143,12 @@ ${heard}
 </article>`;
 }
 
+/** "Checking page 3 of 10: shop.html", or '' when that is not known. */
+const checkingOf = (v: DemoView): string =>
+  v.checking
+    ? `Checking page ${String(v.checking.n)} of ${String(v.checking.of)}: ${pageLabel(v.checking.url, v.siteUrl, null).name}`
+    : '';
+
 function pagesLog(v: DemoView): string {
   if (!v.pages.length) return '<p class="quiet">Pages appear here as Tenji opens them.</p>';
   return `<ol class="log pages">${v.pages
@@ -187,6 +195,7 @@ const clock = (elapsed: number) => {
 export const keyOf = (v: DemoView) =>
   JSON.stringify([
     v.phase,
+    v.checking?.url,
     v.pages.map((p) => [p.url, p.problems, p.error]),
     v.fixes.map((f) => [f.title, f.verified]),
     v.bench.map((b) => b.crop),
@@ -250,6 +259,7 @@ ${v.phase === 'done' ? `<div class="register"><section aria-labelledby="w-pages"
     v.phase === 'fixing'
       ? 'Tenji is writing and testing repairs.'
       : 'Tenji is examining the pages.',
+    v.checking ? `${checkingOf(v)}.` : '',
     `${plural(v.pages.length, 'page')} examined, ${plural(problems, 'problem')} found, ${plural(tested, 'repair')} tested.`,
     latest && fresh(latest)
       ? `Just repaired: ${latest.title}.${latest.announced_before !== null && latest.announced_after !== null ? ` A screen reader said ${spoken(latest.announced_before)}; now it says ${heardAfter(latest)}.` : ''}`
@@ -263,7 +273,7 @@ ${v.phase === 'done' ? `<div class="register"><section aria-labelledby="w-pages"
 <div class="room"${o.live ? ' aria-hidden="true"' : ''}>
 <div class="bench">${specimen}${others}${latest ? treatment(latest, stops, fresh(latest), o.cropUrl, false) : '<p class="quiet waiting">Each repair is tried on a copy of the page before it is shown here.</p>'}${o.live ? '' : `<div class="keep"><p class="small">This page stopped following the check. It is still running.</p>${o.actions}</div>`}</div>
 <div class="register">
-<p class="clock"><span class="t" style="${style}"><span>${clock(v.elapsed)}</span></span><span class="unit">since the check began. It usually takes about five to seven minutes.</span></p>
+<p class="clock"><span class="t" style="${style}"><span>${clock(v.elapsed)}</span></span><span class="unit">since the check began. It usually takes about five to seven minutes, and longer for heavy pages.${v.checking ? `<strong>${esc(checkingOf(v))}</strong>` : ''}</span></p>
 ${stages(v)}
 <section><h3>Pages</h3>${pagesLog(v)}</section>
 <section><h3>Repairs</h3>${fixesLog(v, stops, fresh)}</section>
@@ -371,6 +381,7 @@ export const STUDIO_CSS = `
 @keyframes pinned{from{transform:scale(.3);opacity:0}}
 @keyframes reveal{from{clip-path:inset(0 100% 0 0)}}
 .keep{margin-top:28px;padding-top:20px;border-top:1px solid var(--rule)}
+.clock .unit strong{display:block;margin-top:8px;color:var(--bone);font-size:1.06rem;overflow-wrap:anywhere}
 @media (max-width:860px){.room{grid-template-columns:1fr;gap:32px}.frame.live .register{display:contents}.frame.live .clock{order:-2;display:flex;align-items:baseline;gap:12px;margin:0}.frame.live .bench{order:-1}.frame.live .clock .unit{margin:0}.pin{left:-6px;top:-6px}.clock .t{font-size:2.4rem}.heard>div{grid-template-columns:1fr;gap:2px}}
 @media (prefers-reduced-motion:reduce){.lamp{animation:none;background-position:50% 0;opacity:.6}.stages .now .word::before{animation:none}.new,.specimen.new .plate img,.treatment.new .plate img,.specimen.new .pin,.treatment.new .after dd{animation:none}.specimen.new .plate img.was{animation:gone 1ms 1400ms both}}
 `;

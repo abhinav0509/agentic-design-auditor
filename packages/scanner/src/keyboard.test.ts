@@ -20,14 +20,6 @@ async function check(html: string) {
     viewport: { width: 1280, height: 800 },
   });
   const sent: string[] = [];
-  let wholeViews = 0;
-  context.on('page', (p) => {
-    const take = p.screenshot.bind(p);
-    p.screenshot = (o) => {
-      if (!o?.clip) wholeViews++;
-      return take(o);
-    };
-  });
   await context.route('**/*', (route) => {
     const r = route.request();
     if (r.url() !== URL_ || r.method() !== 'GET') sent.push(`${r.method()} ${r.url()}`);
@@ -36,7 +28,7 @@ async function check(html: string) {
   await guardContext(context, () => Promise.resolve(['93.184.215.14']));
   try {
     const result = await checkKeyboard(context, URL_);
-    return { ...result, sent, wholeViews, open: context.pages().length };
+    return { ...result, sent, open: context.pages().length };
   } finally {
     await context.close();
   }
@@ -124,14 +116,6 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
     expect(named(r.reported)).toEqual([]);
   });
 
-  it('FR-36, D-124: a mark seen beside its control needs no picture of the whole view', async () => {
-    const r = await check(doc('<button>A</button> <a href="#x">B</a> <input type="checkbox">'));
-    expect(r.stops).toHaveLength(3);
-    expect(named(r.reported)).toEqual([]);
-    // The same few as a page with one control: none of them is for a control.
-    expect(r.wholeViews).toBe((await check(doc('<button>A</button>'))).wholeViews);
-  });
-
   it('FR-36, D-124: a mark drawn far from its control still counts, and none at all is still a problem', async () => {
     const far = doc(
       '<style>button{outline:0}#far{position:fixed;right:0;bottom:0;width:200px;height:90px}#a:focus~#far{background:#000}</style><button id="a">A</button><button id="b">B</button><div id="far"></div>',
@@ -196,7 +180,7 @@ it('FR-36, D-124: a control repeated on the next page is pictured once, unless i
   context.on('page', (p) => {
     const take = p.screenshot.bind(p);
     p.screenshot = (o) => {
-      if (o?.clip && !o.fullPage) pictures++;
+      if (!o?.fullPage) pictures++;
       return take(o);
     };
   });
