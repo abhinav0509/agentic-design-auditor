@@ -19,7 +19,7 @@ This is a personal project by [Abhinav Raj](https://www.abhinavraj.design), a pr
 5. **Waits** for a person to approve, edit or reject it.
 6. **Sends** the approved changes as a pull request. It never writes to the main branch.
 
-You can see two of those pull requests on the test shop: [one fix](https://github.com/abhinav0509/beacon-demo-shop/pull/1) and [two fixes](https://github.com/abhinav0509/beacon-demo-shop/pull/2).
+You can see two of those pull requests on the test shop: [one fix](https://github.com/abhinav0509/tenji-demo-shop/pull/1) and [two fixes](https://github.com/abhinav0509/tenji-demo-shop/pull/2).
 
 ## Choices behind it
 

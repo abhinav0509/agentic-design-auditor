@@ -38,7 +38,7 @@ IDs there still stand. Each stage stops for the owner's yes.
 
 The engine end to end (scan, map, fix, verify, review, approve, PR), the URL-only report with
 verified fix previews, the gated agent review, real-model evals, the reviewer page, and the demo on
-`abhinav0509/beacon-demo-shop`. Phase 1 coverage at the start of the plan: 26 of 39 requirements.
+`abhinav0509/tenji-demo-shop`. Phase 1 coverage at the start of the plan: 26 of 39 requirements.
 
 ## Progress log
 
