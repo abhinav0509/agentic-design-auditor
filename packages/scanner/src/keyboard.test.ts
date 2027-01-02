@@ -156,6 +156,14 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
     expect(named(r.reported)).toEqual([['focus-not-visible', '#b']]);
   });
 
+  it('FR-36, D-124: a control under an opening screen is judged once the screen has gone', async () => {
+    const r = await check(
+      doc(`<button id="a">A</button><button id="b">B</button><div id="intro" style="position:fixed;inset:0;background:#222"></div>
+<script>document.addEventListener('focusin',()=>setTimeout(()=>{intro.remove()},2500),{once:true})</script>`),
+    );
+    expect(named(r.reported)).toEqual([]);
+  });
+
   it('FR-36: gives the path as a picture and as words', async () => {
     const r = await check(doc('<a id="a" href="#x">Our mugs</a> <button id="b">Buy  now</button>'));
     expect(r.stops).toEqual([
