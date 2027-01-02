@@ -138,6 +138,24 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
     expect(named((await check(far)).reported)).toEqual([['focus-not-visible', '#b']]);
   });
 
+  // Many sites fade a part in as it comes into view. Judged too early, every control there has no mark.
+  const fadesIn = (css: string) =>
+    doc(
+      `<style>section{opacity:0}${css}</style><button id="a">A</button><section><button id="b">B</button></section>
+<script>b.addEventListener('focus',()=>setTimeout(()=>{let o=0;const s=document.querySelector('section');const t=setInterval(()=>{o+=.1;s.style.opacity=Math.min(1,o);if(o>=1)clearInterval(t)},30)},450),{once:true})</script>`,
+    );
+  it('FR-36, D-124: a control that fades into view is judged once it is there', async () => {
+    const r = await check(fadesIn(''));
+    expect({ problems: named(r.reported), check: named(r.undecided) }).toEqual({
+      problems: [],
+      check: [],
+    });
+  });
+  it('FR-36, D-124: a control that fades into view with no mark is still a problem', async () => {
+    const r = await check(fadesIn('#b{outline:0}'));
+    expect(named(r.reported)).toEqual([['focus-not-visible', '#b']]);
+  });
+
   it('FR-36: gives the path as a picture and as words', async () => {
     const r = await check(doc('<a id="a" href="#x">Our mugs</a> <button id="b">Buy  now</button>'));
     expect(r.stops).toEqual([
