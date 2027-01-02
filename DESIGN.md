@@ -20,29 +20,28 @@ colors:
   critical: '#a3321f'
 typography:
   display-studio:
-    fontFamily: 'Atkinson Hyperlegible Next, system-ui, sans-serif'
-    fontSize: 'clamp(2rem, 4.2vw, 3rem)'
-    fontWeight: 800
-    lineHeight: 1.05
-    letterSpacing: '-0.03em'
+    fontFamily: 'Barlow Semi Condensed, Atkinson Hyperlegible Next, system-ui, sans-serif'
+    fontSize: 'clamp(2.2rem, 4.6vw, 3.3rem)'
+    fontWeight: 600
+    lineHeight: 1.02
+    letterSpacing: '-0.01em'
   display-report:
-    fontFamily: 'Atkinson Hyperlegible Next, system-ui, sans-serif'
-    fontSize: 'clamp(2rem, 5vw, 3.25rem)'
-    fontWeight: 800
-    lineHeight: 1.08
-    letterSpacing: '-0.02em'
+    fontFamily: 'Barlow Semi Condensed, Atkinson Hyperlegible Next, system-ui, sans-serif'
+    fontSize: 'clamp(2.2rem, 5.4vw, 3.5rem)'
+    fontWeight: 600
+    lineHeight: 1.04
+    letterSpacing: '-0.01em'
   clock:
-    fontFamily: 'Atkinson Hyperlegible Next, system-ui, sans-serif'
-    fontSize: 'clamp(3rem, 6vw, 4.5rem)'
-    fontWeight: 800
+    fontFamily: 'Barlow Semi Condensed, Atkinson Hyperlegible Next, system-ui, sans-serif'
+    fontSize: 'clamp(3.2rem, 6.4vw, 4.8rem)'
+    fontWeight: 600
     lineHeight: 1
-    letterSpacing: '-0.03em'
     fontFeature: 'tnum'
   headline:
-    fontFamily: 'Atkinson Hyperlegible Next, system-ui, sans-serif'
-    fontSize: '1.6rem'
-    fontWeight: 800
-    lineHeight: 1.2
+    fontFamily: 'Barlow Semi Condensed, Atkinson Hyperlegible Next, system-ui, sans-serif'
+    fontSize: '1.8rem'
+    fontWeight: 600
+    lineHeight: 1.15
     letterSpacing: '-0.01em'
   title:
     fontFamily: 'Atkinson Hyperlegible Next, system-ui, sans-serif'
@@ -156,7 +155,7 @@ The main reader isn't technical (PRODUCT.md). This system rejects the CI job pag
 - One yellow, the same in both rooms, for the light, the stops and what to look at next.
 - Numbered stop discs tie every view of one problem together.
 - A state is always a word plus a mark, never colour alone.
-- One type family, made by the Braille Institute for low vision readers.
+- Two voices: Barlow for headlines, drawn from road signs and transit, and Atkinson Hyperlegible, made by the Braille Institute for low vision readers, for everything people read closely.
 
 ## Colors
 
@@ -190,14 +189,14 @@ Two neutral rooms, night and paper, share one yellow and nothing else.
 
 ## Typography
 
-**Text font:** Atkinson Hyperlegible Next (variable, 200 to 800). **Code font:** Atkinson Hyperlegible Mono, for code, snippets and diffs. Both are inlined as Latin-only WOFF2 data, so a saved, emailed or printed report needs nothing from the network (`packages/report/fonts`, SIL Open Font License). All text uses tabular figures.
+**Headline font:** Barlow Semi Condensed 600 (D-123), for page titles, section titles on paper, the finished line in the studio and the clock. **Text font:** Atkinson Hyperlegible Next (variable, 200 to 800), for everything else, and always for a site address or the words a screen reader says. **Code font:** Atkinson Hyperlegible Mono, for code, snippets and diffs. All three are inlined as Latin-only WOFF2 data, so a saved, emailed or printed report needs nothing from the network (`packages/report/fonts`, SIL Open Font License). All text uses tabular figures.
 
 ### Hierarchy
 
-- **Display, studio** (800, clamp 2rem to 3rem, 1.05, -0.03em, balanced, at most 24ch): the page title in the app.
-- **Display, report** (800, clamp 2rem to 3.25rem, 1.08, -0.02em, balanced): the report title, which counts the problems.
-- **Clock** (800, clamp 3rem to 4.5rem, 1, -0.03em, tabular): the elapsed time in the register; 2.4rem on a phone.
-- **Headline** (800, 1.6rem, 1.2): section titles on paper. The studio uses 1.3rem.
+- **Display, studio** (Barlow 600, clamp 2.2rem to 3.3rem, 1.02, -0.01em, balanced, at most 30ch): the page title in the app. A title that is a site address stays Atkinson 800, clamp 2rem to 3rem, because I, l and 1 must look different.
+- **Display, report** (Barlow 600, clamp 2.2rem to 3.5rem, 1.04, -0.01em, balanced): the report title, which counts the problems.
+- **Clock** (Barlow 600, clamp 3.2rem to 4.8rem, 1, tabular): the elapsed time in the register; 2.4rem on a phone.
+- **Headline** (Barlow 600, 1.8rem, 1.15): section titles on paper. The studio's are smaller, so they stay Atkinson 800 at 1.3rem.
 - **Title** (700, 1.25rem, 1.3): a sheet's heading. The treatment heading in the studio is 800 at 1.2rem.
 - **Body** (400, 17px, 1.6): everything else, at most about 62 to 68 characters a line.
 - **Label** (700, 0.8 to 0.85rem): state pills, step words and small captions. Sentence case, never spaced capitals.

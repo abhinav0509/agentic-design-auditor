@@ -79,8 +79,9 @@ header.top p{margin:0;padding:18px 0;display:flex;align-items:center;gap:10px;fo
 header.top p.sender{font-weight:400;color:var(--on-wall-2)}
 header.top svg{flex:none}
 main.wrap{padding-top:64px;padding-bottom:32px}
-h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.08;letter-spacing:-.02em;font-weight:800;margin:0 0 16px;text-wrap:balance;overflow-wrap:anywhere;color:var(--ink)}
-h2{font-size:1.6rem;line-height:1.2;font-weight:800;margin:72px 0 10px;letter-spacing:-.01em;color:var(--ink)}
+h1,h2{font-family:var(--headline);font-weight:600;letter-spacing:-.01em}
+h1{font-size:clamp(2.2rem,5.4vw,3.5rem);line-height:1.04;margin:0 0 16px;text-wrap:balance;overflow-wrap:anywhere;color:var(--ink)}
+h2{font-size:1.8rem;line-height:1.15;margin:72px 0 10px;color:var(--ink)}
 h3{font-size:1.25rem;line-height:1.3;font-weight:700;margin:0;text-wrap:balance}
 main>section>h3{color:var(--ink);font-size:1.1rem;margin:28px 0 6px}
 .meta,.note,.small{color:var(--on-wall-2)}
