@@ -28,6 +28,13 @@ const SETTLE_MS = 60;
 /** A date field holds focus for up to eight presses, one for each part of the date. */
 const STUCK_AFTER = 15;
 const MAX_PICTURE_HEIGHT = 8000;
+/** How long a part of the page may take to fade in. */
+const APPEAR_MS = 1000;
+const STEADY_MS = 100;
+/** The controls whose focus mark was seen, for each scan: a menu is the same on every page. */
+const SEEN = new WeakMap<BrowserContext, Set<string>>();
+/** How far round a control its focus mark is looked for first. */
+const NEAR = 24;
 
 const PROBLEMS = {
   'keyboard-trap': { help: 'Focus must be able to leave every control', tags: ['wcag212'] },
@@ -42,10 +49,11 @@ const CHECKS = {
   'focus-order': 'The order makes sense',
 } as const;
 
+type Box = { x: number; y: number; width: number; height: number };
 type At = KeyboardStop & {
   id: number;
   html: string;
-  box: { x: number; y: number; width: number; height: number };
+  box: Box;
   /** Holds stops of its own that cannot be told apart from outside, such as a frame. */
   opaque: boolean;
   textField: boolean;
@@ -55,7 +63,7 @@ type At = KeyboardStop & {
 };
 
 /** Runs in the page: remembers each element that had focus, and describes it. */
-function watcher() {
+function watcher(margin: number) {
   document.documentElement.style.scrollBehavior = 'auto'; // or the mark is still gliding into view
   const seen: Element[] = [];
   const pathOf = (window as unknown as { tenjiPathOf: PathOf }).tenjiPathOf;
@@ -88,7 +96,38 @@ function watcher() {
     while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
     return el === document.body || el === document.documentElement ? null : el;
   };
+  /** How strongly an element is drawn, from 0 to 1, with everything round it that fades it. */
+  const strength = (el: Element | null) => {
+    let o = 1;
+    for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+    return o;
+  };
   return {
+    /** Where a stop is in the view now, and how strongly the part of the page it is in is drawn. */
+    place(id: number) {
+      const el = seen[id];
+      if (!el) return { near: null, part: 1, look: '' };
+      const r = el.getBoundingClientRect();
+      const x = Math.max(0, r.x - margin);
+      const y = Math.max(0, r.y - margin);
+      const width = Math.min(innerWidth, r.right + margin) - x;
+      const height = Math.min(innerHeight, r.bottom + margin) - y;
+      const s = getComputedStyle(el);
+      return {
+        near: width >= 1 && height >= 1 ? { x, y, width, height } : null,
+        part: strength(el.parentElement),
+        // All that decides how its mark looks: the same again on the next page needs no new picture.
+        look: [
+          location.origin,
+          el.outerHTML,
+          Math.round(r.width),
+          Math.round(r.height),
+          ...[s.outline, s.outlineOffset, s.boxShadow, s.border, s.background, s.color],
+          s.textDecoration,
+          strength(el),
+        ].join('|'),
+      };
+    },
     seen,
     pathOf,
     snippet,
@@ -212,27 +251,41 @@ async function clickableOf(page: Page, cdp: CDPSession) {
   return list;
 }
 
-/** How many pixels clearly differ between two pictures of the same size. */
-const clearlyDifferent = (blank: Page, a: Buffer, b: Buffer) =>
+/** How many pixels clearly differ between two pictures of the same size: in all, and in one part. */
+const clearlyDifferent = (blank: Page, a: Buffer, b: Buffer, part: Box | null) =>
   blank.evaluate(
-    async (shots) => {
+    async ({ shots, part }) => {
+      let width = 1;
       const [x, y] = await Promise.all(
         shots.map(async (b64) => {
           const img = new Image();
           img.src = `data:image/png;base64,${b64}`;
           await img.decode();
+          width = img.width;
           const canvas = new OffscreenCanvas(img.width, img.height);
           const ctx = canvas.getContext('2d');
           ctx?.drawImage(img, 0, 0);
           return ctx?.getImageData(0, 0, img.width, img.height).data;
         }),
       );
-      let n = 0;
-      for (let i = 0; x && y && i < x.length; i += 4)
-        if ([0, 1, 2].some((c) => Math.abs((x[i + c] ?? 0) - (y[i + c] ?? 0)) >= 48)) n++;
+      const n = { all: 0, near: 0 };
+      for (let i = 0; x && y && i < x.length; i += 4) {
+        if (![0, 1, 2].some((c) => Math.abs((x[i + c] ?? 0) - (y[i + c] ?? 0)) >= 48)) continue;
+        n.all++;
+        const px = (i / 4) % width;
+        const py = Math.floor(i / 4 / width);
+        if (
+          part &&
+          px >= part.x &&
+          px < part.x + part.width &&
+          py >= part.y &&
+          py < part.y + part.height
+        )
+          n.near++;
+      }
       return n;
     },
-    [a.toString('base64'), b.toString('base64')],
+    { shots: [a.toString('base64'), b.toString('base64')], part },
   );
 
 /** Draws the path on the page: a numbered dot for each stop, joined in order. */
@@ -322,9 +375,11 @@ export async function checkKeyboard(
     const cdp = await context.newCDPSession(page);
     const clickable = await clickableOf(page, cdp);
     await page.evaluate(installPathOf);
-    const keys = await page.evaluateHandle(watcher);
+    const keys = await page.evaluateHandle(watcher, NEAR);
     const shot = () => page.screenshot({ animations: 'disabled' });
 
+    const known = SEEN.get(context) ?? new Set<string>();
+    SEEN.set(context, known);
     /** Whether focus shows on the current stop: the same view with it and without it. */
     const look = async (at: At) => {
       const pair = async () => {
@@ -338,6 +393,21 @@ export async function checkKeyboard(
         }, at.id);
         return { on, off };
       };
+      const enough = Math.min(at.box.width, 100);
+      const place = () => keys.evaluate((k, id) => k.place(id), at.id);
+      let here = await place();
+      if (known.has(here.look)) return;
+      // Many sites fade a part in as it comes into view: judged too early, nothing in it has a mark.
+      for (let waited = 0; here.part < 1 && waited < APPEAR_MS; waited += STEADY_MS) {
+        await page.waitForTimeout(STEADY_MS);
+        const was = here.part;
+        here = await place();
+        if (here.part > 0 && here.part === was) break;
+      }
+      if (here.part === 0) {
+        problem('focus-not-visible', at); // no one can see this part, so no picture is needed
+        return;
+      }
       let { on, off } = await pair();
       if (on.equals(off)) {
         await page.waitForTimeout(300); // a mark drawn by the page's own code can come late
@@ -346,8 +416,12 @@ export async function checkKeyboard(
       if (on.equals(off)) {
         if (at.textField) ask('focus-hard-to-see', at, 'Only the blinking cursor shows it.');
         else problem('focus-not-visible', at);
-      } else if ((await clearlyDifferent(blank, on, off)) < Math.min(at.box.width, 100))
-        ask('focus-hard-to-see', at, 'The page changes only slightly.');
+        return;
+      }
+      const changed = await clearlyDifferent(blank, on, off, here.near);
+      if (changed.all < enough) ask('focus-hard-to-see', at, 'The page changes only slightly.');
+      // Elsewhere something else may have moved, so only a mark at the control itself is remembered.
+      else if (changed.near >= enough) known.add(here.look);
     };
 
     const walk = async (key: 'Tab' | 'Shift+Tab') => {

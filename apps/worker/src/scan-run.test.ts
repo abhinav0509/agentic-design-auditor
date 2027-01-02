@@ -74,6 +74,8 @@ it('FR-05: scanning a run stores each page as served, queues a job per finding a
 
   await scanRun({ sql: db.sql, context }, { orgId: ORG, runId, urls: Object.keys(PAGES) });
 
+  const [plan] = await db.sql`select planned_urls from scan_runs where id = ${runId}`;
+  expect(plan).toEqual({ planned_urls: Object.keys(PAGES) }); // so a visitor can see how far it is (D-124)
   const pages = await db.sql`
     select url, served_html from pages where run_id = ${runId} order by url`;
   expect(pages).toEqual(Object.entries(PAGES).map(([url, html]) => ({ url, served_html: html })));

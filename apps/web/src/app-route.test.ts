@@ -25,13 +25,15 @@ let limits: AppDeps['limits'];
 let demo: AppDeps['demo'];
 let check: AppDeps['check'];
 let live: AppDeps['live'];
+/** Moved forward only by tests about time; everywhere else the clock stands still. */
+let passedMs = 0;
 const blobs = new InMemoryBlobStore();
 const orgs: Record<string, string> = {};
 
 function deps(): AppDeps {
   return {
     sql: db.sql,
-    clock: { now: () => NOW },
+    clock: { now: () => new Date(NOW.getTime() + passedMs) },
     baseUrl: BASE,
     appSlug: 'beacon-fixes',
     newToken: () => 'bv_0123456789abcdef01234567',
@@ -662,6 +664,61 @@ it('D-086: a stream that reaches its time limit closes the page with a link to k
     const page = await whole(await call('GET', '/demo', null));
     expect(page).toContain('<a class="button primary" href="/demo">Keep watching</a>');
     expect(page.trimEnd().endsWith('</html>')).toBe(true);
+  } finally {
+    live = undefined;
+    demo = undefined;
+    await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
+  }
+});
+
+it('D-086, D-124: a page stops following by the clock, before the server cuts it at five minutes', async () => {
+  const { site, run, org } = await liveRun('https://slow-look.example.test/');
+  demo = { orgId: org, siteId: site };
+  // Each look takes long on a busy server, so counting looks is not counting time.
+  live = {
+    wait: () => {
+      passedMs += 10_000;
+      return Promise.resolve();
+    },
+  };
+  try {
+    const page = await whole(await call('GET', '/demo', null));
+    expect(passedMs).toBeLessThanOrEqual(250_000);
+    expect(passedMs).toBeGreaterThanOrEqual(200_000);
+    expect(page).toContain('<a class="button primary" href="/demo">Keep watching</a>');
+  } finally {
+    passedMs = 0;
+    live = undefined;
+    demo = undefined;
+    await db.sql`update scan_runs set status = 'ready' where id = ${run}`;
+  }
+});
+
+it('FR-05, D-124: while pages are checked, the page says which one is being checked and how many there are', async () => {
+  const { site, run, org } = await liveRun('https://which.example.test/');
+  demo = { orgId: org, siteId: site };
+  live = { steps: 0 };
+  const urls = ['', 'shop.html', '<b>.html'].map((p) => `https://which.example.test/${p}`);
+  await db.sql`update scan_runs set status = 'scanning' where id = ${run}`;
+  try {
+    // A scan started before this was saved: no list, so nothing is guessed.
+    expect(text(await call('GET', '/demo', null))).not.toContain('Checking page');
+
+    await db.sql`update scan_runs set planned_urls = ${urls} where id = ${run}`;
+    const first = text(await call('GET', '/demo', null));
+    expect(first).toContain('Checking page 1 of 3: Home page');
+
+    await db.sql`insert into pages (org_id, run_id, url) values
+      (${org}, ${run}, ${urls[0] ?? ''}), (${org}, ${run}, ${urls[1] ?? ''})`;
+    const last = text(await call('GET', '/demo', null));
+    expect(last).toContain('Checking page 3 of 3: ');
+    expect(last).not.toContain('<b>');
+    expect(text(await call('GET', `/sites/${site}`, 'session-ada'))).toContain(
+      '2 of 3 pages checked so far',
+    );
+
+    await db.sql`update scan_runs set status = 'fixing' where id = ${run}`;
+    expect(text(await call('GET', '/demo', null))).not.toContain('Checking page');
   } finally {
     live = undefined;
     demo = undefined;

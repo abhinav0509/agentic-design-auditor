@@ -116,6 +116,43 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
     expect(named(r.reported)).toEqual([]);
   });
 
+  it('FR-36, D-124: a mark drawn far from its control still counts, and none at all is still a problem', async () => {
+    const far = doc(
+      '<style>button{outline:0}#far{position:fixed;right:0;bottom:0;width:200px;height:90px}#a:focus~#far{background:#000}</style><button id="a">A</button><button id="b">B</button><div id="far"></div>',
+    );
+    expect(named((await check(far)).reported)).toEqual([['focus-not-visible', '#b']]);
+  });
+
+  // Many sites fade a part in as it comes into view. Judged too early, every control there has no mark.
+  const fadesIn = (css: string) =>
+    doc(
+      `<style>section{opacity:0}${css}</style><button id="a">A</button><section><button id="b">B</button></section>
+<script>b.addEventListener('focus',()=>setTimeout(()=>{let o=0;const s=document.querySelector('section');const t=setInterval(()=>{o+=.1;s.style.opacity=Math.min(1,o);if(o>=1)clearInterval(t)},30)},450),{once:true})</script>`,
+    );
+  it('FR-36, D-124: a control that fades into view is judged once it is there', async () => {
+    const r = await check(fadesIn(''));
+    expect({ problems: named(r.reported), check: named(r.undecided) }).toEqual({
+      problems: [],
+      check: [],
+    });
+  });
+  it('FR-36, D-124: a control that fades into view with no mark is still a problem', async () => {
+    const r = await check(fadesIn('#b{outline:0}'));
+    expect(named(r.reported)).toEqual([['focus-not-visible', '#b']]);
+  });
+
+  it('FR-36, D-124: a control under an opening screen is judged once the screen has gone', async () => {
+    // It lets clicks through, as many do, so nothing but the picture shows that it is there.
+    const r = await check(
+      doc(`<button id="a">A</button><button id="b">B</button><div id="intro" style="position:fixed;inset:0;background:#222;color:#fff;pointer-events:none">0</div>
+<script>const t=setInterval(()=>{intro.textContent=Number(intro.textContent)+1},50);setTimeout(()=>{clearInterval(t);intro.remove()},3000)</script>`),
+    );
+    expect({ problems: named(r.reported), check: named(r.undecided) }).toEqual({
+      problems: [],
+      check: [],
+    });
+  });
+
   it('FR-36: gives the path as a picture and as words', async () => {
     const r = await check(doc('<a id="a" href="#x">Our mugs</a> <button id="b">Buy  now</button>'));
     expect(r.stops).toEqual([
@@ -130,6 +167,39 @@ document.addEventListener('keydown',e=>{if(e.key!=='Tab'&&e.key!=='Shift')fetch(
     expect(r.complete).toBe(true);
   });
 });
+
+it('FR-36, D-124: a control repeated on the next page is pictured once, unless its mark changed', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const body = '<button id="a">Menu</button> <button id="b">Help</button>';
+  const pages: Record<string, string> = {
+    [URL_]: doc(body),
+    [`${URL_}same`]: doc(body),
+    [`${URL_}changed`]: doc(`<style>#b{outline:0}</style>${body}`),
+  };
+  let pictures = 0;
+  context.on('page', (p) => {
+    const take = p.screenshot.bind(p);
+    p.screenshot = (o) => {
+      if (!o?.fullPage) pictures++;
+      return take(o);
+    };
+  });
+  await context.route('**/*', (r) =>
+    r.fulfill({ contentType: 'text/html', body: pages[r.request().url()] ?? '' }),
+  );
+  await guardContext(context, () => Promise.resolve(['93.184.215.14']));
+  try {
+    await checkKeyboard(context, URL_);
+    expect(pictures).toBe(4);
+    const same = await checkKeyboard(context, `${URL_}same`);
+    expect(pictures).toBe(4);
+    expect(same.stops).toHaveLength(2);
+    const changed = await checkKeyboard(context, `${URL_}changed`);
+    expect(named(changed.reported)).toEqual([['focus-not-visible', '#b']]);
+  } finally {
+    await context.close();
+  }
+}, 60_000);
 
 describe.concurrent('keyboard cases', { timeout: 60_000 }, () => {
   it.each([...KEYBOARD_CASES, ...PILOT_KEYBOARD_CASES].map((c) => [c.id, c] as const))(

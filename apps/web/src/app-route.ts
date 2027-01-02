@@ -92,8 +92,8 @@ export type AppDeps = {
    */
   weekly?: { token: string; run: () => Promise<boolean> };
   /**
-   * How a page follows a running scan (D-086): it looks every `everyMs` (default 1.5 s), at most
-   * `steps` times (default 180, about 4.5 minutes, inside Cloud Run's 5-minute request limit).
+   * How a page follows a running scan (D-086): it looks every `everyMs` (default 1.5 s) for
+   * FOLLOW_MS at most, and at most `steps` times when that is given.
    */
   live?: { everyMs?: number; steps?: number; wait?: (ms: number) => Promise<void> };
   /** Where the demo's element crops are kept (D-087). Without it the demo shows no crops. */
@@ -306,7 +306,13 @@ function siteUrlFrom(raw: string): string | null {
   }
 }
 
-type RunRow = { id: string; status: string; started_at: Date; pages: number };
+type RunRow = {
+  id: string;
+  status: string;
+  started_at: Date;
+  pages: number;
+  planned_urls: string[] | null;
+};
 const running = (r: RunRow) =>
   r.status !== 'ready' && r.status !== 'failed' && r.status !== 'canceled';
 type SiteRow = {
@@ -315,6 +321,9 @@ type SiteRow = {
   ownership_verified_at: Date | null;
   watched?: boolean;
 };
+
+/** Cloud Run cuts a request at 5 minutes; a page must say goodbye before that (D-124). */
+const FOLLOW_MS = 240_000;
 
 const sleep = (ms: number) =>
   new Promise<void>((done) => {
@@ -336,7 +345,10 @@ async function* follow(
 ): AsyncGenerator<string> {
   const wait = deps.live?.wait ?? sleep;
   let last = firstKey;
-  for (let i = 0; i < (deps.live?.steps ?? 180); i++) {
+  // By the clock: on a busy server one look can take as long as the wait between two.
+  const until = deps.clock.now().getTime() + FOLLOW_MS;
+  const steps = deps.live?.steps ?? Infinity;
+  for (let i = 0; i < steps && deps.clock.now().getTime() < until; i++) {
     await wait(deps.live?.everyMs ?? 1_500);
     const seen = await look();
     if (seen.key !== last) {
@@ -361,7 +373,7 @@ function streamed(res: WebResponse, rest: (tail: string) => AsyncIterable<string
 type Tx = Parameters<Parameters<typeof asApp>[2]>[0];
 /** A site's latest runs, newest first, with how many pages each has checked. */
 const runsOf = (tx: Tx, siteId: string) => tx<RunRow[]>`
-  select id, status, started_at,
+  select id, status, started_at, planned_urls,
     (select count(*)::int from pages p where p.run_id = scan_runs.id) as pages
   from scan_runs
   where site_id = ${siteId} and started_at is not null
@@ -433,7 +445,7 @@ function stagesOf(active: RunRow | undefined, starting: boolean): string {
     const state = i < stage ? 'done' : i === stage ? 'now' : 'next';
     const count =
       i === 0 && active && active.pages > 0
-        ? `<span class="count">${plural(active.pages, 'page')} checked${stage === 0 ? ' so far' : ''}</span>`
+        ? `<span class="count">${active.planned_urls ? `${String(active.pages)} of ${plural(active.planned_urls.length, 'page')}` : plural(active.pages, 'page')} checked${stage === 0 ? ' so far' : ''}</span>`
         : '';
     const word = state === 'done' ? 'Done' : state === 'now' ? 'Now' : 'Next';
     return `<li class="${state}"${state === 'now' ? ' aria-current="step"' : ''}><span class="word">${word}</span><span>${name}${count}</span></li>`;
@@ -731,12 +743,7 @@ export async function handleAppRequest(deps: AppDeps, req: Request): Promise<Web
           connection: await siteConnection(tx, id),
           installations: await listInstallations(tx),
           fresh: await ownershipFresh(tx, { siteId: id, now }),
-          runs: await tx<RunRow[]>`
-            select id, status, started_at,
-              (select count(*)::int from pages p where p.run_id = scan_runs.id) as pages
-            from scan_runs
-            where site_id = ${id} and started_at is not null
-            order by started_at desc, id limit 10`,
+          runs: await runsOf(tx, id),
         }
       : null;
   });
@@ -995,12 +1002,7 @@ async function demoRequest(
         select id, base_url, ownership_verified_at from sites
         where id = ${siteId} and deleted_at is null`,
       ownershipFresh(tx, { siteId, now }),
-      tx<RunRow[]>`
-        select id, status, started_at,
-          (select count(*)::int from pages p where p.run_id = scan_runs.id) as pages
-        from scan_runs
-        where site_id = ${siteId} and started_at is not null
-        order by started_at desc, id limit 10`,
+      runsOf(tx, siteId),
     ]);
     return row ? { row, runs, fresh: shown } : null;
   });
@@ -1141,7 +1143,16 @@ async function demoView(
         : shown
           ? 'done'
           : 'idle';
-    const empty = { siteUrl, now, pages: [], fixes: [], bench: [], issues: [], unwritten: 0 };
+    const empty = {
+      siteUrl,
+      now,
+      pages: [],
+      fixes: [],
+      bench: [],
+      issues: [],
+      unwritten: 0,
+      checking: null,
+    };
     if (!shown || phase === 'starting') return { phase, elapsed: 0, ...empty };
     const id = shown.id;
     const [rows, fixes, issues, [failed], bench] = await Promise.all([
@@ -1185,6 +1196,10 @@ async function demoView(
     ]);
     const pages = rows.map(({ rules, ...p }) => ({ ...p, problems: causesOf(rules) }));
     const elapsed = active ? (now.getTime() - active.started_at.getTime()) / 1000 : 0;
-    return { phase, elapsed, siteUrl, now, pages, fixes, bench, issues, unwritten: failed?.n ?? 0 };
+    const planned = (phase === 'scanning' && active?.planned_urls) || [];
+    const next = planned.find((url) => !rows.some((r) => r.url === url));
+    const checking = next ? { url: next, n: rows.length + 1, of: planned.length } : null;
+    const unwritten = failed?.n ?? 0;
+    return { phase, elapsed, siteUrl, now, pages, fixes, bench, issues, unwritten, checking };
   });
 }

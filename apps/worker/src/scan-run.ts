@@ -83,6 +83,12 @@ export async function scanRun(
 ): Promise<void> {
   if (urls.length > MAX_PAGES)
     throw new DomainError('TOO_MANY_PAGES', `a run scans at most ${String(MAX_PAGES)} pages`);
+  // So a visitor can see which page is being checked, and how many there are (D-124).
+  await asApp(
+    deps.sql,
+    orgId,
+    (tx) => tx`update scan_runs set planned_urls = ${urls} where id = ${runId}`,
+  );
   // A resumed run skips the pages it already stored (NFR-03).
   const stored = new Set(
     (
