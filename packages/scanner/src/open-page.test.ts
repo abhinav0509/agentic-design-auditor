@@ -3,6 +3,7 @@
 // problems are still there, so it is scanned, not listed as "could not be loaded".
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { openPage } from './open-page.ts';
 import { scanPageContent } from './scanner.ts';
 import { guardContext } from './url-safety.ts';
 
@@ -126,3 +127,34 @@ it('FR-50: a page forced on its side is reported', async () => {
     await context.close();
   }
 }, 60_000);
+
+it('NFR-04, D-124: 3D graphics are drawn once a second, whole, not at every frame', async () => {
+  const context = await browser.newContext();
+  try {
+    await context.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: doc('') }));
+    const page = await context.newPage();
+    await openPage(page, 'https://three.test/');
+    const seen = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true });
+      if (!gl) return null; // no 3D on this machine
+      const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const paint = (r: number, g: number) => {
+        gl.clearColor(r, g, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        const px = new Uint8Array(4);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        return [...px].join();
+      };
+      const first = [paint(0, 1), paint(1, 0)]; // two steps of one frame
+      await wait(50);
+      const next = paint(0, 1);
+      await wait(1100);
+      return { first, next, later: paint(0, 1) };
+    });
+    const [red, green] = ['255,0,0,255', '0,255,0,255'];
+    expect([null, { first: [green, red], next: red, later: green }]).toContainEqual(seen);
+  } finally {
+    await context.close();
+  }
+}, 30_000);
